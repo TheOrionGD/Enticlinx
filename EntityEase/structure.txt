@@ -1,0 +1,74 @@
+SYSTEM POSITIONING
+Phase 1 is defined as a deterministic frontend simulation environment.
+No real backend, machine learning models, or external APIs are integrated.
+The system operates based on frozen API contract expectations to ensure seamless Phase 2 integration.
+
+ARCHITECTURAL LAYERS
+UI Layer: Pure rendering components responsible for visual presentation.
+State Layer: Zustand stores managing application state and business logic.
+Service Layer: Centralized through mocks/api.ts, which serves as the exclusive interface for data operations.
+Types Layer: Strict TypeScript interfaces defining all data models and API responses.
+Config Layer: Centralized constants for application settings and design tokens.
+Routing Layer: Centralized role enforcement and navigation logic.
+
+Architectural Constraints:
+Only mocks/api.ts is permitted to access mockData.ts.
+Direct import of mock data by UI components is prohibited.
+Axios is configured for future backend integration but remains unused in Phase 1.
+
+SYSTEM WORKFLOW
+1. Authentication: User enters credentials or utilizes quick access roles.
+2. Dashboard Overview: Retrieval and display of clinical records from the repository.
+3. Note Creation: Ingestion of raw clinical narrative text.
+4. Entity Extraction: Mock-driven recognition of clinical entities within the narrative.
+5. Entity Visualization: Highlighting and categorization of extracted entities.
+6. Explainability Display: Presentation of neural mapping data and confidence metrics.
+7. ICD Browser Interaction: Querying the clinical ontology database for codes and descriptions.
+8. Administrative Review: Monitoring system metrics and entity distribution.
+9. Audit Simulation: Generation and review of immutable system action logs.
+
+All actions are routed through the mock API service to maintain architectural integrity.
+
+ROLE-BASED ACCESS CONTROL (SIMULATED)
+Roles:
+Clinician: Authorized for data ingestion, extraction, and repository management.
+Admin: Authorized for system metrics, configuration, and user oversight.
+Auditor: Authorized for compliance monitoring and audit log review.
+
+Enforcement:
+Centralized RoleGuard logic within the router ensures that users can only access views permitted by their assigned role.
+
+MOCK API CONTRACT DISCIPLINE
+All service endpoints return Promises to simulate asynchronous operations.
+Structured response types are implemented to mirror future backend payloads.
+Latency simulation is included to reflect real-world processing times.
+A failure simulation toggle exists to test error handling logic.
+The schema shape is frozen to ensure compliance with Phase 2 backend development.
+
+UX STATE COMPLETENESS
+All application pages and components support the following states:
+Loading: Visual feedback during asynchronous operations.
+Success: Rendering of retrieved or processed data.
+Empty: Structured display when no records or results are identified.
+Error: Controlled and predictable feedback during operation failures.
+
+VISUAL SYSTEM PRINCIPLES
+Theme: Deep slate clinical foundation for a professional and restrained environment.
+Depth: Layered elevation using shadows and translucency to create hierarchy.
+Coloration: Semantic entity coloring for clear categorization without visual noise.
+Visualization: Confidence scaling represented through precise meters and indicators.
+Typography: Optimized for readability of long-form clinical narratives using Outfit and Inter.
+Design Language: Calm institutional aesthetic prioritizing clarity, authority, and trust.
+
+PHASE 1 COMPLETION CRITERIA
+Zero real backend calls are executed.
+Zero hardcoded API URLs exist within the codebase.
+Axios is fully configured but remains unused.
+All routes are protected by role-based enforcement.
+Strict TypeScript typing is applied across the entire application.
+No placeholder content or generic templates are utilized.
+The application produces a clean build without warnings.
+System behavior is deterministic and predictable.
+The architecture is ready for backend integration without requiring refactoring.
+
+PHASE 1 STATUS: ARCHITECTURALLY LOCKED

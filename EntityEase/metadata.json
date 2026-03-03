@@ -1,0 +1,5 @@
+{
+  "name": "EntityEase",
+  "description": "Phase 1 Clinical Intelligence Simulator. AI-powered entity extraction and ICD-10 coding from clinical narratives.",
+  "requestFramePermissions": []
+}

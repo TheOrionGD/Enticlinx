@@ -1,0 +1,96 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&display=swap');
+@import "tailwindcss";
+
+@theme {
+  /* EntityEase Proprietary Clinical Color System */
+  --color-base-950: #080809;
+  --color-base-900: #0E0E0F;
+  --color-base-800: #141416;
+  --color-base-700: #1C1C1E;
+  --color-base-600: #2C2C2E;
+  --color-base-500: #3A3A3C;
+  
+  /* Semantic Accents - Muted & Systematic */
+  --color-clinical-rose: #8E4B52;     /* Problem */
+  --color-clinical-amber: #8E704B;    /* Symptom */
+  --color-clinical-slate: #5A6A7A;    /* Medication */
+  --color-clinical-teal: #4B8E85;     /* Procedure */
+  --color-clinical-violet: #6A5A8E;   /* Anatomy */
+  
+  --color-clinical-accent: #4B6A8E;   /* Primary Action / Focus */
+  
+  --color-ivory: #E5E5E0;
+  --color-warm-gray: #7C7C76;
+
+  /* Typography */
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Outfit", sans-serif;
+
+  /* Spacing & Radii - Strict 8px System */
+  --radius-panel: 2px;
+  --radius-element: 1px;
+}
+
+@layer base {
+  body {
+    @apply bg-base-950 text-ivory antialiased font-sans selection:bg-clinical-accent/20 overflow-x-hidden;
+  }
+  
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-display tracking-tight font-medium;
+  }
+
+  /* Strict focus states */
+  *:focus-visible {
+    @apply outline-none ring-1 ring-clinical-accent/50;
+  }
+}
+
+@layer components {
+  .panel-clinical {
+    @apply bg-base-900 border border-base-800 rounded-panel shadow-[0_4px_24px_rgba(0,0,0,0.4)];
+  }
+  
+  .clinical-glow {
+    @apply shadow-[0_0_15px_rgba(75,106,142,0.05)];
+  }
+
+  .neural-activity {
+    animation: neural-pulse 6s ease-in-out infinite;
+  }
+
+  @keyframes neural-pulse {
+    0%, 100% { opacity: 0.8; }
+    50% { opacity: 0.4; }
+  }
+}
+
+/* Custom Scrollbar - Hospital Grade Minimalist */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+::-webkit-scrollbar-track {
+  @apply bg-base-950;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply bg-base-700 rounded-none hover:bg-base-600 transition-colors;
+}
+
+/* Neural Scanline Effect - Extremely Subtle */
+.scanline {
+  width: 100%;
+  height: 2px;
+  z-index: 50;
+  background: rgba(75, 106, 142, 0.03);
+  position: absolute;
+  top: 0;
+  animation: scanline-move 12s linear infinite;
+}
+
+@keyframes scanline-move {
+  0% { top: 0; }
+  100% { top: 100%; }
+}
