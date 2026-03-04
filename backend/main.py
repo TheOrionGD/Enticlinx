@@ -7,9 +7,11 @@ from database.mongodb import connect_to_mongo, close_mongo_connection
 from database.indexes import create_indexes
 from middleware.request_id import RequestIDMiddleware
 from middleware.error_handler import global_exception_handler
+from middleware.rate_limiter import RateLimiterMiddleware
 from core.exceptions import EntityEaseException
 
 from routes import health, auth, notes, extraction, dashboard, admin
+from utils.metrics import get_metrics_response
 
 logger = structlog.get_logger()
 
@@ -20,6 +22,7 @@ app = FastAPI(
 )
 
 app.add_middleware(RequestIDMiddleware)
+app.add_middleware(RateLimiterMiddleware)
 app.add_exception_handler(EntityEaseException, global_exception_handler)
 app.add_exception_handler(Exception, global_exception_handler)
 
@@ -50,3 +53,7 @@ app.include_router(notes.router)
 app.include_router(extraction.router)
 app.include_router(dashboard.router)
 app.include_router(admin.router)
+
+@app.get("/metrics")
+def metrics_endpoint():
+    return get_metrics_response()

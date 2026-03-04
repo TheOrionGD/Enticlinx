@@ -2,6 +2,7 @@ import structlog
 from bson import ObjectId
 from database.mongodb import get_db
 from models.note import NoteInDB, NoteCreateRequest
+from services.audit_service import log_audit_event
 
 logger = structlog.get_logger()
 
@@ -19,6 +20,9 @@ async def create_note(request: NoteCreateRequest, user_email: str) -> dict:
     
     out = note.model_dump(by_alias=False)
     out["id"] = str(out["id"])
+    
+    await log_audit_event("NOTE_CREATED", user_email, {"note_id": out["id"]})
+    
     return out
 
 async def get_notes(user_email: str = None, skip: int = 0, limit: int = 50) -> list:

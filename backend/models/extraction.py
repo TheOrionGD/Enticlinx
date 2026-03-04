@@ -16,6 +16,7 @@ class ExtractionInDB(BaseModel):
     model_version: str
     average_confidence: float
     latency_ms: float
+    requires_review: bool = False
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     model_config = ConfigDict(populate_by_name=True)
@@ -27,6 +28,7 @@ class ExtractionResponse(BaseModel):
     model_version: str
     average_confidence: float
     latency_ms: float
+    requires_review: bool
     created_at: datetime
 
 class ExtractionRequest(BaseModel):

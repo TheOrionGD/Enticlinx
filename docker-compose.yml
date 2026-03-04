@@ -1,0 +1,56 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:latest
+    container_name: entityease_mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    restart: always
+
+  redis:
+    image: redis:alpine
+    container_name: entityease_redis
+    ports:
+      - "6379:6379"
+    restart: always
+
+  api:
+    build: 
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: entityease_api
+    ports:
+      - "8000:8000"
+    environment:
+      - MONGODB_URI=mongodb://mongodb:27017
+      - REDIS_URI=redis://redis:6379/0
+      - DATABASE_NAME=entityease
+      - ENVIRONMENT=production
+      # GEMINI_API_KEY should be passed or stored in .env
+    depends_on:
+      - mongodb
+      - redis
+    restart: always
+
+  celery_worker:
+    build: 
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: entityease_celery_worker
+    command: celery -A worker.celery_app worker --loglevel=info
+    environment:
+      - MONGODB_URI=mongodb://mongodb:27017
+      - REDIS_URI=redis://redis:6379/0
+      - DATABASE_NAME=entityease
+      - ENVIRONMENT=production
+      # GEMINI_API_KEY should be passed or stored in .env
+    depends_on:
+      - mongodb
+      - redis
+    restart: always
+
+volumes:
+  mongodb_data:

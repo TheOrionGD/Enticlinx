@@ -8,6 +8,7 @@ class NoteInDB(BaseModel):
     content: str
     created_by: str  # Firebase user ID or email
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    extraction_status: str | None = None
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -21,3 +22,4 @@ class NoteResponse(BaseModel):
     content: str
     created_by: str
     created_at: datetime
+    extraction_status: str | None = None
