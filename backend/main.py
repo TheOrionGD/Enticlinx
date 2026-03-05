@@ -10,7 +10,7 @@ from middleware.error_handler import global_exception_handler
 from middleware.rate_limiter import RateLimiterMiddleware
 from core.exceptions import EntityEaseException
 
-from routes import health, auth, notes, extraction, dashboard, admin
+from routes import health, auth, notes, extraction, dashboard, admin, chat
 from utils.metrics import get_metrics_response
 
 logger = structlog.get_logger()
@@ -53,6 +53,7 @@ app.include_router(notes.router)
 app.include_router(extraction.router)
 app.include_router(dashboard.router)
 app.include_router(admin.router)
+app.include_router(chat.router)
 
 @app.get("/metrics")
 def metrics_endpoint():

@@ -1,10 +1,11 @@
 import structlog
 import uuid
+import time
 from bson import ObjectId
 from database.mongodb import get_db
 from models.extraction import ExtractionInDB
 from models.job import JobInDB, JobStatus
-from services.gemini_service import extract_entities
+from services.ai_pipeline import pipeline
 from services.audit_service import log_audit_event
 from utils.metrics import calculate_average_confidence, EXTRACTION_COUNT, EXTRACTION_FAILURE_COUNT
 
@@ -12,7 +13,7 @@ logger = structlog.get_logger()
 
 CONFIDENCE_THRESHOLD = 0.75
 
-async def process_extraction(note_id: str, note_text: str, model_version: str = "gemini-1.5-pro") -> dict:
+async def process_extraction(note_id: str, note_text: str, model_version: str = "local-biobert-han") -> dict:
     db = get_db()
     
     # Check if we already have an extraction for this note
@@ -22,45 +23,56 @@ async def process_extraction(note_id: str, note_text: str, model_version: str = 
         existing["id"] = str(existing.pop("_id"))
         return {"success": True, "data": existing, "message": "Extraction already exists"}
         
-    logger.info("Starting entity extraction for note", note_id=note_id)
+    logger.info("Starting local entity extraction for note", note_id=note_id)
     
-    # Call Gemini
-    gemini_result = await extract_entities(note_text)
-    latency = gemini_result["latency"]
-    entities_data = gemini_result["data"].get("entities", [])
-    
-    # Compute average confidence
-    avg_confidence = calculate_average_confidence(entities_data)
-    
-    requires_review = any(item.get("confidence", 1.0) < CONFIDENCE_THRESHOLD for item in entities_data) if entities_data else False
-    
-    extraction = ExtractionInDB(
-        note_id=note_id,
-        entities=entities_data,
-        model_version=model_version,
-        average_confidence=avg_confidence,
-        latency_ms=latency * 1000,  # convert to ms
-        requires_review=requires_review
-    )
-    
-    # Store extraction
-    result = await db.extractions.insert_one(extraction.model_dump(by_alias=True))
-    extraction.id = result.inserted_id
-    
-    EXTRACTION_COUNT.inc()
-    if not gemini_result["success"]:
+    start_time = time.time()
+    try:
+        pipeline_result = await pipeline.process_note(note_text)
+        latency = time.time() - start_time
+        
+        entities_data = [{
+            "text": pipeline_result["condition"],
+            "type": "Condition",
+            "confidence": pipeline_result["confidence"],
+            "icd11_code": pipeline_result["icd_code"]
+        }]
+        
+        avg_confidence = pipeline_result["confidence"]
+        requires_review = avg_confidence < CONFIDENCE_THRESHOLD
+        
+        extraction = ExtractionInDB(
+            note_id=note_id,
+            entities=entities_data,
+            model_version=model_version,
+            average_confidence=avg_confidence,
+            latency_ms=latency * 1000,
+            requires_review=requires_review
+        )
+        
+        # Store extraction
+        result = await db.extractions.insert_one(extraction.model_dump(by_alias=True))
+        extraction.id = result.inserted_id
+        
+        EXTRACTION_COUNT.inc()
+        
+        data_out = extraction.model_dump(by_alias=False)
+        data_out["id"] = str(data_out["id"])
+        
+        return {
+            "success": True,
+            "data": data_out,
+            "explanation": pipeline_result["explanation"],
+            "message": "Extraction successful"
+        }
+    except Exception as e:
+        latency = time.time() - start_time
+        logger.error("Extraction failed", error=str(e))
         EXTRACTION_FAILURE_COUNT.inc()
-    
-    msg = "Extraction successful" if gemini_result["success"] else "Extraction failed, returning empty entities securely."
-    
-    data_out = extraction.model_dump(by_alias=False)
-    data_out["id"] = str(data_out["id"])
-    
-    return {
-        "success": True, # Still success true but empty list if fail
-        "data": data_out,
-        "message": msg if gemini_result["success"] else f"WARNING: {msg}"
-    }
+        return {
+            "success": False,
+            "data": {"entities": []},
+            "message": f"WARNING: Extraction failed securely - {str(e)}"
+        }
 
 async def get_extraction_by_id(ext_id: str) -> dict | None:
     db = get_db()
