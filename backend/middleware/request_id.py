@@ -14,17 +14,28 @@ class RequestIDMiddleware(BaseHTTPMiddleware):
         
         request.state.request_id = req_id
         
+        # Extract client info for security logging
+        client_ip = request.client.host if request.client else "unknown"
+        user_agent = request.headers.get("user-agent", "unknown")
+        auth_header = request.headers.get("authorization", "")
+        auth_type = auth_header.split(" ")[0] if auth_header else "none"
+        
         start_time = time.time()
         response = await call_next(request)
         process_time = time.time() - start_time
         
-        # Log basic request info
+        # Security audit logging
         logger.info(
-            "Request completed",
+            "Security audit",
             method=request.method,
             url=str(request.url.path),
+            query_params=str(request.url.query),
             status_code=response.status_code,
-            latency=process_time
+            latency=process_time,
+            client_ip=client_ip,
+            user_agent=user_agent[:200],  # Truncate long UAs
+            auth_type=auth_type,
+            request_id=req_id
         )
         
         response.headers["X-Request-ID"] = req_id

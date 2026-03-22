@@ -1,37 +1,45 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Activity, Shield, User as UserIcon, Search, Lock } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
-import { api } from '../mocks/api';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Input } from '../components/ui/Input';
-import { ApiError } from '../types';
 import { motion } from 'motion/react';
 
 export const Login = () => {
   const navigate = useNavigate();
-  const { login } = useAuthStore();
+  const { login, initializeAuth, isAuthenticated } = useAuthStore();
   const [isLoading, setIsLoading] = useState(false);
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    initializeAuth();
+  }, [initializeAuth]);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      navigate('/dashboard');
+    }
+  }, [isAuthenticated, navigate]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email) {
-      setError('Institutional identifier is required');
+    if (!email || !password) {
+      setError('Email and password are required');
       return;
     }
 
     setIsLoading(true);
     setError(null);
     try {
-      const user = await api.verifyAuth(email);
-      login(user);
+      await login(email, password);
       navigate('/dashboard');
     } catch (err) {
-      const apiErr = err as ApiError;
-      setError(apiErr.message || 'AUTHENTICATION FAILURE: ACCESS DENIED');
+      const errorMessage = err instanceof Error ? err.message : 'Authentication failed';
+      setError(errorMessage);
     } finally {
       setIsLoading(false);
     }
@@ -39,15 +47,15 @@ export const Login = () => {
 
   const quickLogin = async (roleEmail: string) => {
     setEmail(roleEmail);
+    setPassword('password123'); // Default password for demo
     setIsLoading(true);
     setError(null);
     try {
-      const user = await api.verifyAuth(roleEmail);
-      login(user);
+      await login(roleEmail, 'password123');
       navigate('/dashboard');
     } catch (err) {
-      const apiErr = err as ApiError;
-      setError(apiErr.message);
+      const errorMessage = err instanceof Error ? err.message : 'Authentication failed';
+      setError(errorMessage);
     } finally {
       setIsLoading(false);
     }
@@ -98,6 +106,16 @@ export const Login = () => {
                 className="text-center tracking-widest"
               />
 
+              <Input
+                label="Access Code"
+                type="password"
+                placeholder="••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                className="text-center tracking-widest"
+              />
+
               <Button
                 type="submit"
                 size="lg"
@@ -121,7 +139,7 @@ export const Login = () => {
             <div className="grid grid-cols-3 gap-4">
               <button
                 type="button"
-                onClick={() => quickLogin('sarah.smith@hospital.org')}
+                onClick={() => quickLogin('gangash@entityease.org')}
                 className="flex flex-col items-center gap-3 p-4 rounded-none border border-base-800 bg-base-950/50 hover:bg-base-900 transition-all duration-300 group hover:border-clinical-accent/30"
               >
                 <UserIcon className="h-5 w-5 text-base-700 group-hover:text-clinical-accent transition-colors" />
@@ -129,7 +147,7 @@ export const Login = () => {
               </button>
               <button
                 type="button"
-                onClick={() => quickLogin('admin@hospital.org')}
+                onClick={() => quickLogin('godfrey@entityease.org')}
                 className="flex flex-col items-center gap-3 p-4 rounded-none border border-base-800 bg-base-950/50 hover:bg-base-900 transition-all duration-300 group hover:border-clinical-accent/30"
               >
                 <Shield className="h-5 w-5 text-base-700 group-hover:text-clinical-accent transition-colors" />
@@ -137,7 +155,7 @@ export const Login = () => {
               </button>
               <button
                 type="button"
-                onClick={() => quickLogin('auditor@hospital.org')}
+                onClick={() => quickLogin('devicharan@entityease.org')}
                 className="flex flex-col items-center gap-3 p-4 rounded-none border border-base-800 bg-base-950/50 hover:bg-base-900 transition-all duration-300 group hover:border-clinical-accent/30"
               >
                 <Search className="h-5 w-5 text-base-700 group-hover:text-clinical-accent transition-colors" />

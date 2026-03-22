@@ -1,7 +1,10 @@
+import { env } from './env';
+
 export const APP_CONFIG = {
   NAME: 'EntityEase',
   VERSION: '1.0.0-PRO',
-  API_BASE_URL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api',
+  /** Backend API base URL — sourced from VITE_API_URL */
+  API_BASE_URL: env.apiUrl,
 };
 
 export const ENTITY_COLORS: Record<string, string> = {

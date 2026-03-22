@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Search, Hash, ChevronRight, AlertCircle, Database } from 'lucide-react';
-import { api } from '../mocks/api';
 import { ICDResult, ApiError } from '../types';
 import { Card } from '../components/ui/Card';
 import { Spinner } from '../components/ui/Spinner';
@@ -24,8 +23,10 @@ export const ICDBrowser = () => {
     setIsLoading(true);
     setError(null);
     try {
-      const data = await api.searchICD(searchQuery);
-      setResults(data);
+      // TODO: Implement ICD search API
+      // const data = await api.searchICD(searchQuery);
+      // setResults(data);
+      setResults([]); // Mock empty results for now
       setPage(1);
     } catch (err) {
       setError(err as ApiError);

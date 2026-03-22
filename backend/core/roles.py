@@ -2,6 +2,6 @@ from enum import Enum
 
 class Role(str, Enum):
     ADMIN = "admin"
-    DOCTOR = "doctor"
+    CLINICIAN = "clinician"
     AUDITOR = "auditor"
     USER = "user"

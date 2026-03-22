@@ -9,7 +9,13 @@ import { ProtectedRoute } from '../components/layout/ProtectedRoute';
 import { RoleGuard } from '../components/layout/RoleGuard';
 import { ROLES } from '../config/constants';
 
+import { LandingPage } from '../pages/LandingPage';
+
 const router = createBrowserRouter([
+  {
+    path: '/',
+    element: <LandingPage />,
+  },
   {
     path: '/login',
     element: <Login />,
@@ -45,11 +51,11 @@ const router = createBrowserRouter([
         path: '/icd-browser',
         element: <ICDBrowser />,
       },
-      {
-        path: '/',
-        element: <Navigate to="/dashboard" replace />,
-      },
     ],
+  },
+  {
+    path: '*',
+    element: <Navigate to="/" replace />,
   },
 ]);
 

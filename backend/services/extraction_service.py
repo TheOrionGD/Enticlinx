@@ -46,7 +46,10 @@ async def process_extraction(note_id: str, note_text: str, model_version: str = 
             model_version=model_version,
             average_confidence=avg_confidence,
             latency_ms=latency * 1000,
-            requires_review=requires_review
+            requires_review=requires_review,
+            note_text=note_text,  # For dataset collection
+            icd_codes=[e.get("icd11_code") for e in entities_data if e.get("icd11_code")],
+            confidence_scores=[e.get("confidence", 0.0) for e in entities_data]
         )
         
         # Store extraction

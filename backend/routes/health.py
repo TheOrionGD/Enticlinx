@@ -4,15 +4,18 @@ from database.mongodb import get_db
 from core.config import settings
 import redis.asyncio as redis
 from worker.celery_app import celery_app
-import google.generativeai as genai
+from services.gemini_service import check_gemini_health
+from utils.metrics import get_metrics_response
+from utils.logger import logger
 
-router = APIRouter()
+router = APIRouter(tags=["Health"])
 
-@router.get("/health", response_model=SuccessResponse[dict])
+@router.get("", response_model=SuccessResponse[dict])
 async def health_check():
     health_status = {
         "status": "unhealthy",
         "services": {
+            "backend": "running",
             "mongo": "unhealthy",
             "redis": "unhealthy",
             "gemini": "unhealthy",
@@ -23,11 +26,11 @@ async def health_check():
     # Check Mongo
     try:
         db = get_db()
-        if db is not None:
-            await db.command("ping")
-            health_status["services"]["mongo"] = "healthy"
-    except Exception:
-        pass
+        await db.command("ping")
+        health_status["services"]["mongo"] = "healthy"
+    except Exception as e:
+        health_status["services"]["mongo"] = f"unhealthy: {str(e)}"
+        logger.error("MongoDB health check failed", error=str(e))
         
     # Check Redis
     try:
@@ -35,27 +38,39 @@ async def health_check():
         await redis_client.ping()
         health_status["services"]["redis"] = "healthy"
         await redis_client.aclose()
-    except Exception:
-        pass
+    except Exception as e:
+        health_status["services"]["redis"] = f"unhealthy: {str(e)}"
+        logger.error("Redis health check failed", error=str(e))
         
     # Check Gemini
     try:
-        genai.configure(api_key=settings.GEMINI_API_KEY)
-        # Getting a model info is a lightweight API call to verify auth
-        genai.get_model('models/gemini-1.5-pro')
-        health_status["services"]["gemini"] = "healthy"
-    except Exception:
-        pass
+        gemini_status = await check_gemini_health()
+        health_status["services"]["gemini"] = gemini_status
+    except Exception as e:
+        health_status["services"]["gemini"] = f"unavailable: {str(e)[:100]}"
+        logger.warning("Gemini service check failed", error=str(e))
         
     # Check Celery
     try:
         ping_res = celery_app.control.ping(timeout=0.5)
         if ping_res:
              health_status["services"]["celery"] = "healthy"
-    except Exception:
-        pass
+    except Exception as e:
+        health_status["services"]["celery"] = f"unhealthy: {str(e)}"
+        logger.error("Celery health check failed", error=str(e))
         
-    if all(v == "healthy" for v in health_status["services"].values()):
+    # Core services: mongo + redis (gemini optional)
+    core_services = ["mongo", "redis"]
+    core_healthy = all(health_status["services"][s] == "healthy" for s in core_services)
+    if core_healthy:
         health_status["status"] = "healthy"
+    elif all("unhealthy" in str(health_status["services"][s]) for s in core_services):
+        health_status["status"] = "unhealthy"
+    else:
+        health_status["status"] = "partial"
+        
+    logger.info("Health check complete", status=health_status["status"], details=health_status["services"])
         
     return SuccessResponse(data=health_status, message="System health checked")
+
+

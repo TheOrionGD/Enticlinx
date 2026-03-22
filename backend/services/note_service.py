@@ -1,6 +1,6 @@
 import structlog
 from bson import ObjectId
-from database.mongodb import get_db
+from database import mongodb
 from models.note import NoteInDB, NoteCreateRequest
 from services.audit_service import log_audit_event
 

@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Shield, Download, Search, AlertCircle, Database } from 'lucide-react';
-import { api } from '../mocks/api';
 import { AuditLogResponse, ApiError } from '../types';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
@@ -21,20 +20,21 @@ export const Admin = () => {
   const { notes, fetchNotes, isLoading: isLoadingNotes } = useNoteStore();
 
   useEffect(() => {
-    const fetchData = async () => {
-      setIsLoadingLogs(true);
-      setLogError(null);
-      try {
-        const data = await api.getAuditLogs();
-        setLogs(data);
-      } catch (err) {
-        setLogError(err as ApiError);
-      } finally {
-        setIsLoadingLogs(false);
-      }
-    };
+    // TODO: Implement audit logs API
+    // const fetchData = async () => {
+    //   setIsLoadingLogs(true);
+    //   setLogError(null);
+    //   try {
+    //     const data = await api.getAuditLogs();
+    //     setLogs(data);
+    //   } catch (err) {
+    //     setLogError(err as ApiError);
+    //   } finally {
+    //     setIsLoadingLogs(false);
+    //   }
+    // };
     
-    fetchData();
+    // fetchData();
     if (notes.length === 0) fetchNotes();
   }, [fetchNotes, notes.length]);
 

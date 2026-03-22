@@ -1,0 +1,105 @@
+# ===============================
+# ARAS Project .gitignore
+# ===============================
+
+# -------------------------------
+# Node.js
+# -------------------------------
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# -------------------------------
+# Build / Dist
+# -------------------------------
+dist/
+build/
+*.tsbuildinfo
+
+# -------------------------------
+# Environment Variables
+# -------------------------------
+.env
+.env.*
+!.env.example
+
+# -------------------------------
+# Logs
+# -------------------------------
+logs/
+*.log
+
+# -------------------------------
+# Debug / Error Files
+# -------------------------------
+backend/compile-errors.txt
+backend/errors.txt
+
+# -------------------------------
+# Secrets / Credentials
+# -------------------------------
+serviceAccountKey.json
+
+# -------------------------------
+# Local Databases
+# -------------------------------
+*.db
+frontend/research.db
+
+# -------------------------------
+# Uploads / User Files
+# -------------------------------
+uploads/
+frontend/uploads/
+
+# -------------------------------
+# OS Generated Files
+# -------------------------------
+.DS_Store
+Thumbs.db
+
+# -------------------------------
+# IDE / Editors
+# -------------------------------
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# -------------------------------
+# Docker
+# -------------------------------
+docker-data/
+*.tar
+
+# -------------------------------
+# Python (ML Service)
+# -------------------------------
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.env/
+venv/
+.venv/
+
+# -------------------------------
+# Temporary Files
+# -------------------------------
+tmp/
+temp/
+.cache/
+
+node_modules/
+dist/
+vendor/
+cache/
+.*/
+*.min.*
+*.test.*
+*.spec.*
+*.bundle.*
+*.bundle-min.*
+*.log
+package-lock.json

@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { APP_CONFIG } from '../config/constants';
+import { env } from '../config/env';
 
 /**
  * PHASE 1 NOTE:
@@ -7,7 +7,7 @@ import { APP_CONFIG } from '../config/constants';
  * It is NOT used in Phase 1 as all data is served via the mock API layer.
  */
 export const axiosInstance = axios.create({
-  baseURL: APP_CONFIG.API_BASE_URL,
+  baseURL: env.apiUrl,
   headers: {
     'Content-Type': 'application/json',
   },

@@ -28,3 +28,5 @@ def setup_logger():
     logging.basicConfig(format="%(message)s", level=logging.INFO)
 
 setup_logger()
+
+logger = structlog.get_logger(__name__)

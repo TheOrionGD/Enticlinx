@@ -6,7 +6,7 @@ from middleware.auth_middleware import get_current_user
 from models.note import NoteCreateRequest, NoteResponse
 from services.note_service import create_note, get_notes, get_note_by_id, delete_note
 
-router = APIRouter(prefix="/api/notes", tags=["Notes"])
+router = APIRouter(tags=["Notes"])
 
 @router.post("", response_model=SuccessResponse[NoteResponse])
 async def create_new_note(request: NoteCreateRequest, user: dict = Depends(get_current_user)):

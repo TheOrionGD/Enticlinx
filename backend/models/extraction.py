@@ -18,6 +18,12 @@ class ExtractionInDB(BaseModel):
     latency_ms: float
     requires_review: bool = False
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    
+    # Dataset collection fields
+    note_text: Optional[str] = None
+    icd_codes: List[str] = Field(default_factory=list)
+    confidence_scores: List[float] = Field(default_factory=list)
+    user_corrections: Optional[dict] = None
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -30,6 +36,12 @@ class ExtractionResponse(BaseModel):
     latency_ms: float
     requires_review: bool
     created_at: datetime
+    
+    # Dataset collection fields
+    note_text: Optional[str] = None
+    icd_codes: List[str] = Field(default_factory=list)
+    confidence_scores: List[float] = Field(default_factory=list)
+    user_corrections: Optional[dict] = None
 
 class ExtractionRequest(BaseModel):
     note_id: str

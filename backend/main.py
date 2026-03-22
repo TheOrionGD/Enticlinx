@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 import structlog
 
 from core.config import settings
+from core.env import validate_env
 from database.mongodb import connect_to_mongo, close_mongo_connection
 from database.indexes import create_indexes
 from middleware.request_id import RequestIDMiddleware
@@ -10,15 +11,17 @@ from middleware.error_handler import global_exception_handler
 from middleware.rate_limiter import RateLimiterMiddleware
 from core.exceptions import EntityEaseException
 
-from routes import health, auth, notes, extraction, dashboard, admin, chat
+from routes import health, auth, notes, extraction, dashboard, admin, chat, jobs
 from utils.metrics import get_metrics_response
 
 logger = structlog.get_logger()
 
 app = FastAPI(
     title="EntityEase API",
-    description="Clinical AI Platform Backend",
-    version="1.0.0"
+    description="Clinical AI Platform Backend", 
+    version="1.0.0",
+    docs_url="/docs",
+    redoc_url="/redoc"
 )
 
 app.add_middleware(RequestIDMiddleware)
@@ -26,10 +29,10 @@ app.add_middleware(RateLimiterMiddleware)
 app.add_exception_handler(EntityEaseException, global_exception_handler)
 app.add_exception_handler(Exception, global_exception_handler)
 
-# CORS middleware
+# CORS middleware — origins parsed from VITE_ALLOWED_ORIGINS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[settings.FRONTEND_ORIGIN],
+    allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -38,6 +41,7 @@ app.add_middleware(
 @app.on_event("startup")
 async def startup_event():
     logger.info("Starting up EntityEase API")
+    validate_env()
     await connect_to_mongo()
     await create_indexes()
 
@@ -47,14 +51,38 @@ async def shutdown_event():
     await close_mongo_connection()
 
 # Include Routers
-app.include_router(health.router)
-app.include_router(auth.router)
-app.include_router(notes.router)
-app.include_router(extraction.router)
-app.include_router(dashboard.router)
-app.include_router(admin.router)
-app.include_router(chat.router)
+app.include_router(health.router, prefix="/api/v1/health", tags=["Health"])
+app.include_router(auth.router, prefix="/api/v1/auth", tags=["Auth"])
+app.include_router(notes.router, prefix="/api/v1/notes", tags=["Notes"])
+app.include_router(extraction.router, prefix="/api/v1/extraction", tags=["Extraction"])
+app.include_router(jobs.router, prefix="/api/v1/jobs", tags=["Jobs"])
+app.include_router(dashboard.router, prefix="/api/v1/dashboard", tags=["Dashboard"])
+app.include_router(admin.router, prefix="/api/v1/admin", tags=["Admin"])
+app.include_router(chat.router, prefix="/api/v1/chat", tags=["Chat"])
+
+# Root endpoints for standard locations
+@app.get("/")
+async def root():
+    return {
+        "message": "EntityEase API v1.0.0 - Clinical AI Platform",
+        "health": "/health",
+        "metrics": "/metrics", 
+        "api_prefix": "/api/v1",
+        "docs": "/docs",
+        "redoc": "/redoc"
+    }
+
+@app.get("/health")
+async def health_alias():
+    # Proxy to full health check
+    from routes.health import health_check
+    return await health_check()
 
 @app.get("/metrics")
+def metrics_root():
+    from utils.metrics import get_metrics_response
+    return get_metrics_response()
+
+@app.get("/api/v1/metrics")
 def metrics_endpoint():
     return get_metrics_response()

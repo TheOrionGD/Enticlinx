@@ -1,6 +1,7 @@
 import { create } from 'zustand';
-import { ClinicalNote, Entity, ApiError } from '../types';
-import { api } from '../mocks/api';
+import { ClinicalNote, Entity, ApiError, ExtractionResponse } from '../types';
+import { notesApi, extractionApi } from '../api';
+import { useToastStore } from './toastStore';
 
 interface NoteState {
   notes: ClinicalNote[];
@@ -27,10 +28,16 @@ export const useNoteStore = create<NoteState>((set, get) => ({
   fetchNotes: async () => {
     set({ isLoading: true, error: null });
     try {
-      const notes = await api.getNotes();
+      const notes = await notesApi.getNotes();
       set({ notes });
     } catch (err) {
-      set({ error: err as ApiError });
+      const error = err as ApiError;
+      set({ error });
+      useToastStore.getState().addToast({
+        type: 'error',
+        title: 'Failed to load notes',
+        message: error.message,
+      });
     } finally {
       set({ isLoading: false });
     }
@@ -39,8 +46,8 @@ export const useNoteStore = create<NoteState>((set, get) => ({
   fetchNote: async (id: string) => {
     set({ isLoading: true, error: null });
     try {
-      const note = await api.getNote(id);
-      set({ 
+      const note = await notesApi.getNote(id);
+      set({
         currentNote: note || null,
         currentEntities: note?.entities || []
       });
@@ -54,7 +61,7 @@ export const useNoteStore = create<NoteState>((set, get) => ({
   addNote: async (title: string, content: string) => {
     set({ isLoading: true, error: null });
     try {
-      const note = await api.uploadNote(title, content);
+      const note = await notesApi.createNote({ title, content });
       set({ notes: [note, ...get().notes] });
       return note;
     } catch (err) {
@@ -68,33 +75,56 @@ export const useNoteStore = create<NoteState>((set, get) => ({
   processNote: async (id: string) => {
     set({ isLoading: true, error: null });
     try {
-      const response = await api.extractNote(id);
-      set({ 
-        currentEntities: response.entities,
-        notes: get().notes.map(n => 
-          n.id === id ? { 
-            ...n, 
-            status: 'processed', 
-            entities: response.entities,
-            confidence: response.overallConfidence,
-            processedAt: response.processedAt,
-            latencyMs: response.latencyMs
-          } : n
-        ),
-        currentNote: get().currentNote?.id === id ? {
-          ...get().currentNote!,
-          status: 'processed',
-          entities: response.entities,
-          confidence: response.overallConfidence,
-          processedAt: response.processedAt,
-          latencyMs: response.latencyMs
-        } : get().currentNote
-      });
+      const { jobId } = await extractionApi.startExtraction(id);
+
+      // Poll for completion
+      const pollJob = async () => {
+        try {
+          const jobStatus = await extractionApi.getJobStatus(jobId);
+          if (jobStatus.status === 'COMPLETED' && jobStatus.result) {
+            const response = jobStatus.result;
+            set({
+              currentEntities: response.entities,
+              notes: get().notes.map(n =>
+                n.id === id ? {
+                  ...n,
+                  status: 'processed',
+                  entities: response.entities,
+                  confidence: response.overallConfidence,
+                  processedAt: response.processedAt,
+                  latencyMs: response.latencyMs
+                } : n
+              ),
+              currentNote: get().currentNote?.id === id ? {
+                ...get().currentNote!,
+                status: 'processed',
+                entities: response.entities,
+                confidence: response.overallConfidence,
+                processedAt: response.processedAt,
+                latencyMs: response.latencyMs
+              } : get().currentNote,
+              isLoading: false
+            });
+          } else if (jobStatus.status === 'FAILED') {
+            set({
+              error: { code: 'EXTRACTION_FAILED', message: jobStatus.error || 'Extraction failed' },
+              isLoading: false
+            });
+          } else {
+            // Continue polling
+            setTimeout(pollJob, 2000);
+          }
+        } catch (err) {
+          set({ error: err as ApiError, isLoading: false });
+        }
+      };
+
+      // Start polling
+      setTimeout(pollJob, 2000);
+
     } catch (err) {
-      set({ error: err as ApiError });
+      set({ error: err as ApiError, isLoading: false });
       throw err;
-    } finally {
-      set({ isLoading: false });
     }
   }
 }));

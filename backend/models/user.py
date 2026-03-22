@@ -20,3 +20,9 @@ class UserResponse(BaseModel):
 class UserCreateRequest(BaseModel):
     email: str
     role: Role
+
+class SyncUserRequest(BaseModel):
+    email: str
+    uid: str
+    role: str
+    name: str
