@@ -1,17 +1,35 @@
-from fastapi import APIRouter, Depends
-from core.response import SuccessResponse
-from middleware.auth_middleware import get_current_user
-from services.dashboard_service import get_role_dashboard_stats
+from fastapi import APIRouter, Depends, HTTPException, Request
+from database.mongodb import get_db
 
 router = APIRouter(tags=["Dashboard"])
 
-@router.get("/stats", response_model=SuccessResponse[dict])
-async def dashboard_stats(
-    role: str, 
-    user_id: str = None,
-    current_user: dict = Depends(get_current_user)
-):
-    if user_id is None:
-        user_id = current_user["id"]
-    stats = await get_role_dashboard_stats(role, user_id)
-    return SuccessResponse(data=stats, message=f"{role.title()} dashboard stats retrieved")
+from services.dashboard_service import (
+    get_admin_dashboard,
+    get_clinician_dashboard,
+    get_auditor_dashboard,
+)
+
+@router.get("/dashboard")
+async def get_dashboard(request: Request, db=Depends(get_db)):
+    if not hasattr(request.state, "user") or not request.state.user:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
+    user_data = request.state.user
+    role = user_data.get("role", "").upper()
+    user_id = user_data.get("user_id", "")
+
+    if role == "ADMIN":
+        data = await get_admin_dashboard(db)
+    elif role == "CLINICIAN":
+        if not user_id:
+            raise HTTPException(status_code=400, detail="User ID missing from token")
+        data = await get_clinician_dashboard(db, user_id)
+    elif role == "AUDITOR":
+        data = await get_auditor_dashboard(db)
+    else:
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+    return {
+        "role": role,
+        "data": data
+    }

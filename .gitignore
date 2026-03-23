@@ -6,3 +6,165 @@ coverage/
 *.log
 .env*
 !.env.example
+
+
+# =========================
+
+# 🔒 ENV & SECRETS (CRITICAL)
+
+# =========================
+
+.env
+.env.*
+*.env
+serviceAccountKey.json
+*.pem
+*.key
+*.crt
+
+# =========================
+
+# 🐍 PYTHON (BACKEND)
+
+# =========================
+
+**pycache**/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+
+# Virtual environments
+
+.venv/
+venv/
+env/
+ENV/
+
+# Pytest / coverage
+
+.pytest_cache/
+.coverage
+htmlcov/
+*.cover
+coverage.xml
+
+# Ruff / lint cache
+
+.ruff_cache/
+
+# Logs
+
+*.log
+
+# =========================
+
+# 📦 ML / LARGE FILES
+
+# =========================
+
+*.npy
+*.pkl
+*.h5
+*.pt
+*.bin
+*.faiss
+
+# Specific large files (your project)
+
+Backend/icd_embeddings.npy
+Backend/icd_index.faiss
+
+# =========================
+
+# 🗄️ DATABASE / LOCAL DATA
+
+# =========================
+
+*.db
+*.sqlite3
+dump.rdb
+
+# =========================
+
+# ⚛️ FRONTEND (NODE / REACT)
+
+# =========================
+
+Frontend/node_modules/
+node_modules/
+
+# Build outputs
+
+dist/
+build/
+.out/
+
+# Logs
+
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Cache
+
+.cache/
+.vite/
+.eslintcache
+
+# =========================
+
+# 🧪 TESTING
+
+# =========================
+
+*.coverage
+coverage/
+playwright-report/
+test-results/
+
+# =========================
+
+# 🐳 DOCKER
+
+# =========================
+
+*.tar
+*.tar.gz
+
+# =========================
+
+# 🖥️ OS FILES
+
+# =========================
+
+.DS_Store
+Thumbs.db
+
+# =========================
+
+# 📝 EDITOR / IDE
+
+# =========================
+
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# =========================
+
+# 📄 MISC
+
+# =========================
+
+*.tmp
+*.bak
+*.old
+
+# Ignore generated reports
+
+report.txt
+pytest_results.txt
+error.txt
+error_trace.txt

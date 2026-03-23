@@ -21,15 +21,24 @@ export const Sidebar = () => {
   const menuItems = [
     // Admin
     { icon: LayoutDashboard, label: 'Dashboard', path: '/admin', roles: [ROLES.ADMIN] },
-    { icon: Users, label: 'User Mgmt', path: '/admin', roles: [ROLES.ADMIN] },
-    { icon: ShieldCheck, label: 'System Health', path: '/admin/system', roles: [ROLES.ADMIN] },
+    { icon: Users, label: 'User Mgmt', path: '/admin/users', roles: [ROLES.ADMIN] },
+    { icon: Activity, label: 'Monitoring', path: '/admin/monitoring', roles: [ROLES.ADMIN] },
+    { icon: ShieldCheck, label: 'Audit Logs', path: '/admin/audit', roles: [ROLES.ADMIN] },
+    { icon: ClipboardList, label: 'Analytics', path: '/admin/analytics', roles: [ROLES.ADMIN] },
+    { icon: ShieldCheck, label: 'Settings', path: '/admin/settings', roles: [ROLES.ADMIN] },
 
     // Clinician
     { icon: LayoutDashboard, label: 'Dashboard', path: '/clinician', roles: [ROLES.CLINICIAN] },
     { icon: FilePlus, label: 'New Note', path: '/notes/new', roles: [ROLES.CLINICIAN] },
+    { icon: ClipboardList, label: 'My Notes', path: '/clinician/notes', roles: [ROLES.CLINICIAN] },
+    { icon: Users, label: 'Profile', path: '/clinician/profile', roles: [ROLES.CLINICIAN] },
 
     // Auditor
-    { icon: ClipboardList, label: 'Review Queue', path: '/auditor', roles: [ROLES.AUDITOR] },
+    { icon: LayoutDashboard, label: 'Dashboard', path: '/auditor', roles: [ROLES.AUDITOR] },
+    { icon: ClipboardList, label: 'Review Queue', path: '/auditor/queue', roles: [ROLES.AUDITOR] },
+    { icon: FilePlus, label: 'Extraction', path: '/auditor/extraction', roles: [ROLES.AUDITOR] },
+    { icon: ShieldCheck, label: 'Flagged', path: '/auditor/flagged', roles: [ROLES.AUDITOR] },
+    { icon: Activity, label: 'Audit Reports', path: '/auditor/reports', roles: [ROLES.AUDITOR] },
 
     // Shared
     { icon: Search, label: 'ICD Registry', path: '/icd-browser', roles: [ROLES.CLINICIAN, ROLES.ADMIN, ROLES.AUDITOR] },

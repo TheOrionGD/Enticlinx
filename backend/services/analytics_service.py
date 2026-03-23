@@ -6,10 +6,10 @@ import structlog
 logger = structlog.get_logger()
 
 async def get_analytics_data(role: str, days: int = 30, user_id: str = None) -> Dict[str, Any]:
-    \"\"\"
+    """
     Role-specific analytics data for charts/graphs.
     Returns trends, KPIs, timelines.
-    \"\"\"
+    """
     db = get_db()
     end_date = datetime.now(timezone.utc)
     start_date = end_date - timedelta(days=days)

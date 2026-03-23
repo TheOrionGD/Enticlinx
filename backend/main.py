@@ -16,12 +16,25 @@ from utils.metrics import get_metrics_response
 
 logger = structlog.get_logger()
 
+from contextlib import asynccontextmanager
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    logger.info("Starting up EntityEase API")
+    validate_env()
+    await connect_to_mongo()
+    await create_indexes()
+    yield
+    logger.info("Shutting down EntityEase API")
+    await close_mongo_connection()
+
 app = FastAPI(
     title="EntityEase API",
     description="Clinical AI Platform Backend", 
     version="1.0.0",
     docs_url="/docs",
-    redoc_url="/redoc"
+    redoc_url="/redoc",
+    lifespan=lifespan
 )
 
 app.add_middleware(RequestIDMiddleware)
@@ -38,17 +51,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-@app.on_event("startup")
-async def startup_event():
-    logger.info("Starting up EntityEase API")
-    validate_env()
-    await connect_to_mongo()
-    await create_indexes()
-
-@app.on_event("shutdown")
-async def shutdown_event():
-    logger.info("Shutting down EntityEase API")
-    await close_mongo_connection()
+# Lifespan handles startup and shutdown
 
 # Include Routers
 app.include_router(health.router, prefix="/api/v1/health", tags=["Health"])
