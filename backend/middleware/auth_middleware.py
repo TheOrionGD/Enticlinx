@@ -15,26 +15,30 @@ async def get_current_user(request: Request):
     if not decoded_token:
         raise UnauthorizedException("Invalid Firebase token")
         
-    email = decoded_token.get("email")
-    if not email:
-        raise UnauthorizedException("Token does not contain email")
+    uid = decoded_token.get("uid")
+    if not uid:
+        raise UnauthorizedException("Token does not contain uid")
         
     db = get_db()
     if db is None:
-        # Mock logic or internal error gracefully handled by DB connection absent (mostly for testing without DB mocks)
-        pass # Better to raise an exception or skip in test, wait real deploy requires DB
+        from core.exceptions import HTTPException
+        raise HTTPException(status_code=503, detail="Database unavailable")
         
-    if db is not None:
-        user = await db.users.find_one({"email": email})
-        if not user:
-            raise UnauthorizedException("User not found in database")
-        request.state.user = user
-        return user
+    user = await db.users.find_one({"uid": uid})
+    if not user:
+        raise UnauthorizedException("User not found in database")
+        
+    from core.roles import validate_role
+    try:
+        validate_role(user["role"])
+    except ValueError:
+        raise UnauthorizedException("Invalid user role")
     
-    # Fallback for mocking/testing without full DB insertion
-    mock_user = {"email": email, "role": decoded_token.get("role", "clinician")}
-    request.state.user = mock_user
-    return mock_user
+    from utils.logger import logger
+    logger.info(f"User authenticated", uid=uid, role=user["role"])
+    
+    request.state.user = user
+    return user
 
 def require_role(required_role: Role):
     async def role_checker(user: dict = Depends(get_current_user)):

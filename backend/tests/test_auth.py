@@ -45,6 +45,7 @@ def test_auth_valid_token(client, mock_auth, mock_db):
     mock_db.users.find_one.return_value = {
         "_id": "user123",
         "email": "test@example.com",
+        "uid": "uid_test",
         "role": "clinician",
         "created_at": "2024-01-01T00:00:00Z"
     }
@@ -75,6 +76,7 @@ def test_auth_admin_token(client, mock_auth, mock_db):
     mock_db.users.find_one.return_value = {
         "_id": "admin123",
         "email": "admin@example.com",
+        "uid": "uid_admin",
         "role": "admin",
         "created_at": "2024-01-01T00:00:00Z"
     }

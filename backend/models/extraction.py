@@ -12,6 +12,7 @@ class EntityItem(BaseModel):
 class ExtractionInDB(BaseModel):
     id: PyObjectId = Field(default_factory=PyObjectId, alias="_id")
     note_id: str
+    user_id: str
     entities: List[EntityItem]
     model_version: str
     average_confidence: float

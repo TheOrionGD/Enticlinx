@@ -217,11 +217,11 @@ def mock_db():
 def mock_auth(monkeypatch):
     async def mock_verify(token):
         if token == "valid_token":
-            return {"email": "test@example.com", "role": "clinician"}
+            return {"email": "test@example.com", "role": "clinician", "uid": "uid_test"}
         if token == "admin_token":
-            return {"email": "admin@example.com", "role": "admin"}
+            return {"email": "admin@example.com", "role": "admin", "uid": "uid_admin"}
         if token == "clinician_token":
-            return {"email": "clinician@example.com", "role": "clinician"}
+            return {"email": "clinician@example.com", "role": "clinician", "uid": "uid_clinician"}
         return None
 
     monkeypatch.setattr(security, "verify_token", mock_verify)
@@ -250,11 +250,11 @@ def mock_startup_deps(monkeypatch):
 
     async def mock_verify(token):
         if token == "valid_token":
-            return {"email": "test@example.com", "role": "clinician"}
+            return {"email": "test@example.com", "role": "clinician", "uid": "uid_test"}
         if token == "admin_token":
-            return {"email": "admin@example.com", "role": "admin"}
+            return {"email": "admin@example.com", "role": "admin", "uid": "uid_admin"}
         if token == "clinician_token":
-            return {"email": "clinician@example.com", "role": "clinician"}
+            return {"email": "clinician@example.com", "role": "clinician", "uid": "uid_clinician"}
         return None
 
     monkeypatch.setattr(security, "verify_token", mock_verify)

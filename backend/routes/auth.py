@@ -17,10 +17,19 @@ async def get_me(current_user: dict = Depends(get_current_user)):
     if not current_user:
         raise HTTPException(status_code=401, detail="User not found")
     
-    # Safe field mapping with defaults to prevent KeyError
+    from core.roles import validate_role
+    logger.info("Fetching /auth/me", user_id=str(current_user.get("_id", "unknown")), email=current_user.get("email"), uid=current_user.get("uid"))
+    
+    # Strict role validation - no fallback
+    if "role" not in current_user or not current_user["role"]:
+        logger.error("User role missing in database", user_id=str(current_user.get("_id", "unknown")))
+        raise HTTPException(status_code=400, detail="User role missing")
+    
+    user_role = validate_role(current_user["role"])
+    
+    # Safe field mapping
     user_id = str(current_user.get("_id") or current_user.get("id", "unknown"))
     user_email = current_user.get("email", "")
-    user_role = Role(current_user.get("role", Role.CLINICIAN.value))
     created_at_str = current_user.get("created_at")
     if created_at_str:
         created_at = datetime.fromisoformat(created_at_str.replace('Z', '+00:00'))
@@ -33,6 +42,7 @@ async def get_me(current_user: dict = Depends(get_current_user)):
         role=user_role,
         created_at=created_at
     )
+    logger.info("User profile returned", email=user_email, role=str(user_role))
     return SuccessResponse(data=user_resp, message="Current user fetched successfully")
 
 @router.post("/seed-demo-users", response_model=SuccessResponse[dict])
@@ -68,13 +78,21 @@ async def sync_user(request: Request, sync_data: SyncUserRequest):
     if db is None:
         raise HTTPException(status_code=500, detail="Database connection not available")
         
+    from core.roles import validate_role
+    
+    # Validate role before storing
+    try:
+        validated_role = validate_role(sync_data.role)
+    except ValueError:
+        raise HTTPException(status_code=400, detail=f"Invalid role: {sync_data.role}")
+    
     now = datetime.now(timezone.utc)
     
     update_doc = {
         "$set": {
             "email": sync_data.email,
             "uid": sync_data.uid,
-            "role": sync_data.role,
+            "role": str(validated_role),
             "name": sync_data.name,
             "last_login": now
         },
@@ -85,7 +103,7 @@ async def sync_user(request: Request, sync_data: SyncUserRequest):
     
     try:
         result = await db.users.update_one(
-            {"email": sync_data.email},
+            {"uid": sync_data.uid},
             update_doc,
             upsert=True
         )

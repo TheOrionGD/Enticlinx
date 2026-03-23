@@ -14,6 +14,7 @@ class JobInDB(BaseModel):
     id: PyObjectId = Field(default_factory=PyObjectId, alias="_id")
     job_id: str
     note_id: str
+    user_id: str
     status: str = JobStatus.PENDING
     error_message: str | None = None
     result: dict | None = None

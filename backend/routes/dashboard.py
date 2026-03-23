@@ -16,13 +16,13 @@ async def get_dashboard(request: Request, db=Depends(get_db)):
 
     user_data = request.state.user
     role = user_data.get("role", "").upper()
-    user_id = user_data.get("user_id", "")
+    user_id = str(user_data.get("_id", ""))
 
     if role == "ADMIN":
         data = await get_admin_dashboard(db)
     elif role == "CLINICIAN":
         if not user_id:
-            raise HTTPException(status_code=400, detail="User ID missing from token")
+            raise HTTPException(status_code=400, detail="User ID missing from token mapping")
         data = await get_clinician_dashboard(db, user_id)
     elif role == "AUDITOR":
         data = await get_auditor_dashboard(db)

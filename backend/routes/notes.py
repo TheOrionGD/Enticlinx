@@ -18,20 +18,20 @@ async def create_new_note(
     request: NoteCreateRequest,
     user: dict = Depends(require_role(Role.CLINICIAN))
 ):
-    note_data = await create_note(request, user["email"])
+    note_data = await create_note(request, str(user["_id"]))
     return SuccessResponse(data=note_data, message="Note created successfully")
 
 
 @router.get("", response_model=SuccessResponse[List[NoteResponse]])
 async def list_notes(skip: int = 0, limit: int = 50, user: dict = Depends(get_current_user)):
-    notes_data = await get_notes(user["email"], skip, limit)
+    notes_data = await get_notes(str(user["_id"]), skip, limit)
     return SuccessResponse(data=notes_data, message="Notes retrieved")
 
 
 @router.get("/{id}", response_model=SuccessResponse[NoteResponse])
 async def get_note(id: str, user: dict = Depends(get_current_user)):
     note_data = await get_note_by_id(id)
-    if not note_data or note_data["created_by"] != user["email"]:
+    if not note_data or note_data.get("user_id") != str(user["_id"]):
         raise HTTPException(status_code=404, detail="Note not found")
     return SuccessResponse(data=note_data, message="Note retrieved")
 
@@ -43,7 +43,7 @@ async def update_note(id: str, request: NoteCreateRequest, user: dict = Depends(
         raise HTTPException(status_code=400, detail="Invalid note ID")
 
     update_result = await db.notes.update_one(
-        {"_id": ObjectId(id), "created_by": user["email"]},
+        {"_id": ObjectId(id), "user_id": str(user["_id"])},
         {"$set": {"title": request.title, "content": request.content, "updated_at": datetime.now(timezone.utc)}}
     )
 
@@ -56,7 +56,7 @@ async def update_note(id: str, request: NoteCreateRequest, user: dict = Depends(
 
 @router.delete("/{id}", response_model=SuccessResponse[bool])
 async def remove_note(id: str, user: dict = Depends(get_current_user)):
-    success = await delete_note(id, user["email"])
+    success = await delete_note(id, str(user["_id"]))
     if not success:
         raise HTTPException(status_code=404, detail="Note not found")
     return SuccessResponse(data=success, message="Note deleted")

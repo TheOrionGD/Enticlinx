@@ -8,6 +8,7 @@ async def test_create_note(client, mock_auth, mock_db):
     mock_db.users.find_one.return_value = {
         "_id": "user123",
         "email": "test@example.com",
+        "uid": "uid_test",
         "role": "clinician"
     }
     mock_db.notes.insert_one.return_value.inserted_id = ObjectId("507f1f77bcf86cd799439011")
@@ -34,6 +35,7 @@ async def test_create_note_invalid_role(client, mock_auth, mock_db):
     mock_db.users.find_one.return_value = {
         "_id": "user123",
         "email": "test@example.com",
+        "uid": "uid_test",
         "role": "patient"  # Invalid role
     }
     
@@ -45,7 +47,7 @@ async def test_create_note_invalid_role(client, mock_auth, mock_db):
 
 @pytest.mark.asyncio
 async def test_get_notes(async_client, mock_auth, mock_db):
-    mock_db.users.find_one.return_value = {"email": "test@example.com", "role": "clinician"}
+    mock_db.users.find_one.return_value = {"email": "test@example.com", "role": "clinician", "uid": "uid_test", "_id": "user123"}
     
     mock_cursor = AsyncMock()
     mock_cursor.skip.return_value.limit.return_value.sort.return_value.to_list.return_value = [
@@ -53,7 +55,7 @@ async def test_get_notes(async_client, mock_auth, mock_db):
             "_id": ObjectId("507f1f77bcf86cd799439011"), 
             "title": "Note 1", 
             "content": "Content 1", 
-            "created_by": "test@example.com", 
+            "user_id": "user123", 
             "created_at": "2024-01-01T00:00:00Z",
             "extraction_status": "pending"
         }
@@ -67,14 +69,14 @@ async def test_get_notes(async_client, mock_auth, mock_db):
 
 @pytest.mark.asyncio
 async def test_get_note_by_id(client, mock_auth, mock_db):
-    mock_db.users.find_one.return_value = {"email": "test@example.com", "role": "clinician"}
+    mock_db.users.find_one.return_value = {"email": "test@example.com", "role": "clinician", "uid": "uid_test", "_id": "user123"}
     
     note_id = "507f1f77bcf86cd799439011"
     mock_db.notes.find_one.return_value = {
         "_id": ObjectId(note_id), 
         "title": "Test Note", 
         "content": "Test content", 
-        "created_by": "test@example.com", 
+        "user_id": "user123", 
         "created_at": "2024-01-01T00:00:00Z"
     }
     
@@ -92,14 +94,14 @@ async def test_get_note_not_found(client, mock_auth, mock_db):
 
 @pytest.mark.asyncio
 async def test_update_note(client, mock_auth, mock_db):
-    mock_db.users.find_one.return_value = {"email": "test@example.com", "role": "clinician"}
+    mock_db.users.find_one.return_value = {"email": "test@example.com", "role": "clinician", "uid": "uid_test", "_id": "user123"}
     
     note_id = "507f1f77bcf86cd799439011"
     mock_db.notes.find_one.return_value = {
         "_id": ObjectId(note_id), 
         "title": "Old Title", 
         "content": "Old content",
-        "created_by": "test@example.com"
+        "user_id": "user123"
     }
     mock_db.notes.update_one.return_value.modified_count = 1
     
@@ -112,12 +114,12 @@ async def test_update_note(client, mock_auth, mock_db):
 
 @pytest.mark.asyncio
 async def test_delete_note(client, mock_auth, mock_db):
-    mock_db.users.find_one.return_value = {"email": "test@example.com", "role": "clinician"}
+    mock_db.users.find_one.return_value = {"email": "test@example.com", "role": "clinician", "uid": "uid_test", "_id": "user123"}
     
     note_id = "507f1f77bcf86cd799439011"
     mock_db.notes.find_one.return_value = {
         "_id": ObjectId(note_id), 
-        "created_by": "test@example.com"
+        "user_id": "user123"
     }
     mock_db.notes.delete_one.return_value.deleted_count = 1
     

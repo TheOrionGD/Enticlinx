@@ -50,14 +50,14 @@ async def _safe_cursor_to_list(cursor, skip=0, limit=50):
         return await _resolve_to_list(chained.to_list(length=limit))
 
 
-async def create_note(request: NoteCreateRequest, user_email: str) -> dict:
+async def create_note(request: NoteCreateRequest, user_id: str) -> dict:
     db = get_db()
 
     note = NoteInDB(
         title=request.title,
         content=request.content,
         patient_name=request.patient_name,
-        created_by=user_email
+        user_id=user_id
     )
 
     result = await db.notes.insert_one(note.model_dump(by_alias=True))
@@ -67,19 +67,19 @@ async def create_note(request: NoteCreateRequest, user_email: str) -> dict:
     out["id"] = str(out["id"])
 
     try:
-        await log_audit_event("NOTE_CREATED", user_email, {"note_id": out["id"]})
+        await log_audit_event("NOTE_CREATED", str(user_id), {"note_id": out["id"]})
     except Exception:
         pass
 
     return out
 
 
-async def get_notes(user_email: str = None, skip: int = 0, limit: int = 50) -> list:
+async def get_notes(user_id: str = None, skip: int = 0, limit: int = 50) -> list:
     db = get_db()
 
     query = {}
-    if user_email:
-        query["created_by"] = user_email
+    if user_id:
+        query["user_id"] = user_id
 
     try:
         cursor = db.notes.find(query)
@@ -107,14 +107,14 @@ async def get_note_by_id(note_id: str) -> dict | None:
     return note
 
 
-async def delete_note(note_id: str, user_email: str = None) -> bool:
+async def delete_note(note_id: str, user_id: str = None) -> bool:
     db = get_db()
     if not ObjectId.is_valid(note_id):
         return False
 
     query = {"_id": ObjectId(note_id)}
-    if user_email:
-        query["created_by"] = user_email
+    if user_id:
+        query["user_id"] = user_id
 
     result = await db.notes.delete_one(query)
     return result.deleted_count > 0

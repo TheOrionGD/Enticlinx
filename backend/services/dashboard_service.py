@@ -17,11 +17,11 @@ async def get_admin_dashboard(db):
     }
 
 async def get_clinician_dashboard(db, user_id):
-    my_notes = await db.notes.count_documents({"created_by": user_id})
-    processed_notes = await db.notes.count_documents({"created_by": user_id, "extraction_status": "completed"})
-    pending_notes = await db.notes.count_documents({"created_by": user_id, "extraction_status": {"$in": ["pending", "processing"]}})
+    my_notes = await db.notes.count_documents({"user_id": user_id})
+    processed_notes = await db.notes.count_documents({"user_id": user_id, "extraction_status": "completed"})
+    pending_notes = await db.notes.count_documents({"user_id": user_id, "extraction_status": {"$in": ["pending", "processing"]}})
     
-    recent_notes_cursor = db.notes.find({"created_by": user_id}).sort("created_at", -1).limit(5)
+    recent_notes_cursor = db.notes.find({"user_id": user_id}).sort("created_at", -1).limit(5)
     recent_notes = await recent_notes_cursor.to_list(length=5)
     
     # Serialize PyObjectId for JSON

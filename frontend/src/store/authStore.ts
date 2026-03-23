@@ -15,54 +15,61 @@ interface AuthActions {
 
 /** Map a role string to a redirect path */
 export function getRoleRedirectPath(role: UserRole): string {
+  console.log('getRoleRedirectPath called with role:', role);
   switch (role) {
     case ROLES.ADMIN: return '/admin';
     case ROLES.AUDITOR: return '/auditor';
-    case ROLES.CLINICIAN:
+    case ROLES.CLINICIAN: return '/clinician';
     default:
-      return '/clinician';
+      console.warn('Unknown role for redirect:', role, '- redirecting to login');
+      return '/login';
   }
 }
 
-/** Resolve user role from backend /auth/me */
+/** Resolve user role from backend /auth/me with retry */
 async function resolveUserFromBackend(
-  firebaseUser: FirebaseUser,
-  fallbackRole: UserRole = 'clinician'
-): Promise<User> {
+  firebaseUser: FirebaseUser
+): Promise<User | null> {
   const email = firebaseUser.email || '';
   const name = firebaseUser.displayName || email.split('@')[0] || '';
 
-  // Sync user to backend first
-  try {
-    await authApi.syncUser({
-      email,
-      uid: firebaseUser.uid,
-      role: fallbackRole,
-      name,
-    });
-  } catch (syncError) {
-    console.error('Failed to sync user data to backend:', syncError);
-  }
+  console.log('Resolving backend user role for:', email);
 
-  // Fetch role from backend
-  try {
-    const meResponse = await authApi.getMe();
-    const backendUser = meResponse.data;
-    return {
-      id: firebaseUser.uid,
-      email: backendUser.email || email,
-      name: name,
-      role: (backendUser.role as UserRole) || fallbackRole,
-    };
-  } catch (meError) {
-    console.warn('Failed to fetch /auth/me, using fallback role:', meError);
-    return {
-      id: firebaseUser.uid,
-      email,
-      name,
-      role: fallbackRole,
-    };
+  // Retry logic for /auth/me
+  const maxRetries = 3;
+  let lastError: any = null;
+  
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      const meResponse = await authApi.getMe();
+      const backendUser = meResponse.data;
+      
+      console.log('Backend user resolved:', {
+        email: backendUser.email,
+        role: backendUser.role,
+        name: backendUser.name
+      });
+      
+      return {
+        id: firebaseUser.uid,
+        email: backendUser.email || email,
+        name: name,
+        role: backendUser.role as UserRole,
+      };
+    } catch (error) {
+      lastError = error;
+      console.warn(`/auth/me attempt ${attempt} failed:`, error);
+      
+      if (attempt < maxRetries) {
+        // Exponential backoff: 500ms * 2^(attempt-1)
+        const delay = 500 * Math.pow(2, attempt - 1);
+        await new Promise(resolve => setTimeout(resolve, delay));
+      }
+    }
   }
+  
+  console.error('Failed to resolve user role after 3 retries:', lastError);
+  return null;
 }
 
 export const useAuthStore = create<AuthState & AuthActions>()(
@@ -80,6 +87,12 @@ export const useAuthStore = create<AuthState & AuthActions>()(
           localStorage.setItem('auth_token', token);
 
           const user = await resolveUserFromBackend(userCredential.user);
+          
+          if (!user) {
+            console.error('Login failed: could not resolve user role from backend');
+            await signOut(auth); // Force logout on resolution failure
+            throw new Error('Unable to verify user role. Please contact support.');
+          }
 
           set({
             user,
@@ -106,15 +119,24 @@ export const useAuthStore = create<AuthState & AuthActions>()(
             const token = await firebaseUser.getIdToken();
             localStorage.setItem('auth_token', token);
 
-            // Try to resolve user from backend; use persisted role as fallback
-            const persistedRole = get().user?.role || 'clinician';
-            const user = await resolveUserFromBackend(firebaseUser, persistedRole as UserRole);
-
-            set({
-              user,
-              isAuthenticated: true,
-              isLoading: false
-            });
+            const user = await resolveUserFromBackend(firebaseUser);
+            
+            if (user) {
+              set({
+                user,
+                isAuthenticated: true,
+                isLoading: false
+              });
+            } else {
+              console.warn('initializeAuth: backend role resolution failed, forcing logout');
+              localStorage.removeItem('auth_token');
+              await signOut(auth);
+              set({
+                user: null,
+                isAuthenticated: false,
+                isLoading: false
+              });
+            }
           } else {
             localStorage.removeItem('auth_token');
             set({

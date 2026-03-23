@@ -8,7 +8,7 @@ class NoteInDB(BaseModel):
     title: str
     content: str
     patient_name: Optional[str] = None
-    created_by: str  # Firebase user ID or email
+    user_id: str  # MongoDB user._id
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     extraction_status: str | None = None
 
@@ -24,6 +24,6 @@ class NoteResponse(BaseModel):
     title: str
     content: str
     patient_name: Optional[str] = None
-    created_by: str
+    user_id: str
     created_at: datetime
     extraction_status: str | None = None
