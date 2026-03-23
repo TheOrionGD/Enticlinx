@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Activity, Shield, User as UserIcon, Search, Lock } from 'lucide-react';
-import { useAuthStore } from '../store/authStore';
+import { useAuthStore, getRoleRedirectPath } from '../store/authStore';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Input } from '../components/ui/Input';
@@ -21,7 +21,9 @@ export const Login = () => {
 
   useEffect(() => {
     if (isAuthenticated) {
-      navigate('/dashboard');
+      const { user } = useAuthStore.getState();
+      const path = user ? getRoleRedirectPath(user.role) : '/dashboard';
+      navigate(path);
     }
   }, [isAuthenticated, navigate]);
 
@@ -36,7 +38,9 @@ export const Login = () => {
     setError(null);
     try {
       await login(email, password);
-      navigate('/dashboard');
+      const { user } = useAuthStore.getState();
+      const path = user ? getRoleRedirectPath(user.role) : '/dashboard';
+      navigate(path);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Authentication failed';
       setError(errorMessage);
@@ -52,7 +56,9 @@ export const Login = () => {
     setError(null);
     try {
       await login(roleEmail, 'password123');
-      navigate('/dashboard');
+      const { user } = useAuthStore.getState();
+      const path = user ? getRoleRedirectPath(user.role) : '/dashboard';
+      navigate(path);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Authentication failed';
       setError(errorMessage);

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useAuthStore } from '../store/authStore';
+import { useAuthStore, getRoleRedirectPath } from '../store/authStore';
 import { useDashboardStore } from '../store/dashboardStore';
 import { useNoteStore } from '../store/noteStore';
 import { ROLES } from '../config/constants';
@@ -10,10 +10,11 @@ import { Button } from '../components/ui/Button';
 import { AdminDashboardView } from '../components/dashboard/AdminDashboardView';
 import { ClinicianDashboardView } from '../components/dashboard/ClinicianDashboardView';
 import { AuditorDashboardView } from '../components/dashboard/AuditorDashboardView';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 
 export const Dashboard = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuthStore();
   const stats = useDashboardStore(s => s.stats);
   const isLoading = useDashboardStore(s => s.isLoading);
@@ -27,13 +28,14 @@ export const Dashboard = () => {
       fetchDashboard(user.role);
       if (user.role === ROLES.CLINICIAN) {
         fetchNotes();
-        navigate('/clinician', { replace: true });
-      } else if (user.role === ROLES.AUDITOR) {
-        navigate('/auditor', { replace: true });
       }
-      // Admin stays on /dashboard
+
+      // If we're on /dashboard, redirect to the role-specific path
+      if (location.pathname === '/dashboard') {
+        navigate(getRoleRedirectPath(user.role), { replace: true });
+      }
     }
-  }, [user?.role, fetchDashboard, navigate, fetchNotes]);
+  }, [user?.role, fetchDashboard, navigate, fetchNotes, location.pathname]);
 
   if (isLoading && !stats) {
     return (

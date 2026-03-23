@@ -11,7 +11,7 @@ interface NoteState {
   error: ApiError | null;
   fetchNotes: () => Promise<void>;
   fetchNote: (id: string) => Promise<void>;
-  addNote: (title: string, content: string) => Promise<ClinicalNote>;
+  addNote: (title: string, content: string, patient_name?: string) => Promise<ClinicalNote>;
   processNote: (id: string) => Promise<void>;
   clearError: () => void;
 }
@@ -58,10 +58,10 @@ export const useNoteStore = create<NoteState>((set, get) => ({
     }
   },
 
-  addNote: async (title: string, content: string) => {
+  addNote: async (title: string, content: string, patient_name?: string) => {
     set({ isLoading: true, error: null });
     try {
-      const note = await notesApi.createNote({ title, content });
+      const note = await notesApi.createNote({ title, content, patient_name });
       set({ notes: [note, ...get().notes] });
       return note;
     } catch (err) {

@@ -56,6 +56,7 @@ async def create_note(request: NoteCreateRequest, user_email: str) -> dict:
     note = NoteInDB(
         title=request.title,
         content=request.content,
+        patient_name=request.patient_name,
         created_by=user_email
     )
 

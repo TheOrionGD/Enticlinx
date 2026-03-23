@@ -8,9 +8,6 @@ import { ICDBrowser } from '../pages/ICDBrowser';
 import { ProtectedRoute } from '../components/layout/ProtectedRoute';
 import { RoleGuard } from '../components/layout/RoleGuard';
 import { ROLES } from '../config/constants';
-import { ClinicianDashboardView } from '../components/dashboard/ClinicianDashboardView';
-import { AuditorDashboardView } from '../components/dashboard/AuditorDashboardView';
-import { AdminDashboardView } from '../components/dashboard/AdminDashboardView';
 import { LandingPage } from '../pages/LandingPage';
 
 const router = createBrowserRouter([
@@ -25,7 +22,34 @@ const router = createBrowserRouter([
   {
     element: <ProtectedRoute />,
     children: [
+      // Role-specific dashboard routes — all render <Dashboard /> which
+      // loads the correct view-component and stats for the authenticated role
       {
+        path: '/admin',
+        element: (
+          <RoleGuard allowedRoles={[ROLES.ADMIN]}>
+            <Dashboard />
+          </RoleGuard>
+        ),
+      },
+      {
+        path: '/clinician',
+        element: (
+          <RoleGuard allowedRoles={[ROLES.CLINICIAN]}>
+            <Dashboard />
+          </RoleGuard>
+        ),
+      },
+      {
+        path: '/auditor',
+        element: (
+          <RoleGuard allowedRoles={[ROLES.AUDITOR]}>
+            <Dashboard />
+          </RoleGuard>
+        ),
+      },
+      {
+        // Legacy /dashboard path — redirects to role-specific route
         path: '/dashboard',
         element: <Dashboard />,
       },
@@ -42,27 +66,11 @@ const router = createBrowserRouter([
         element: <NoteDetails />,
       },
       {
-        // Legacy system archive / admin logs page
-        path: '/admin',
+        // Admin sub-page — system logs / legacy admin panel
+        path: '/admin/system',
         element: (
           <RoleGuard allowedRoles={[ROLES.ADMIN]}>
             <Admin />
-          </RoleGuard>
-        ),
-      },
-      {
-        path: '/clinician',
-        element: (
-          <RoleGuard allowedRoles={[ROLES.CLINICIAN]}>
-            <ClinicianDashboardView stats={{}} />
-          </RoleGuard>
-        ),
-      },
-      {
-        path: '/auditor',
-        element: (
-          <RoleGuard allowedRoles={[ROLES.AUDITOR]}>
-            <AuditorDashboardView stats={{ pending_reviews: 0, approved: 0, rejected: 0, edited: 0, notes_today: 0 }} />
           </RoleGuard>
         ),
       },

@@ -4,6 +4,7 @@ import { ClinicalNote } from '../types';
 export interface CreateNoteRequest {
   title: string;
   content: string;
+  patient_name?: string;
 }
 
 export const notesApi = {
@@ -19,6 +20,16 @@ export const notesApi = {
 
   async createNote(note: CreateNoteRequest): Promise<ClinicalNote> {
     const response = await apiClient.post('/notes', note);
+    return response.data;
+  },
+
+  async updateNote(id: string, note: CreateNoteRequest): Promise<ClinicalNote> {
+    const response = await apiClient.put(`/notes/${id}`, note);
+    return response.data;
+  },
+
+  async deleteNote(id: string): Promise<boolean> {
+    const response = await apiClient.delete(`/notes/${id}`);
     return response.data;
   },
 };

@@ -11,6 +11,7 @@ export const NewNote = () => {
   const navigate = useNavigate();
   const { addNote, isLoading, error, clearError } = useNoteStore();
   const [title, setTitle] = useState('');
+  const [patientName, setPatientName] = useState('');
   const [content, setContent] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -18,7 +19,7 @@ export const NewNote = () => {
     if (!title.trim() || !content.trim()) return;
     
     try {
-      const note = await addNote(title, content);
+      const note = await addNote(title, content, patientName || undefined);
       navigate(`/notes/${note.id}`);
     } catch (err) {
       // Error handled by store
@@ -60,6 +61,14 @@ export const NewNote = () => {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             required
+            className="text-lg font-display tracking-wider"
+          />
+
+          <Input
+            label="Patient Name"
+            placeholder="E.G., JOHN DOE"
+            value={patientName}
+            onChange={(e) => setPatientName(e.target.value)}
             className="text-lg font-display tracking-wider"
           />
 

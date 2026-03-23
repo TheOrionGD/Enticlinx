@@ -24,6 +24,11 @@ export const authApi = {
     return response.data;
   },
 
+  async getMe(): Promise<{ data: User }> {
+    const response = await apiClient.get('/auth/me');
+    return response.data;
+  },
+
   async verifyToken(): Promise<User> {
     const response = await apiClient.get('/auth/verify');
     return response.data;

@@ -20,9 +20,9 @@ export const Sidebar = () => {
 
   const menuItems = [
     // Admin
-    { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard', roles: [ROLES.ADMIN] },
-    { icon: Users, label: 'User Mgmt', path: '/dashboard', roles: [ROLES.ADMIN] },
-    { icon: ShieldCheck, label: 'System Admin', path: '/admin', roles: [ROLES.ADMIN] },
+    { icon: LayoutDashboard, label: 'Dashboard', path: '/admin', roles: [ROLES.ADMIN] },
+    { icon: Users, label: 'User Mgmt', path: '/admin', roles: [ROLES.ADMIN] },
+    { icon: ShieldCheck, label: 'System Health', path: '/admin/system', roles: [ROLES.ADMIN] },
 
     // Clinician
     { icon: LayoutDashboard, label: 'Dashboard', path: '/clinician', roles: [ROLES.CLINICIAN] },
