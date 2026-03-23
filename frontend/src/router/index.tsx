@@ -12,7 +12,6 @@ import { ClinicianDashboardView } from '../components/dashboard/ClinicianDashboa
 import { AuditorDashboardView } from '../components/dashboard/AuditorDashboardView';
 import { AdminDashboardView } from '../components/dashboard/AdminDashboardView';
 import { LandingPage } from '../pages/LandingPage';
-import type { RoleDashboardStats } from '../types/api.types';
 
 const router = createBrowserRouter([
   {
@@ -43,9 +42,10 @@ const router = createBrowserRouter([
         element: <NoteDetails />,
       },
       {
+        // Legacy system archive / admin logs page
         path: '/admin',
         element: (
-          <RoleGuard allowedRoles={[ROLES.ADMIN, ROLES.AUDITOR]}>
+          <RoleGuard allowedRoles={[ROLES.ADMIN]}>
             <Admin />
           </RoleGuard>
         ),
@@ -54,7 +54,7 @@ const router = createBrowserRouter([
         path: '/clinician',
         element: (
           <RoleGuard allowedRoles={[ROLES.CLINICIAN]}>
-            <ClinicianDashboardView stats={{ notes_created: 0, patients_handled: 0, pending_notes: 0, notes_today: 0 } as RoleDashboardStats} />
+            <ClinicianDashboardView stats={{}} />
           </RoleGuard>
         ),
       },

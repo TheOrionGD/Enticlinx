@@ -11,7 +11,7 @@ from middleware.error_handler import global_exception_handler
 from middleware.rate_limiter import RateLimiterMiddleware
 from core.exceptions import EntityEaseException
 
-from routes import audit, health, auth, notes, extraction, dashboard, admin, chat, jobs, ws
+from routes import audit, health, auth, notes, extraction, dashboard, admin, chat, jobs, ws, analytics
 from utils.metrics import get_metrics_response
 
 logger = structlog.get_logger()
@@ -62,6 +62,7 @@ app.include_router(audit.router, prefix="/api/v1/audit", tags=["Audit"])
 app.include_router(chat.router, prefix="/api/v1/chat", tags=["Chat"])
 
 app.include_router(ws.router, prefix="/api/v1/ws", tags=["WebSocket"])
+app.include_router(analytics.router, prefix="/api/v1", tags=["Analytics"])
 
 # Root endpoints for standard locations
 @app.get("/")

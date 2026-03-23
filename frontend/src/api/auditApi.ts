@@ -36,6 +36,6 @@ export const auditApi = {
 
   async getMyReviews(): Promise<any[]> {
     const response = await apiClient.get('/audit/my-reviews');
-    return response.data.data;
-  }
+    return response.data.data ?? [];
+  },
 };

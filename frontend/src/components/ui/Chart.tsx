@@ -1,35 +1,86 @@
 import React from 'react';
-
+import {
+  LineChart,
+  Line,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Area,
+  AreaChart,
+} from 'recharts';
 
 interface ChartProps {
   data: Array<{ date: string; count: number }>;
   title: string;
   color?: string;
+  type?: 'line' | 'bar' | 'area';
   yLabel?: string;
 }
 
-export const Chart = ({ data, title, color = '#10b981', yLabel = 'Count', ...props }: ChartProps) => {
-  return (
-    <div className="bg-base-900 border border-base-800 rounded-lg p-6 h-80">
-      <h3 className="text-sm font-bold uppercase tracking-wide text-base-400 mb-6">{title}</h3>
-      <div className="h-64">
-        {/* Recharts LineChart stub - replace with actual after deps */}
-        <div className="flex flex-col h-full justify-between">
-          <div className="flex items-center justify-between text-[11px] font-bold text-base-600 mb-4">
-            <span>Days</span>
-            <span>{yLabel}</span>
-          </div>
-          <div className="flex-1 space-y-px">
-            {data.map((d, i) => (
-              <div key={i} className="flex items-end h-8 gap-px">
-                <div className="flex-1 bg-base-800 rounded" style={{ height: `${(d.count / Math.max(...data.map(dd => dd.count))) * 100}%` }} />
-                <span className="w-12 text-right text-[11px] text-base-500 font-mono min-w-[3rem]">{d.count}</span>
-              </div>
-            ))}
-          </div>
-        </div>
+const CustomTooltip = ({ active, payload, label }: any) => {
+  if (active && payload && payload.length) {
+    return (
+      <div className="bg-base-900 border border-base-800 px-4 py-3 shadow-xl">
+        <p className="text-[9px] font-bold tracking-[0.2em] text-warm-gray uppercase mb-1">{label}</p>
+        <p className="text-lg font-bold text-ivory">{payload[0]?.value}</p>
       </div>
+    );
+  }
+  return null;
+};
+
+export const Chart = ({ data, title, color = '#4B6A8E', type = 'area', yLabel = 'Count' }: ChartProps) => {
+  const formattedData = data.map(d => ({
+    ...d,
+    label: d.date ? d.date.slice(5) : '', // MM-DD
+  }));
+
+  return (
+    <div className="bg-base-900 border border-base-800 rounded-panel p-6 h-72">
+      <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-warm-gray mb-4">{title}</h3>
+      {formattedData.length === 0 ? (
+        <div className="flex h-48 items-center justify-center">
+          <p className="text-[10px] font-bold text-base-700 uppercase tracking-widest">No data available</p>
+        </div>
+      ) : (
+        <ResponsiveContainer width="100%" height="80%">
+          {type === 'bar' ? (
+            <BarChart data={formattedData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="2 2" stroke="#141416" vertical={false} />
+              <XAxis dataKey="label" tick={{ fontSize: 9, fill: '#3A3A3C', fontWeight: 700, letterSpacing: '0.1em' }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fontSize: 9, fill: '#3A3A3C', fontWeight: 700 }} axisLine={false} tickLine={false} />
+              <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(75,106,142,0.05)' }} />
+              <Bar dataKey="count" fill={color} radius={[1, 1, 0, 0]} maxBarSize={20} />
+            </BarChart>
+          ) : type === 'area' ? (
+            <AreaChart data={formattedData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+              <defs>
+                <linearGradient id={`grad-${title.replace(/\s/g, '')}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor={color} stopOpacity={0.15} />
+                  <stop offset="95%" stopColor={color} stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="2 2" stroke="#141416" vertical={false} />
+              <XAxis dataKey="label" tick={{ fontSize: 9, fill: '#3A3A3C', fontWeight: 700 }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fontSize: 9, fill: '#3A3A3C', fontWeight: 700 }} axisLine={false} tickLine={false} />
+              <Tooltip content={<CustomTooltip />} />
+              <Area type="monotone" dataKey="count" stroke={color} strokeWidth={1.5} fill={`url(#grad-${title.replace(/\s/g, '')})`} dot={false} />
+            </AreaChart>
+          ) : (
+            <LineChart data={formattedData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="2 2" stroke="#141416" vertical={false} />
+              <XAxis dataKey="label" tick={{ fontSize: 9, fill: '#3A3A3C', fontWeight: 700 }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fontSize: 9, fill: '#3A3A3C', fontWeight: 700 }} axisLine={false} tickLine={false} />
+              <Tooltip content={<CustomTooltip />} />
+              <Line type="monotone" dataKey="count" stroke={color} strokeWidth={1.5} dot={false} />
+            </LineChart>
+          )}
+        </ResponsiveContainer>
+      )}
     </div>
   );
 };
-

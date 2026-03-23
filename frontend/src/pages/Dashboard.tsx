@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { shallow } from 'zustand/shallow';
 import { useAuthStore } from '../store/authStore';
 import { useDashboardStore } from '../store/dashboardStore';
 import { useNoteStore } from '../store/noteStore';
@@ -16,16 +15,11 @@ import { useNavigate } from 'react-router-dom';
 export const Dashboard = () => {
   const navigate = useNavigate();
   const { user } = useAuthStore();
-  const { stats, isLoading, error, fetchDashboard, clearError } = useDashboardStore(
-    state => ({
-      stats: state.stats,
-      isLoading: state.isLoading,
-      error: state.error,
-      fetchDashboard: state.fetchDashboard,
-      clearError: state.clearError
-    }),
-    shallow
-  );
+  const stats = useDashboardStore(s => s.stats);
+  const isLoading = useDashboardStore(s => s.isLoading);
+  const error = useDashboardStore(s => s.error);
+  const fetchDashboard = useDashboardStore(s => s.fetchDashboard);
+  const clearError = useDashboardStore(s => s.clearError);
   const { fetchNotes } = useNoteStore();
 
   useEffect(() => {
@@ -33,12 +27,13 @@ export const Dashboard = () => {
       fetchDashboard(user.role);
       if (user.role === ROLES.CLINICIAN) {
         fetchNotes();
-        navigate('/clinician');
+        navigate('/clinician', { replace: true });
       } else if (user.role === ROLES.AUDITOR) {
-        navigate('/auditor');
+        navigate('/auditor', { replace: true });
       }
+      // Admin stays on /dashboard
     }
-  }, [user?.role, fetchDashboard]);
+  }, [user?.role, fetchDashboard, navigate, fetchNotes]);
 
   if (isLoading && !stats) {
     return (
@@ -53,12 +48,9 @@ export const Dashboard = () => {
       <EmptyState
         icon={AlertCircle}
         title="Dashboard Sync Error"
-        description={error.message || "Unable to retrieve dashboard statistics."}
+        description={error.message || 'Unable to retrieve dashboard statistics.'}
         action={
-          <Button onClick={() => {
-            clearError();
-            if (user?.role) fetchDashboard(user.role);
-          }}>
+          <Button onClick={() => { clearError(); if (user?.role) fetchDashboard(user.role); }}>
             Retry Connection
           </Button>
         }
@@ -66,22 +58,22 @@ export const Dashboard = () => {
     );
   }
 
-  const roleToComponent = {
-    [ROLES.ADMIN]: <AdminDashboardView stats={stats || {}} />,
-    [ROLES.CLINICIAN]: <ClinicianDashboardView stats={stats || {}} />,
-    [ROLES.AUDITOR]: <AuditorDashboardView stats={(stats as any) || { pending_reviews: 0, approved: 0, rejected: 0, edited: 0, notes_today: 0 }} />,
-  };
-
-  const DashboardComponent = roleToComponent[user?.role as keyof typeof roleToComponent];
-
-  if (!DashboardComponent) {
-    return (
-      <EmptyState
-        title="Access Denied"
-        description="Your role does not have access to this dashboard."
-      />
-    );
+  if (user?.role === ROLES.ADMIN) {
+    return <AdminDashboardView stats={stats || {}} />;
   }
 
-  return DashboardComponent;
+  if (user?.role === ROLES.CLINICIAN) {
+    return <ClinicianDashboardView stats={stats || {}} />;
+  }
+
+  if (user?.role === ROLES.AUDITOR) {
+    return <AuditorDashboardView stats={(stats as any) || { pending_reviews: 0, approved: 0, rejected: 0, edited: 0, notes_today: 0 }} />;
+  }
+
+  return (
+    <EmptyState
+      title="Access Denied"
+      description="Your role does not have access to this dashboard."
+    />
+  );
 };
