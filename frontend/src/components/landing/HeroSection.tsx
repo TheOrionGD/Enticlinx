@@ -71,7 +71,7 @@ export const HeroSection: React.FC = () => {
               Get Started
             </Button>
           </Link>
-          <Button variant="ghost" size="lg" asChild className="px-12 py-8 text-lg uppercase tracking-wider font-bold border-2 border-base-800/50">
+          <Button variant="ghost" size="lg" className="px-12 py-8 text-lg uppercase tracking-wider font-bold border-2 border-base-800/50">
             <a href="#live-preview">Live Preview</a>
           </Button>
         </motion.div>

@@ -109,7 +109,7 @@ export const ArchitectureHighlight: React.FC = () => {
           <p className="text-lg font-medium text-base-400 max-w-2xl mx-auto mb-12">
             Every layer optimized for clinical volume. Zero cold starts. Instant scaling.
           </p>
-          <Button size="lg" className="uppercase tracking-wider font-bold" asChild>
+          <Button size="lg" className="uppercase tracking-wider font-bold">
             <a href="#live-preview">Watch It Work</a>
           </Button>
         </motion.div>

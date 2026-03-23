@@ -17,10 +17,12 @@ export const Sidebar = () => {
   const { user, logout } = useAuthStore();
 
   const menuItems = [
-    { icon: LayoutDashboard, label: 'DASHBOARD', path: '/dashboard', roles: [ROLES.CLINICIAN, ROLES.ADMIN, ROLES.AUDITOR] },
+    { icon: LayoutDashboard, label: 'DASHBOARD', path: '/dashboard', roles: [ROLES.ADMIN] },
+    { icon: LayoutDashboard, label: 'CLINICIAN', path: '/clinician', roles: [ROLES.CLINICIAN] },
+    { icon: ShieldCheck, label: 'AUDIT', path: '/auditor', roles: [ROLES.AUDITOR] },
     { icon: FilePlus, label: 'NEW ANALYSIS', path: '/notes/new', roles: [ROLES.CLINICIAN] },
     { icon: Search, label: 'ICD REGISTRY', path: '/icd-browser', roles: [ROLES.CLINICIAN, ROLES.ADMIN, ROLES.AUDITOR] },
-    { icon: ShieldCheck, label: 'SYSTEM ADMIN', path: '/admin', roles: [ROLES.ADMIN, ROLES.AUDITOR] },
+    { icon: ShieldCheck, label: 'SYSTEM ADMIN', path: '/admin', roles: [ROLES.ADMIN] },
   ];
 
   const filteredItems = menuItems.filter(item => user && item.roles.includes(user.role));

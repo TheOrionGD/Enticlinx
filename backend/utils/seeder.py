@@ -1,7 +1,6 @@
 import structlog
 from datetime import datetime, timezone
 from firebase_admin import auth
-from firebase_admin.exceptions import FirebaseError
 
 from core.security import init_firebase
 from database.mongodb import get_db

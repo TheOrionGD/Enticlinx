@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import {LandingNavbar} from '../components/layout/LandingNavbar.tsx';
-import {LandingFooter} from '../components/layout/LandingFooter.tsx';
+import {LandingNavbar} from '../components/layout/LandingNavbar';
+import {LandingFooter} from '../components/layout/LandingFooter';
 // Landing sections - will be created next
 import {
   HeroSection,

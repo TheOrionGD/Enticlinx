@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { BrowserRouter } from 'react-router-dom'
-import Login from '../pages/Login'
+import { Login } from '../pages/Login'
 import { authApi } from '../api/authApi'
 
 // Mock the auth API
@@ -44,9 +44,8 @@ describe('Login Flow', () => {
   it('calls login API on form submission', async () => {
     const mockLogin = vi.mocked(authApi.login)
     mockLogin.mockResolvedValue({
-      success: true,
-      data: { email: 'test@example.com', role: 'clinician' },
-      message: 'Login successful'
+      user: { id: '1', email: 'test@example.com', name: 'Test User', role: 'clinician' },
+      token: 'fake-jwt-token'
     })
 
     renderLogin()

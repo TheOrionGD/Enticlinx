@@ -28,8 +28,8 @@ export const useNoteStore = create<NoteState>((set, get) => ({
   fetchNotes: async () => {
     set({ isLoading: true, error: null });
     try {
-      const notes = await notesApi.getNotes();
-      set({ notes });
+      const notesData = await notesApi.getNotes();
+      set({ notes: Array.isArray(notesData) ? notesData : [] });
     } catch (err) {
       const error = err as ApiError;
       set({ error });

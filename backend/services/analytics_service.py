@@ -1,0 +1,108 @@
+from typing import Dict, List, Any
+from datetime import datetime, timedelta, time, timezone
+from database.mongodb import get_db
+import structlog
+
+logger = structlog.get_logger()
+
+async def get_analytics_data(role: str, days: int = 30, user_id: str = None) -> Dict[str, Any]:
+    \"\"\"
+    Role-specific analytics data for charts/graphs.
+    Returns trends, KPIs, timelines.
+    \"\"\"
+    db = get_db()
+    end_date = datetime.now(timezone.utc)
+    start_date = end_date - timedelta(days=days)
+    
+    base_match = {"created_at": {"$gte": start_date, "$lt": end_date}}
+    
+    if role == "admin":
+        return await _get_admin_analytics(db, start_date, end_date)
+    
+    elif role == "auditor":
+        return await _get_auditor_analytics(db, base_match, user_id)
+    
+    elif role == "clinician":
+        return await _get_clinician_analytics(db, base_match, user_id)
+    
+    raise ValueError(f"Unsupported role: {role}")
+
+async def _get_admin_analytics(db, start_date, end_date) -> Dict[str, Any]:
+    # Notes per day
+    notes_pipeline = [
+        {"$match": {"created_at": {"$gte": start_date, "$lt": end_date}}},
+        {"$group": {"_id": {"$dateToString": {"format": "%Y-%m-%d", "date": "$created_at"}}, "count": {"$sum": 1}}},
+        {"$sort": {"_id": 1}},
+    ]
+    notes_trend = await db.notes.aggregate(notes_pipeline).to_list(length=days)
+    notes_per_day = [{"date": item["_id"], "count": item["count"]} for item in notes_trend]
+    
+    # API usage (extractions)
+    api_pipeline = [
+        {"$match": {"created_at": {"$gte": start_date, "$lt": end_date}}},
+        {"$group": {"_id": {"$dateToString": {"format": "%Y-%m-%d", "date": "$created_at"}}, "count": {"$sum": 1}}},
+        {"$sort": {"_id": 1}},
+    ]
+    api_trend = await db.extractions.aggregate(api_pipeline).to_list(length=days)
+    api_usage = [{"date": item["_id"], "count": item["count"]} for item in api_trend]
+    
+    # Additional admin metrics
+    total_users = await db.users.count_documents({})
+    rejection_rate = await db.extractions.count_documents({"audit_status": "rejected"})
+    total_extractions = await db.extractions.count_documents({})
+    
+    return {
+        "notes_per_day": notes_per_day,
+        "api_usage": api_usage,
+        "total_users": total_users,
+        "total_extractions": total_extractions,
+        "rejection_rate": rejection_rate,
+        "avg_daily_notes": sum(d["count"] for d in notes_per_day) / len(notes_per_day) if notes_per_day else 0
+    }
+
+async def _get_auditor_analytics(db, base_match: Dict, user_id: str = None) -> Dict[str, Any]:
+    pipeline = [
+        {"$match": {**base_match, "audit_status": {"$ne": "pending"}}},
+        {"$group": {
+            "_id": {"$dateToString": {"format": "%Y-%m-%d", "date": "$audit_history.0.timestamp"}},
+            "approved": {"$sum": {"$cond": [{"$eq": ["$audit_status", "approved"]}, 1, 0]}},
+            "rejected": {"$sum": {"$cond": [{"$eq": ["$audit_status", "rejected"]}, 1, 0]}},
+            "edited": {"$sum": {"$cond": [{"$eq": ["$audit_status", "edited"]}, 1, 0]}}
+        }},
+        {"$sort": {"_id": 1}}
+    ]
+    review_trends = await db.extractions.aggregate(pipeline).to_list(None)
+    trends = [{"date": item["_id"], **{k: item.get(k, 0) for k in ["approved", "rejected", "edited"]}} for item in review_trends]
+    
+    pending = await db.extractions.count_documents({**base_match, "audit_status": "pending"})
+    
+    return {
+        "review_trends": trends,
+        "pending_reviews": pending,
+        "rejection_rate": sum(t.get("rejected", 0) for t in trends) / sum(sum(t.values()) for t in trends) if trends else 0
+    }
+
+async def _get_clinician_analytics(db, base_match: Dict, user_id: str) -> Dict[str, Any]:
+    # Clinician: notes created, pending reviews, avg latency
+    own_notes = await db.notes.count_documents({**base_match, "created_by": user_id})
+    pending = await db.extractions.count_documents({
+        **base_match,
+        "note_id": {"$in": [n["_id"] for n in await db.notes.find({"created_by": user_id}).to_list(None)]},
+        "audit_status": "pending"
+    })
+    
+    # Timeline: recent notes
+    timeline_pipeline = [
+        {"$match": {**base_match, "created_by": user_id}},
+        {"$sort": {"created_at": -1}},
+        {"$limit": 10},
+        {"$project": {"title": 1, "created_at": 1, "status": {"$ifNull": ["$extraction_status", "draft"]}}}
+    ]
+    timeline = await db.notes.aggregate(timeline_pipeline).to_list(None)
+    
+    return {
+        "own_notes": own_notes,
+        "pending_reviews": pending,
+        "recent_notes": timeline
+    }
+

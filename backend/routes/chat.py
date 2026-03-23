@@ -3,10 +3,10 @@ from pydantic import BaseModel
 from core.response import SuccessResponse
 from middleware.auth_middleware import require_role
 from core.roles import Role
-from services.gemini_service import client
 import structlog
 import asyncio
 from core.config import settings
+from services.gemini_service import client
 
 logger = structlog.get_logger()
 router = APIRouter(tags=["Chat"])

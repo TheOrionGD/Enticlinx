@@ -1,0 +1,186 @@
+import os
+import sys
+
+import pytest
+from unittest.mock import AsyncMock, MagicMock
+from fastapi.testclient import TestClient
+import motor.motor_asyncio
+import redis.asyncio as redis
+from httpx import AsyncClient, ASGITransport
+from bson import ObjectId
+
+# Ensure Backend package is importable during tests
+BASE_DIR = os.path.dirname(os.path.dirname(__file__))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+
+import motor.motor_asyncio
+import redis.asyncio as redis
+from httpx import AsyncClient, ASGITransport
+
+from main import app
+from core import security
+from database import mongodb
+from middleware import auth_middleware
+
+@pytest.fixture
+def client():
+    return TestClient(app)
+
+@pytest.fixture
+async def async_client():
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+        yield client
+
+@pytest.fixture
+async def test_mongodb():
+    """Dockerized MongoDB fixture for integration tests"""
+    client = motor.motor_asyncio.AsyncIOMotorClient("mongodb://localhost:27017")
+    db = client.test_entityease
+    
+    # Clear collections
+    await db.users.drop()
+    await db.notes.drop()
+    await db.extractions.drop()
+    await db.jobs.drop()
+    await db.llm_cache.drop()
+    
+    yield db
+    
+    # Cleanup
+    await db.users.drop()
+    await db.notes.drop()
+    await db.extractions.drop()
+    await db.jobs.drop()
+    await db.llm_cache.drop()
+    client.close()
+
+@pytest.fixture
+async def test_redis():
+    """Dockerized Redis fixture for integration tests"""
+    r = redis.Redis(host='localhost', port=6379, db=1, decode_responses=True)
+    
+    # Clear all keys
+    await r.flushdb()
+    
+    yield r
+    
+    # Cleanup
+    await r.flushdb()
+    await r.aclose()
+
+@pytest.fixture
+def mock_db(monkeypatch):
+    mock = MagicMock()
+    # Mock collections
+    mock.users = AsyncMock()
+    mock.notes = AsyncMock()
+    mock.extractions = AsyncMock()
+    mock.jobs = AsyncMock()
+    mock.llm_cache = AsyncMock()
+    
+    monkeypatch.setattr(mongodb, "get_db", lambda: mock)
+    return mock
+
+@pytest.fixture
+def mock_auth(monkeypatch):
+    async def mock_verify(token):
+        if token == "valid_token":
+            return {"email": "test@example.com", "role": "clinician"}
+        if token == "admin_token":
+            return {"email": "admin@example.com", "role": "admin"}
+        if token == "doctor_token":
+            return {"email": "doctor@example.com", "role": "clinician"}
+        return None
+        
+    monkeypatch.setattr(security, "verify_token", mock_verify)
+
+@pytest.fixture(autouse=True)
+def mock_startup_deps(monkeypatch):
+    # Mock startup event functions
+    monkeypatch.setattr("core.env.validate_env", lambda: None)
+    monkeypatch.setattr("database.mongodb.connect_to_mongo", AsyncMock())
+    monkeypatch.setattr("database.indexes.create_indexes", AsyncMock())
+    monkeypatch.setattr("database.mongodb.close_mongo_connection", AsyncMock())
+    
+    # Mock Redis for middleware/health
+    class MockRedis:
+        async def ping(self):
+            return True
+        async def aclose(self):
+            pass
+    
+    def mock_redis_from_url(*args, **kwargs):
+        return MockRedis()
+    
+    monkeypatch.setattr("redis.asyncio.from_url", mock_redis_from_url)
+    
+    # Mock Gemini
+    class MockClient:
+        pass
+    monkeypatch.setattr("google.genai.Client", MagicMock(return_value=MockClient()))
+    
+    # Mock Firebase
+    monkeypatch.setattr("firebase_admin.initialize_app", lambda *a, **kw: None)
+
+    # Mock token verification used by auth middleware
+    async def mock_verify(token):
+        if token == "valid_token":
+            return {"email": "test@example.com", "role": "clinician"}
+        if token == "admin_token":
+            return {"email": "admin@example.com", "role": "admin"}
+        if token == "doctor_token":
+            return {"email": "doctor@example.com", "role": "clinician"}
+        return None
+
+    monkeypatch.setattr(security, "verify_token", mock_verify)
+    monkeypatch.setattr(auth_middleware, "verify_token", mock_verify)
+
+    # Additional mocks for ML/services/worker to prevent import errors
+# Removed extraction_service mock - allow test patching of trigger_extraction_async
+    monkeypatch.setattr("ML_core.icd_semantic_engine.ICDSemanticEngine", MagicMock(return_value=MagicMock(map_term=AsyncMock(return_value={"icd_code": "test", "confidence": 0.9}))))
+    monkeypatch.setattr("worker.tasks.extract_entities_task", MagicMock())
+    monkeypatch.setattr("worker.celery_app.app.send_task", AsyncMock())
+    
+    # Mock global db_layer.db for all tests
+    from database.mongodb import db_layer
+    mock_global_db = MagicMock()
+    mock_global_db.users = MagicMock()
+    mock_global_db.users.find_one = AsyncMock(return_value={"_id": "user123", "role": "doctor", "email": "doctor@example.com"})
+    mock_global_db.notes = MagicMock()
+    mock_global_db.notes.find_one = AsyncMock(return_value={"_id": "note123", "content": "Patient has a headache."})
+    mock_global_db.notes.find = MagicMock()
+    mock_find = MagicMock()
+    mock_skip = MagicMock()
+    mock_limit = MagicMock()
+    mock_sort = MagicMock()
+    mock_to_list = AsyncMock(return_value=[{"_id": "507f1f77bcf86cd799439011", "title": "Note 1", "content": "Content 1", "created_by": "test@example.com", "created_at": "2024-01-01T00:00:00Z", "extraction_status": "pending"}])
+    mock_sort.to_list = mock_to_list
+    mock_limit.sort = mock_sort
+    mock_skip.limit = mock_limit
+    mock_find.skip = mock_skip
+    mock_global_db.notes.find.return_value = mock_find
+    
+    mock_global_db.notes.find_one = AsyncMock(return_value={"_id": "507f1f77bcf86cd799439011", "title": "Test Note", "content": "Test content", "created_by": "test@example.com", "created_at": "2024-01-01T00:00:00Z"})
+    
+    mock_global_db.notes.update_one = AsyncMock(return_value=MagicMock(modified_count=1))
+    mock_global_db.notes.delete_one = AsyncMock(return_value=MagicMock(deleted_count=1))
+    mock_global_db.notes.insert_one = AsyncMock(return_value=MagicMock(inserted_id="507f1f77bcf86cd799439011"))
+    
+    mock_global_db.extractions = AsyncMock()
+    mock_global_db.jobs = AsyncMock()
+    mock_global_db.llm_cache = AsyncMock()
+    db_layer.db = mock_global_db
+
+    # Mock gemini_service imports without get_gemini_model
+    class MockGeminiService:
+        async def extract_entities(self, text):
+            return {"success": True, "latency": 0.0, "data": {"entities": []}}
+    monkeypatch.setattr("services.gemini_service", MockGeminiService())
+    
+    # Mock rate_limiter_service
+    class MockRateLimiter:
+        async def check_rate_limit(self, *args, **kwargs):
+            return True, 0, 0
+    monkeypatch.setattr("services.rate_limiter_service", MockRateLimiter())

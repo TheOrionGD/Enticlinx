@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import List, Optional, Dict
 from pydantic import BaseModel, Field, ConfigDict
 from models.schemas import PyObjectId
 
@@ -23,7 +23,9 @@ class ExtractionInDB(BaseModel):
     note_text: Optional[str] = None
     icd_codes: List[str] = Field(default_factory=list)
     confidence_scores: List[float] = Field(default_factory=list)
-    user_corrections: Optional[dict] = None
+    user_corrections: Optional[Dict[str, str]] = None  # code: corrected_code
+    audit_status: str = Field(default="pending")  # pending, approved, rejected, edited
+    audit_history: List[Dict] = Field(default_factory=list)  # [{"user_id": str, "action": str, "timestamp": datetime, "corrections": dict}]
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -35,14 +37,16 @@ class ExtractionResponse(BaseModel):
     average_confidence: float
     latency_ms: float
     requires_review: bool
+    audit_status: str
+    audit_history: List[Dict]
     created_at: datetime
     
     # Dataset collection fields
     note_text: Optional[str] = None
     icd_codes: List[str] = Field(default_factory=list)
     confidence_scores: List[float] = Field(default_factory=list)
-    user_corrections: Optional[dict] = None
+    user_corrections: Optional[Dict[str, str]] = None
 
 class ExtractionRequest(BaseModel):
     note_id: str
-    note_text: str  # Added for convenience if passing directly, or can just fetch by note_id
+    note_text: str | None = None  # Optional: if omitted, note content is fetched from DB by note_id

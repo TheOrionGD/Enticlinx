@@ -1,5 +1,5 @@
 from starlette.middleware.base import BaseHTTPMiddleware
-from fastapi import Request, Response, HTTPException
+from fastapi import Request, Response
 import redis.asyncio as redis
 from core.config import settings
 

@@ -20,7 +20,7 @@ async def get_me(current_user: dict = Depends(get_current_user)):
     # Safe field mapping with defaults to prevent KeyError
     user_id = str(current_user.get("_id") or current_user.get("id", "unknown"))
     user_email = current_user.get("email", "")
-    user_role = Role[user.get("role", "USER")]
+    user_role = Role(current_user.get("role", Role.CLINICIAN.value))
     created_at_str = current_user.get("created_at")
     if created_at_str:
         created_at = datetime.fromisoformat(created_at_str.replace('Z', '+00:00'))

@@ -1,0 +1,41 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Landing Page Specific Styles */
+@layer components {
+  .clinical-glow {
+    box-shadow: 0 0 20px rgba(59, 130, 246, 0.5);
+  }
+  
+  .scroll-progress {
+    transform-origin: left;
+    transition: transform 0.1s ease;
+  }
+}
+
+/* Custom clinical theme */
+:root {
+  --clinical-accent: #3b82f6;
+  --base-950: #0a0a0a;
+  --base-800: #1a1a1a;
+  --base-700: #333333;
+  --ivory: #f8fafc;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --base-950: #020617;
+  }
+}
+
+/* Smooth scroll behavior */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Parallax effect for hero */
+.hero-bg {
+  background-attachment: fixed;
+  background-size: cover;
+}

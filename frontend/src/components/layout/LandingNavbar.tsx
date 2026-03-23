@@ -67,14 +67,14 @@ export const LandingNavbar: React.FC = () => {
                 <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-clinical-accent transition-all duration-300 group-hover:w-full" />
               </a>
             ))}
-            <Button asChild size="sm" className="uppercase tracking-widest font-bold">
+            <Button size="sm" className="uppercase tracking-widest font-bold">
               <Link to="/login">Get Started</Link>
             </Button>
           </div>
 
           {/* Mobile menu button */}
           <div className="md:hidden flex items-center gap-4">
-            <Button asChild size="sm" className="uppercase tracking-widest font-bold">
+            <Button size="sm" className="uppercase tracking-widest font-bold">
               <Link to="/login">Get Started</Link>
             </Button>
             <button

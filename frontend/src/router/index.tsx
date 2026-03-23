@@ -8,8 +8,11 @@ import { ICDBrowser } from '../pages/ICDBrowser';
 import { ProtectedRoute } from '../components/layout/ProtectedRoute';
 import { RoleGuard } from '../components/layout/RoleGuard';
 import { ROLES } from '../config/constants';
-
+import { ClinicianDashboardView } from '../components/dashboard/ClinicianDashboardView';
+import { AuditorDashboardView } from '../components/dashboard/AuditorDashboardView';
+import { AdminDashboardView } from '../components/dashboard/AdminDashboardView';
 import { LandingPage } from '../pages/LandingPage';
+import type { RoleDashboardStats } from '../types/api.types';
 
 const router = createBrowserRouter([
   {
@@ -44,6 +47,22 @@ const router = createBrowserRouter([
         element: (
           <RoleGuard allowedRoles={[ROLES.ADMIN, ROLES.AUDITOR]}>
             <Admin />
+          </RoleGuard>
+        ),
+      },
+      {
+        path: '/clinician',
+        element: (
+          <RoleGuard allowedRoles={[ROLES.CLINICIAN]}>
+            <ClinicianDashboardView stats={{ notes_created: 0, patients_handled: 0, pending_notes: 0, notes_today: 0 } as RoleDashboardStats} />
+          </RoleGuard>
+        ),
+      },
+      {
+        path: '/auditor',
+        element: (
+          <RoleGuard allowedRoles={[ROLES.AUDITOR]}>
+            <AuditorDashboardView stats={{ pending_reviews: 0, approved: 0, rejected: 0, edited: 0, notes_today: 0 }} />
           </RoleGuard>
         ),
       },

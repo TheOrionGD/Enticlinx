@@ -2,24 +2,15 @@
 import sys
 import argparse
 import torch
-import spacy
 import pickle as pkl
 import numpy as np
-import torch.nn as nn
 import torch.optim as optim
-import torch.nn.functional as fn
 
 from torch.autograd import Variable
-from torch.utils.data import DataLoader, Dataset
-from torch.utils.data.sampler import Sampler
-from collections import Counter
+from torch.utils.data import DataLoader
 from tqdm import tqdm
-from operator import itemgetter
-from random import choice
-from collections import OrderedDict,Counter
 from Nets import HierarchicalDoc
 from Data import TuplesListDataset, Vectorizer, BucketSampler
-import sys
 
 
 
@@ -78,7 +69,7 @@ def load_embeddings(file):
 
     try:
         assert(len(word_d)==size[0]+2)
-    except:
+    except AssertionError:
         print("Final dictionnary length differs from number of embeddings - some lines were malformed.")
 
     return tensor, word_d
@@ -95,8 +86,8 @@ def save(net,dic,path):
 
 def tuple_batcher_builder(vectorizer, trim=True):
 
-    def tuple_batch(l):
-        review,rating = zip(*l)
+    def tuple_batch(batch):
+        review,rating = zip(*batch)
         r_t = torch.Tensor(rating).long()
         list_rev = vectorizer.vectorize_batch(review,trim)
 
@@ -164,7 +155,7 @@ def train(epoch,net,optimizer,dataset,criterion,cuda):
 
 
 def test(epoch,net,dataset,cuda):
-    epoch_loss = 0
+    # epoch_loss = 0  # unused
     ok_all = 0
     pred = 0
     skipped = 0
@@ -202,7 +193,7 @@ def main(args):
 
     print("\nLoading Data:\n" + 25*"-")
 
-    max_features = args.max_feat
+    # max_features = args.max_feat  # unused
     datadict = pkl.load(open(args.filename,"rb"))
     tuples = datadict["data"]
     splits  = datadict["splits"]
@@ -279,7 +270,7 @@ def main(args):
     sampler = None
     if args.balance:
         sampler =  BucketSampler(train_set)
-        sampler_t = BucketSampler(test_set)
+        # sampler_t = BucketSampler(test_set)  # unused
 
 
         dataloader = DataLoader(train_set, batch_size=args.b_size, shuffle=False, sampler=sampler, num_workers=2, collate_fn=tuple_batch,pin_memory=True)

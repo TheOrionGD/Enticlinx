@@ -1,6 +1,7 @@
 import pytest
 from bson import ObjectId
 from unittest.mock import AsyncMock
+from bson import ObjectId
 
 @pytest.mark.asyncio
 async def test_create_note(client, mock_auth, mock_db):
@@ -43,7 +44,7 @@ async def test_create_note_invalid_role(client, mock_auth, mock_db):
     assert response.status_code == 403
 
 @pytest.mark.asyncio
-async def test_get_notes(client, mock_auth, mock_db):
+async def test_get_notes(async_client, mock_auth, mock_db):
     mock_db.users.find_one.return_value = {"email": "test@example.com", "role": "clinician"}
     
     mock_cursor = AsyncMock()
@@ -59,7 +60,7 @@ async def test_get_notes(client, mock_auth, mock_db):
     ]
     mock_db.notes.find.return_value = mock_cursor
     
-    response = client.get("/api/v1/notes", headers={"Authorization": "Bearer valid_token"})
+    response = await async_client.get("/api/v1/notes", headers={"Authorization": "Bearer valid_token"})
     assert response.status_code == 200
     assert len(response.json()["data"]) == 1
     assert response.json()["data"][0]["title"] == "Note 1"

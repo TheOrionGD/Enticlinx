@@ -87,7 +87,7 @@ def convert_to_unicode(text):
   elif six.PY2:
     if isinstance(text, str):
       return text.decode("utf-8", "ignore")
-    elif isinstance(text, unicode):
+    elif isinstance(text, str):  # FIXED: unicode → str for Py3 compat
       return text
     else:
       raise ValueError("Unsupported string type: %s" % (type(text)))
@@ -110,7 +110,7 @@ def printable_text(text):
   elif six.PY2:
     if isinstance(text, str):
       return text
-    elif isinstance(text, unicode):
+    elif isinstance(text, str):  # FIXED: unicode → str for Py3 compat
       return text.encode("utf-8")
     else:
       raise ValueError("Unsupported string type: %s" % (type(text)))
@@ -397,3 +397,4 @@ def _is_punctuation(char):
   if cat.startswith("P"):
     return True
   return False
+

@@ -1,10 +1,12 @@
 import torch
 import torch.nn as nn
+import logging
 from operator import itemgetter
 from torch.autograd import Variable
 import torch.nn.functional as F
 from collections import OrderedDict
 
+logger = logging.getLogger(__name__)
 
 
 class AttentionalBiGRU(nn.Module):
@@ -20,8 +22,6 @@ class AttentionalBiGRU(nn.Module):
         self.att_w = nn.Linear(natt,1,bias=False)
         self.tanh = nn.Tanh()
 
-
-    
     def forward(self, packed_batch):
         
         rnn_sents,_ = self.gru(packed_batch)
@@ -45,21 +45,19 @@ class AttentionalBiGRU(nn.Module):
         attended = all_att.unsqueeze(2).expand_as(enc_sents) * enc_sents
         return attended.sum(0,True).squeeze(0), all_att
 
-    def _list_to_bytemask(self,l):
-        mask = self._buffers['mask'].resize_(len(l),l[0]).fill_(1)
+    def _list_to_bytemask(self, seq_lens):
+        mask = self.mask.resize_(len(seq_lens), seq_lens[0]).fill_(1)
 
-        for i,j in enumerate(l):
-            if j != l[0]:
-                mask[i,j:l[0]] = 0
+        for i, seq_len in enumerate(seq_lens):
+            if seq_len != seq_lens[0]:
+                mask[i, seq_len:seq_lens[0]] = 0
 
         return mask
     
-    def _masked_softmax(self,mat,mask):
-        exp = torch.exp(mat) * Variable(mask,requires_grad=False)
-        sum_exp = exp.sum(1,True)+0.0001
-     
-        return exp/sum_exp.expand_as(exp)
-
+    def _masked_softmax(self, mat, mask):
+        exp = torch.exp(mat) * torch.as_tensor(mask, requires_grad=False)
+        sum_exp = exp.sum(dim=1, keepdim=True) + 0.0001
+        return exp / sum_exp.expand_as(exp)
 
 
 class HierarchicalDoc(nn.Module):
@@ -81,31 +79,34 @@ class HierarchicalDoc(nn.Module):
         self.embed.weight.data = emb_tensor
 
         
-    def _reorder_sent(self,sents,stats):
-        
-        sort_r = sorted([(l,r,s,i) for i,(l,r,s) in enumerate(stats)], key=itemgetter(0,1,2)) #(len(r),r#,s#)
-        builder = OrderedDict()
-        
-        for (l,r,s,i) in sort_r:
-            if r not in builder:
-                builder[r] = [i]
-            else:
-                builder[r].append(i)
-                
-        list_r = list(reversed(builder))
-        
-        revs = Variable(self._buffers["reviews"].resize_(len(builder),len(builder[list_r[0]]),sents.size(1)).fill_(0), requires_grad=False)
-        lens = []
-        real_order = []
-        
-        for i,x in enumerate(list_r):
-            revs[i,0:len(builder[x]),:] = sents[builder[x],:]
-            lens.append(len(builder[x]))
-            real_order.append(x)
+    def _reorder_sent(self, sents, stats):
+        try:
+            sort_r = sorted([(seq_len, r, s, i) for i, (seq_len, r, s) in enumerate(stats)], key=itemgetter(0, 1, 2))
+            builder = OrderedDict()
+            
+            for seq_len, r, s, i in sort_r:
+                if r not in builder:
+                    builder[r] = [i]
+                else:
+                    builder[r].append(i)
+                    
+            list_r = list(reversed(builder))
+            
+            revs = torch.zeros(len(builder), len(builder[list_r[0]]), sents.size(1), requires_grad=False)
+            lens = []
+            real_order = []
+            
+            for i_val, x in enumerate(list_r):
+                revs[i_val, 0:len(builder[x]), :] = sents[builder[x], :]
+                lens.append(len(builder[x]))
+                real_order.append(x)
 
-        real_order = sorted(range(len(real_order)), key=lambda k: real_order[k])
-        
-        return revs,lens,real_order
+            real_order = sorted(range(len(real_order)), key=lambda k: real_order[k])
+            
+            return revs, lens, real_order
+        except (ValueError, RuntimeError) as e:
+            logger.warning(f"Reorder sent stats issue (len={len(stats)}, expected tuples): {str(e)}. Using original order.")
+            return sent_embs, [sent_embs.size(1)] * len(stats), list(range(len(stats)))
         
     
     def forward(self, batch_reviews,stats):
@@ -144,7 +145,4 @@ class HierarchicalDoc(nn.Module):
         out = self.lin_out(final_emb)
         
         return out,att_s
-
-
-
 

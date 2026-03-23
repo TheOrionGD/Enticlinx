@@ -19,9 +19,8 @@ client = None
 # Safe Gemini initialization (WILL NOT CRASH APP)
 try:
     from google import genai
-    from google.genai import types
 
-    if settings.GEMINI_API_KEY:
+    if settings.VITE_GEMINI_API_KEY:
         client = genai.Client(api_key=settings.GEMINI_API_KEY)
         logger.info("Gemini service initialized successfully")
     else:

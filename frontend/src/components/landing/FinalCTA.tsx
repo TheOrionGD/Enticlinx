@@ -1,4 +1,4 @@
-import React, { Link as ReactLink } from 'react';
+import React from 'react';
 import { motion } from 'motion/react';
 import { Button } from '../ui/Button';
 import { ArrowRight, Play } from 'lucide-react';

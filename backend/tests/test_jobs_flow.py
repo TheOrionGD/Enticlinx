@@ -85,14 +85,8 @@ async def test_job_failure_handling(test_mongodb):
 async def test_celery_task_retry_logic():
     """Test Celery task retry configuration"""
     from worker.tasks import extract_entities_task
-    from unittest.mock import MagicMock
     
-    # Mock Celery task
-    mock_task = MagicMock()
-    mock_task.max_retries = 3
-    mock_task.request.retries = 0
-    
-    # Test that task is configured with retry
+    # Test that task is configured with retry (uses conftest MockCeleryTask)
     assert extract_entities_task.max_retries == 3
     assert extract_entities_task.default_retry_delay == 60
 
@@ -109,13 +103,14 @@ async def test_job_timeout_protection():
         mock_db = AsyncMock()
         mock_get_db.return_value = mock_db
         
-        # Mock stuck jobs
+        # Mock stuck jobs with proper datetime
+        cutoff_mock = datetime.now(timezone.utc) - timedelta(minutes=15)
         stuck_jobs = [
             {
                 "_id": ObjectId(),
                 "job_id": "stuck_1",
                 "status": "processing",
-                "updated_at": datetime.now(timezone.utc) - timedelta(minutes=15)
+                "updated_at": cutoff_mock
             }
         ]
         

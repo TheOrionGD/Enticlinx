@@ -6,7 +6,6 @@ import hashlib
 from datetime import datetime, timezone
 import structlog
 from database.mongodb import get_db
-from models.extraction_schema import ExtractionResult
 
 logger = structlog.get_logger()
 

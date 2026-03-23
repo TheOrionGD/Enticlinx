@@ -1,8 +1,5 @@
 import pytest
-from httpx import AsyncClient, ASGITransport
-from main import app
 from core.config import settings
-from conftest import async_client  # Use fixture from conftest.py
 
 @pytest.mark.asyncio
 async def test_health(async_client):

@@ -1,24 +1,11 @@
 import spacy
-import random
-import pickle as pkl
-import numpy as np
 import torch
-import itertools
 
-import torch.utils.data as data
-import torch.nn.functional as fn
-
-from torch.autograd import Variable
 from collections import Counter
 from tqdm import tqdm
-from itertools import groupby
-from operator import itemgetter
-from collections import OrderedDict
-import pickle as pkl
-from random import choice, random
-from torch.utils.data import DataLoader, Dataset
+from random import choice
+from torch.utils.data import Dataset
 from torch.utils.data.sampler import Sampler
-
 
 class TuplesListDataset(Dataset):
 
@@ -46,7 +33,6 @@ class TuplesListDataset(Dataset):
                 yield self[i][field]
 
         return field_iterator
-
 
     def get_stats(self,field):
         d =  dict(Counter(self.field_iter(field)()))
@@ -77,7 +63,6 @@ class TuplesListDataset(Dataset):
                 train.append(data)
         return TuplesListDataset(train),TuplesListDataset(test)
         
-
 
 class BucketSampler(Sampler):
     """
@@ -112,9 +97,7 @@ class BucketSampler(Sampler):
             else:
                 class_index[cl].append(ind)
         return class_index
-        
-
-
+    
 
 class Vectorizer():
 
@@ -123,7 +106,6 @@ class Vectorizer():
         self.nlp = spacy.load('en')
         self.max_sent_len = max_sent_len
         self.max_word_len = max_word_len
-
 
     def _get_words_dict(self,data,max_words):
         word_counter = Counter(w.lower_ for d in self.nlp.tokenizer.pipe((doc for doc in tqdm(data(),desc="Tokenizing data"))) for w in d)
@@ -142,8 +124,7 @@ class Vectorizer():
     def _vect_dict(self,t,trim):
 
         if self.word_dict is None:
-            print("No dictionnary to vectorize text \n-> call method build_dict \n-> or set a word_dict attribute \n first")
-            raise Exception
+            raise ValueError("No dictionary set for vectorization. Call build_dict() first or set word_dict attribute.")
 
         revs = []
         for rev in t:
@@ -171,4 +152,3 @@ class Vectorizer():
             revs.append(review)
 
         return revs
-

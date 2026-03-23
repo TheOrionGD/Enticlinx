@@ -1,4 +1,4 @@
-from typing import Any, Generic, TypeVar, Optional
+from typing import Generic, TypeVar
 from pydantic import BaseModel
 
 DataT = TypeVar('DataT')

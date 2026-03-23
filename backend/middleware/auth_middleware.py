@@ -32,7 +32,7 @@ async def get_current_user(request: Request):
         return user
     
     # Fallback for mocking/testing without full DB insertion
-    mock_user = {"email": email, "role": "admin"} # In case db is None (like simplified tests)
+    mock_user = {"email": email, "role": decoded_token.get("role", "clinician")}
     request.state.user = mock_user
     return mock_user
 
