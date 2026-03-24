@@ -1,15 +1,37 @@
+/**
+ * ICD Code API Client for EntityEase Frontend
+ * Handles ICD code search and generation with standardized response parsing.
+ */
+
 import { apiClient } from './client';
-import { ICDResult } from '../types/entity.types';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Type Definitions
+// ─────────────────────────────────────────────────────────────────────────────
 
 export interface ICDCode {
+  code: string;        // ICD code (e.g., "I10")
+  title: string;      // Full title
+  description?: string; // Optional description
+  parent_code?: string;  // Parent in hierarchy
+  level?: number;        // Hierarchy level
+}
+
+export interface ICDResult {
   code: string;
-  text: string;
-  type: string;
-  confidence: number;
+  title: string;
+  description?: string;
+  confidence?: number;
+  icd_code?: string;  // Alternative field name
+}
+
+export interface ICDGenerateRequest {
+  note_text: string;
+  note_id?: string;
 }
 
 export interface ICDGenerateResponse {
-  icd_codes: ICDCode[];
+  icd_codes: ICDResult[];
   average_confidence: number;
   entity_count: number;
 }
@@ -30,29 +52,52 @@ export interface ICDSearchParams {
   category?: string;
 }
 
+export interface ApiResponse<T> {
+  success: boolean;
+  data: T;
+  message?: string;
+  error?: string;
+  code?: string;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// API Functions
+// ─────────────────────────────────────────────────────────────────────────────
+
 export const icdApi = {
   /**
    * Generate ICD codes from clinical note text using AI pipeline.
+   * 
+   * @param noteText - Clinical note content
+   * @param noteId - Optional note ID
+   * @returns Generated ICD codes with confidence scores
    */
   async generate(noteText: string, noteId?: string): Promise<ICDGenerateResponse> {
-    const response = await apiClient.post('/icd/generate', {
-      note_text: noteText,
-      note_id: noteId,
-    });
-    return response.data.data;
+    const response = await apiClient.post<ApiResponse<ICDGenerateResponse>>(
+      '/icd/generate',
+      {
+        note_text: noteText,
+        note_id: noteId,
+      }
+    );
+    
+    const data = response.data;
+    if (data.success && data.data) {
+      return {
+        icd_codes: data.data.icd_codes || [],
+        average_confidence: data.data.average_confidence || 0,
+        entity_count: data.data.entity_count || 0
+      };
+    }
+    
+    throw new Error(data.error || 'Failed to generate ICD codes');
   },
 
   /**
    * Search ICD codes by code or description.
    * 
    * @param params - Search parameters
-   * @param params.query - Search query (minimum 2 characters)
-   * @param params.limit - Maximum results to return (default: 50)
-   * @param params.offset - Offset for pagination (default: 0)
-   * @param params.fuzzy - Enable fuzzy search for typo tolerance (default: false)
-   * @param params.chapter - Optional filter by chapter
-   * @param params.category - Optional filter by category prefix
-   * @returns Search results with pagination info
+   * @returns Search results with pagination
    */
   async search(params: ICDSearchParams): Promise<ICDSearchResponse> {
     const { query, limit = 50, offset = 0, fuzzy = false, chapter, category } = params;
@@ -71,23 +116,102 @@ export const icdApi = {
       searchParams.append('category', category);
     }
     
-    const response = await apiClient.get(`/icd/search?${searchParams.toString()}`);
-    return response.data.data;
+    const response = await apiClient.get<ApiResponse<{
+      results: ICDResult[];
+      total: number;
+      limit: number;
+      offset: number;
+    }>>(`/icd/search?${searchParams.toString()}`);
+    
+    const data = response.data;
+    if (data.success && data.data) {
+      return {
+        results: data.data.results || [],
+        total: data.data.total || 0,
+        limit: data.data.limit || limit,
+        offset: data.data.offset || offset
+      };
+    }
+    
+    throw new Error(data.error || 'ICD search failed');
   },
 
   /**
    * Get a specific ICD code by its code identifier.
+   * 
+   * @param code - ICD code to look up
+   * @returns ICD code details
    */
   async getCode(code: string): Promise<ICDResult> {
-    const response = await apiClient.get(`/icd/codes/${encodeURIComponent(code)}`);
-    return response.data.data;
+    const response = await apiClient.get<ApiResponse<ICDResult>>(
+      `/icd/codes/${encodeURIComponent(code)}`
+    );
+    
+    const data = response.data;
+    if (data.success && data.data) {
+      return {
+        code: data.data.code || code,
+        title: data.data.title || '',
+        description: data.data.description,
+        confidence: data.data.confidence
+      };
+    }
+    
+    throw new Error(data.error || `ICD code '${code}' not found`);
   },
 
   /**
    * Get statistics about the ICD code database.
+   * 
+   * @returns Database statistics
    */
-  async getStats(): Promise<{ total_codes: number; chapter_distribution: Record<string, number> }> {
-    const response = await apiClient.get('/icd/stats');
-    return response.data.data;
+  async getStats(): Promise<{ 
+    total_codes: number; 
+    chapter_distribution: Record<string, number> 
+  }> {
+    const response = await apiClient.get<ApiResponse<{
+      total_codes: number;
+      chapter_distribution: Record<string, number>;
+    }>>('/icd/stats');
+    
+    const data = response.data;
+    if (data.success && data.data) {
+      return {
+        total_codes: data.data.total_codes || 0,
+        chapter_distribution: data.data.chapter_distribution || {}
+      };
+    }
+    
+    throw new Error(data.error || 'Failed to get ICD stats');
   },
+
+  /**
+   * Search ICD codes by title or code.
+   * Convenience method for simple searches.
+   * 
+   * @param query - Search query
+   * @param limit - Maximum results (default: 10)
+   * @returns Array of matching ICD codes
+   */
+  async quickSearch(query: string, limit: number = 10): Promise<ICDResult[]> {
+    const result = await this.search({ query, limit });
+    return result.results;
+  },
+
+  /**
+   * Validate an ICD code exists.
+   * 
+   * @param code - ICD code to validate
+   * @returns True if code exists
+   */
+  async validate(code: string): Promise<boolean> {
+    try {
+      await this.getCode(code);
+      return true;
+    } catch {
+      return false;
+    }
+  }
 };
+
+export default icdApi;

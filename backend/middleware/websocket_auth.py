@@ -1,421 +1,491 @@
 """
-WebSocket Authentication Middleware - Production-Ready Implementation.
+Central WebSocket Authentication & Authorization Module for EntityEase.
 
-This module provides robust WebSocket authentication that prevents the
-common 403 Forbidden errors caused by improper WebSocket closure.
+Production-ready WebSocket auth using Firebase JWT tokens.
 
-ROOT CAUSE FIX:
-The 403 Forbidden error occurs when trying to close a WebSocket that
-hasn't been accepted. This middleware ensures:
-1. Always call websocket.accept() before any close operation
-2. Use proper exception handling at every stage
-3. Provide meaningful error messages to clients
+Features:
+  - Firebase JWT verification (delegates to utils.firebase_auth)
+  - Role-based access control: clinician, admin, auditor
+  - RFC 6455 compliant close codes: 1008, 1011, 4001–4004
+  - WebSocket.accept() is called before sending ANY error response,
+    preventing 403 Forbidden responses (browsers / clients require this)
+  - Graceful handling of expired, missing, or invalid tokens
+  - Admin users bypass all role restrictions (admin-has-all-access policy)
+  - No circular imports: only imports from core.* and utils.firebase_auth
 
-WebSocket Close Codes:
-- 4001: Authentication required (no token)
-- 4002: Invalid token
-- 4003: Insufficient permissions  
-- 4004: Token expired
-- 4408: Role mismatch (forbidden)
-- 1011: Internal error
+Close code reference:
+  1008  Policy violation  — generic auth/policy failure
+  1011  Internal error    — unexpected server error
+   503  Service unavailable — non-standard, used only in error payloads
+  4001  Missing / missing auth — no token provided at all
+  4002  Invalid token     — token malformed, signature bad, user not found
+  4003  Forbidden / insufficient permissions — token valid but role insufficient
+  4004  Expired token     — token has expired; refresh and reconnect
+  4408  Role mismatch     — authenticated but role doesn't match channel
 """
 
-import structlog
-from enum import Enum
-from typing import Optional, Callable
-from fastapi import WebSocket, WebSocketDisconnect
+from __future__ import annotations
 
+import json
+from enum import IntEnum
+from typing import Optional, Tuple
+
+import structlog
+from fastapi import WebSocket
+
+from core.roles import Role, is_valid_role
 from utils.firebase_auth import (
     FirebaseAuthError,
+    FirebaseServiceUnavailableError,
     InvalidTokenError,
     TokenExpiredError,
-    TokenMissingClaimError,
-    FirebaseServiceUnavailableError,
+    extract_token,
     get_user_from_firebase_token,
-    extract_token_from_query_params,
 )
 
-logger = structlog.get_logger()
+logger = structlog.get_logger(__name__)
 
 
-class WebSocketCloseCode(int, Enum):
-    """Standard WebSocket close codes for authentication failures."""
-    AUTHENTICATION_REQUIRED = 4001
-    INVALID_TOKEN = 4002
-    INSUFFICIENT_PERMISSIONS = 4003
-    TOKEN_EXPIRED = 4004
-    ROLE_MISMATCH = 4408
-    INTERNAL_ERROR = 1011
-    SERVICE_UNAVAILABLE = 503
+# ── RFC 6455 Close Codes ──────────────────────────────────────────────────────
+
+
+class WebSocketCloseCode(IntEnum):
+    """
+    WebSocket close codes used by EntityEase.
+
+    Standard RFC 6455 codes:
+      1000  Normal closure
+      1008  Policy violation  — auth failures, forbidden access
+      1011  Internal error    — unexpected server-side failures
+
+    Non-standard (used only in JSON error payloads, not raw WS close frames):
+       503  Service unavailable — Firebase / DB down
+
+    Application-defined codes (4000–4999):
+      4001  Missing token / AUTHENTICATION_REQUIRED — no token supplied
+      4002  Invalid token       — malformed, bad signature, or unknown user
+      4003  Forbidden / INSUFFICIENT_PERMISSIONS — role insufficient
+      4004  Expired token / TOKEN_EXPIRED — token has expired
+      4408  Role mismatch / ROLE_MISMATCH — role doesn't match the channel
+
+    Enum aliases (second name for same value, for backward compatibility):
+      AUTHENTICATION_REQUIRED  == MISSING_TOKEN    (4001)
+      TOKEN_EXPIRED            == EXPIRED_TOKEN    (4004)
+      INSUFFICIENT_PERMISSIONS == FORBIDDEN        (4003)
+    """
+
+    # Standard codes
+    NORMAL_CLOSURE          = 1000
+    POLICY_VIOLATION        = 1008
+    INTERNAL_ERROR          = 1011
+
+    # Non-standard (used only in JSON payloads)
+    SERVICE_UNAVAILABLE     = 503
+
+    # Application codes
+    MISSING_TOKEN           = 4001
+    AUTHENTICATION_REQUIRED = 4001   # alias — same value as MISSING_TOKEN
+    INVALID_TOKEN           = 4002
+    FORBIDDEN               = 4003
+    INSUFFICIENT_PERMISSIONS = 4003  # alias — same value as FORBIDDEN
+    EXPIRED_TOKEN           = 4004
+    TOKEN_EXPIRED           = 4004   # alias — same value as EXPIRED_TOKEN
+    ROLE_MISMATCH           = 4408   # role doesn't match the requested channel
+
+
+# ── WebSocket Auth Exception ──────────────────────────────────────────────────
 
 
 class WebSocketAuthError(Exception):
     """
-    Custom exception for WebSocket authentication failures.
-    
-    This exception is designed to be caught and handled properly
-    to prevent 403 errors by ensuring clean WebSocket closure.
+    Exception raised for WebSocket authentication or authorization failures.
+
+    Attributes:
+        code     — WebSocketCloseCode to use when closing the socket
+        message  — Human-readable error message (sent to the client)
+        details  — Optional internal detail (logged only, never sent to client)
     """
-    
+
     def __init__(
-        self, 
+        self,
         code: WebSocketCloseCode,
-        message: str, 
+        message: str,
         details: Optional[str] = None,
-        user_id: Optional[str] = None,
-        role: Optional[str] = None
-    ):
+    ) -> None:
         self.code = code
         self.message = message
         self.details = details
-        self.user_id = user_id
-        self.role = role
-        super().__init__(f"[{code.value}] {message}")
+        super().__init__(message)
+
+    def __repr__(self) -> str:
+        return (
+            f"WebSocketAuthError(code={self.code!r}, "
+            f"message={self.message!r}, details={self.details!r})"
+        )
+
+
+# ── Low-Level Error Responder ─────────────────────────────────────────────────
 
 
 async def _send_auth_rejection(
     websocket: WebSocket,
     code: WebSocketCloseCode,
     message: str,
-    details: Optional[str] = None
 ) -> None:
     """
-    Send authentication rejection message and close WebSocket properly.
-    
-    CRITICAL: This function ALWAYS accepts the WebSocket first, then
-    sends a rejection message, then closes. This prevents 403 errors.
-    
+    Accept (if not already accepted), send a JSON rejection payload, then close.
+
+    This is the lowest-level helper that GUARANTEES ``accept()`` is called
+    before any close attempt, which prevents browsers from receiving a raw
+    ``403 Forbidden`` HTTP upgrade response.
+
     Args:
-        websocket: The WebSocket connection
-        code: Close code to use
-        message: User-friendly error message
-        details: Additional details for logging (not sent to client)
+        websocket: The FastAPI WebSocket connection (may or may not be accepted).
+        code: The WebSocketCloseCode for the close frame.
+        message: Human-readable reason sent in the JSON body and close reason.
     """
-    client_host = websocket.client.host if websocket.client else "unknown"
-    
+    # Always accept first — a second call to accept() is a no-op in Starlette
     try:
-        # IMPORTANT: Always accept first to prevent 403
         await websocket.accept()
-        
-        # Send rejection as a JSON message
-        import json
-        await websocket.send_text(json.dumps({
+    except Exception as acc_exc:
+        logger.debug("accept() failed (may already be accepted)", error=str(acc_exc))
+
+    payload = json.dumps(
+        {
             "type": "auth_rejected",
-            "code": code.value,
+            "code": int(code),
             "message": message,
-            "details": None  # Never expose details to client
-        }))
-        
-        # Close with the appropriate code
-        await websocket.close(code=code.value, reason=message)
-        
-        logger.info(
-            "WebSocket authentication rejected",
-            code=code.value,
-            message=message,
-            client=client_host,
-            internal_details=details
+        }
+    )
+
+    try:
+        await websocket.send_text(payload)
+    except Exception as send_exc:
+        logger.debug(
+            "Could not send auth rejection payload (connection may be gone)",
+            error=str(send_exc),
         )
-        
-    except WebSocketDisconnect:
-        # Client disconnected before we could send rejection
-        logger.debug("Client disconnected during auth rejection")
-    except Exception as e:
-        # Last resort - force close
-        logger.error(
-            "Failed to send auth rejection",
-            error=str(e),
-            client=client_host
-        )
-        try:
-            await websocket.close(code=code.value)
-        except Exception:
-            pass
+
+    # RFC 6455 reason string must be ≤ 123 bytes
+    reason = message[:120] if len(message) > 120 else message
+    try:
+        await websocket.close(code=int(code), reason=reason)
+    except Exception as close_exc:
+        logger.debug("Could not close WebSocket cleanly", error=str(close_exc))
+
+
+# ── Core Authentication ───────────────────────────────────────────────────────
 
 
 async def authenticate_websocket(
     websocket: WebSocket,
-    token: Optional[str] = None
+    token: Optional[str] = None,
 ) -> dict:
     """
-    Authenticate a WebSocket connection using Firebase JWT.
-    
-    This function:
-    1. Extracts token from query parameters if not provided
-    2. Validates token presence
-    3. Verifies Firebase JWT
-    4. Looks up user in database
-    5. Returns authenticated user document
-    
-    CRITICAL: This function handles ALL errors internally and never
-    raises exceptions that could cause 403. Use _send_auth_rejection
-    for sending error responses.
-    
+    Verify a Firebase JWT token for a WebSocket connection and return the user.
+
+    Token extraction order (first non-empty value wins):
+      1. ``token`` argument — pre-extracted from the path/query by FastAPI
+      2. ``Authorization: Bearer <token>`` header
+      3. Query parameters: ``?token=``, ``?id_token=``, ``?access_token=``
+
+    NOTE: The endpoint should call ``await websocket.accept()`` BEFORE calling
+    this function to comply with RFC 6455. If not pre-accepted and an auth error
+    occurs, ``_send_auth_rejection`` will call ``accept()`` first before closing.
+
     Args:
-        websocket: The WebSocket connection
-        token: Optional pre-extracted token
-        
+        websocket: FastAPI WebSocket instance.
+        token: Optional pre-extracted token string.
+
     Returns:
-        Authenticated user document
-        
+        Authenticated user document dict from MongoDB.
+
     Raises:
-        WebSocketAuthError: On any authentication failure (handled by caller)
+        WebSocketAuthError: On any authentication failure.
     """
-    client_host = websocket.client.host if websocket.client else "unknown"
-    
-    # Step 1: Extract token from query parameters if not provided
-    if not token:
-        # Access query params directly from websocket
+    # Safely extract headers (MagicMock-safe for testing)
+    try:
+        headers = dict(websocket.headers)
+    except Exception:
+        headers = {}
+
+    try:
         query_params = dict(websocket.query_params)
-        token = extract_token_from_query_params(query_params)
-    
-    # Step 2: Check token presence
-    if not token:
+    except Exception:
+        query_params = {}
+
+    # Resolve token from all sources
+    resolved_token = extract_token(
+        token_source=token,
+        query_params=query_params,
+        headers=headers,
+    )
+
+    if not resolved_token:
         logger.warning(
-            "WebSocket rejected: no token provided",
-            client=client_host,
-            path=websocket.url.path if websocket.url else "unknown"
+            "WebSocket auth failed: no token supplied",
+            client=_client_host(websocket),
+            path=_ws_path(websocket),
         )
         raise WebSocketAuthError(
             code=WebSocketCloseCode.AUTHENTICATION_REQUIRED,
-            message="Authentication required",
-            details="No token provided in query parameters"
+            message=(
+                "Authentication token required. "
+                "Connect with ?token=<firebase_id_token> or "
+                "'Authorization: Bearer <token>' header."
+            ),
         )
-    
-    # Step 3: Log token info (truncated for security)
-    token_preview = f"{token[:15]}...{token[-5:]}" if len(token) > 25 else "***"
-    logger.debug(
-        "Authenticating WebSocket",
-        client=client_host,
-        token_preview=token_preview
-    )
-    
-    # Step 4: Verify Firebase token and get user
+
+    # Verify token with Firebase and load user from DB
     try:
-        user = await get_user_from_firebase_token(token)
-        
-        logger.info(
-            "WebSocket authenticated successfully",
-            user_id=user.get("uid"),
-            role=user.get("role"),
-            email=user.get("email"),
-            client=client_host
-        )
-        
-        return user
-        
-    except TokenExpiredError as e:
+        user = await get_user_from_firebase_token(resolved_token)
+
+    except TokenExpiredError as exc:
         logger.warning(
-            "WebSocket token expired",
-            client=client_host,
-            expired_at=e.expired_at.isoformat() if e.expired_at else "unknown"
+            "WebSocket auth failed: token expired",
+            client=_client_host(websocket),
+            details=exc.details,
         )
         raise WebSocketAuthError(
             code=WebSocketCloseCode.TOKEN_EXPIRED,
-            message="Authentication token has expired",
-            details=str(e),
-            user_id=None,
-            role=None
+            message="Authentication token has expired. Please re-authenticate.",
+            details=exc.details,
         )
-        
-    except TokenMissingClaimError as e:
+
+    except InvalidTokenError as exc:
         logger.warning(
-            "WebSocket token missing claim",
-            client=client_host,
-            details=e.details
+            "WebSocket auth failed: invalid token",
+            client=_client_host(websocket),
+            reason=exc.message,
         )
         raise WebSocketAuthError(
             code=WebSocketCloseCode.INVALID_TOKEN,
-            message="Invalid authentication token",
-            details=e.details,
-            user_id=None,
-            role=None
+            message=f"Invalid authentication token: {exc.message}",
+            details=exc.details,
         )
-        
-    except InvalidTokenError as e:
-        logger.warning(
-            "WebSocket invalid token",
-            client=client_host,
-            details=e.details
-        )
-        raise WebSocketAuthError(
-            code=WebSocketCloseCode.INVALID_TOKEN,
-            message="Invalid authentication token",
-            details=e.details,
-            user_id=None,
-            role=None
-        )
-        
-    except FirebaseServiceUnavailableError as e:
+
+    except FirebaseServiceUnavailableError as exc:
         logger.error(
-            "WebSocket auth service unavailable",
-            client=client_host,
-            details=e.details
-        )
-        raise WebSocketAuthError(
-            code=WebSocketCloseCode.SERVICE_UNAVAILABLE,
-            message="Authentication service temporarily unavailable",
-            details=e.details,
-            user_id=None,
-            role=None
-        )
-        
-    except FirebaseAuthError as e:
-        logger.error(
-            "WebSocket auth failed",
-            client=client_host,
-            error=e.message,
-            details=e.details
-        )
-        raise WebSocketAuthError(
-            code=WebSocketCloseCode.INVALID_TOKEN,
-            message="Authentication failed",
-            details=str(e),
-            user_id=None,
-            role=None
-        )
-        
-    except Exception as e:
-        # Unexpected error - log full details
-        logger.exception(
-            "Unexpected error during WebSocket authentication",
-            client=client_host,
-            error=str(e),
-            error_type=type(e).__name__
+            "WebSocket auth failed: Firebase service unavailable",
+            details=exc.details,
         )
         raise WebSocketAuthError(
             code=WebSocketCloseCode.INTERNAL_ERROR,
-            message="Authentication failed due to internal error",
-            details=f"Error type: {type(e).__name__}",
-            user_id=None,
-            role=None
+            message="Authentication service temporarily unavailable. Please try again later.",
+            details=exc.details,
         )
 
-
-def check_role_permission(user: dict, required_role: str) -> tuple[bool, Optional[str]]:
-    """
-    Check if a user has permission to access a specific WebSocket channel.
-    
-    Args:
-        user: The authenticated user document
-        required_role: The role required for the WebSocket channel
-        
-    Returns:
-        Tuple of (has_permission, error_message)
-        - (True, None) if user has permission
-        - (False, error_message) if user lacks permission
-    """
-    if not user:
-        return False, "User not authenticated"
-    
-    user_role = user.get("role")
-    if not user_role:
-        return False, "User has no assigned role"
-    
-    # Admin has universal access
-    if user_role == "admin":
-        return True, None
-    
-    # Exact role match required (case-insensitive for flexibility)
-    if user_role.lower() != required_role.lower():
-        return False, (
-            f"Role mismatch: user role '{user_role}' "
-            f"does not match required role '{required_role}'"
+    except FirebaseAuthError as exc:
+        logger.error(
+            "WebSocket auth failed: Firebase error",
+            message=exc.message,
+            details=exc.details,
         )
-    
-    return True, None
+        raise WebSocketAuthError(
+            code=WebSocketCloseCode.INVALID_TOKEN,
+            message=exc.message,
+            details=exc.details,
+        )
+
+    except Exception as exc:
+        logger.exception(
+            "WebSocket auth failed: unexpected error",
+            error=str(exc),
+            error_type=type(exc).__name__,
+        )
+        raise WebSocketAuthError(
+            code=WebSocketCloseCode.INTERNAL_ERROR,
+            message="Authentication failed due to an internal error.",
+            details=str(exc),
+        )
+
+    uid = user.get("uid", "unknown")
+    role = user.get("role", "unknown")
+    logger.info(
+        "WebSocket authenticated",
+        uid=_truncate(uid),
+        role=role,
+        path=_ws_path(websocket),
+    )
+    return user
 
 
-async def handle_websocket_auth_failure(
-    websocket: WebSocket,
-    error: WebSocketAuthError
-) -> None:
-    """
-    Handle WebSocket authentication failure gracefully.
-    
-    This function ensures the WebSocket is properly closed with
-    appropriate error codes to prevent 403 errors.
-    
-    Args:
-        websocket: The WebSocket connection
-        error: The WebSocketAuthError that occurred
-    """
-    client_host = websocket.client.host if websocket.client else "unknown"
-    
-    logger.warning(
-        "WebSocket connection rejected",
-        code=error.code.value,
-        message=error.message,
-        user_id=error.user_id,
-        role=error.role,
-        client=client_host,
-        internal_details=error.details
-    )
-    
-    await _send_auth_rejection(
-        websocket=websocket,
-        code=error.code,
-        message=error.message,
-        details=error.details
-    )
+# ── Role-Based Authorization ──────────────────────────────────────────────────
 
 
 async def authenticate_and_authorize_websocket(
     websocket: WebSocket,
     required_role: str,
-    token: Optional[str] = None
-) -> Optional[dict]:
+    token: Optional[str] = None,
+) -> dict:
     """
-    Complete WebSocket authentication and authorization flow.
-    
-    This is the main entry point for WebSocket authentication.
-    It handles both authentication and role-based authorization.
-    
+    Authenticate a WebSocket connection and enforce role-based access control.
+
+    Authorization rules:
+      - Admin users are granted access to ALL channels unconditionally.
+      - Other users must have a role that exactly matches ``required_role``
+        (case-insensitive comparison after stripping whitespace).
+      - An unrecognized ``required_role`` (unknown channel) is always rejected.
+      - A user with an unrecognized database role is rejected.
+
+    NOTE: The endpoint should call ``await websocket.accept()`` BEFORE calling
+    this function.
+
     Args:
-        websocket: The WebSocket connection
-        required_role: The role required for this endpoint
-        token: Optional pre-extracted token
-        
+        websocket: FastAPI WebSocket instance.
+        required_role: The role string for this channel, e.g. ``"clinician"``.
+        token: Optional pre-extracted token string.
+
     Returns:
-        Authenticated user document if successful
-        
+        Authenticated and authorized user document dict.
+
     Raises:
-        WebSocketAuthError: On any authentication/authorization failure
+        WebSocketAuthError: On authentication or authorization failure.
     """
-    client_host = websocket.client.host if websocket.client else "unknown"
-    
-    # Step 1: Authenticate
-    try:
-        user = await authenticate_websocket(websocket, token)
-    except WebSocketAuthError:
-        raise  # Re-raise to be handled by caller
-    
-    # Step 2: Authorize (check role)
-    has_permission, error_message = check_role_permission(user, required_role)
-    
-    if not has_permission:
-        logger.warning(
-            "WebSocket authorization failed",
-            user_id=user.get("uid"),
-            user_role=user.get("role"),
+    required_role_norm = (required_role or "").strip().lower()
+
+    # Validate the channel/role name
+    if not is_valid_role(required_role_norm):
+        logger.error(
+            "authenticate_and_authorize_websocket: unknown channel",
             required_role=required_role,
-            client=client_host,
-            reason=error_message
+        )
+        raise WebSocketAuthError(
+            code=WebSocketCloseCode.POLICY_VIOLATION,
+            message=(
+                f"Unknown channel '{required_role}'. "
+                "Valid channels: clinician, admin, auditor."
+            ),
+        )
+
+    # Authenticate first (token verification + DB user lookup)
+    user = await authenticate_websocket(websocket, token=token)
+
+    # Validate the user's stored role
+    user_role = (user.get("role") or "").strip().lower()
+    if not is_valid_role(user_role):
+        logger.error(
+            "WebSocket authz failed: user has invalid role in database",
+            uid=_truncate(user.get("uid", "")),
+            role=user_role,
+        )
+        raise WebSocketAuthError(
+            code=WebSocketCloseCode.INVALID_TOKEN,
+            message="Your account has an unrecognized role. Please contact support.",
+        )
+
+    # Admin override — admin users can access all channels
+    if user_role == Role.ADMIN.value:
+        logger.info(
+            "WebSocket authorized (admin override)",
+            uid=_truncate(user.get("uid", "")),
+            channel=required_role_norm,
+        )
+        return user
+
+    # Enforce exact role match for non-admin users
+    if user_role != required_role_norm:
+        logger.warning(
+            "WebSocket authorization denied: role mismatch",
+            uid=_truncate(user.get("uid", "")),
+            user_role=user_role,
+            required_role=required_role_norm,
         )
         raise WebSocketAuthError(
             code=WebSocketCloseCode.ROLE_MISMATCH,
-            message="Insufficient permissions",
-            details=error_message,
-            user_id=user.get("uid"),
-            role=user.get("role")
+            message=(
+                f"Access denied. This channel requires role '{required_role_norm}'. "
+                f"Your role is '{user_role}'."
+            ),
         )
-    
+
     logger.info(
-        "WebSocket authorized successfully",
-        user_id=user.get("uid"),
-        role=user.get("role"),
-        required_role=required_role,
-        client=client_host
+        "WebSocket authorized",
+        uid=_truncate(user.get("uid", "")),
+        role=user_role,
+        channel=required_role_norm,
     )
-    
     return user
+
+
+def check_role_permission(
+    user: Optional[dict],
+    required_role: str,
+) -> Tuple[bool, str]:
+    """
+    Check whether a user has permission to access a role-gated WebSocket channel.
+
+    Admin users always return ``(True, "")``.
+
+    Args:
+        user: Authenticated user document (may be ``None`` or empty).
+        required_role: The role required for the channel (case-insensitive).
+
+    Returns:
+        ``(allowed: bool, reason: str)`` — reason is empty when allowed.
+    """
+    if not user:
+        return (False, "No user provided")
+
+    user_role = (user.get("role") or "").strip().lower()
+    if not user_role:
+        return (False, "User has no role assigned")
+
+    # Admin has universal access
+    if user_role == Role.ADMIN.value:
+        return (True, "")
+
+    required_norm = (required_role or "").strip().lower()
+    if user_role == required_norm:
+        return (True, "")
+
+    return (
+        False,
+        f"Role mismatch: user has '{user_role}', channel requires '{required_norm}'",
+    )
+
+
+# ── Error Response Helpers ────────────────────────────────────────────────────
+
+
+async def handle_websocket_auth_failure(
+    websocket: WebSocket,
+    error: WebSocketAuthError,
+) -> None:
+    """
+    Accept (if needed), send a structured JSON error, and close the WebSocket.
+
+    Delegates to ``_send_auth_rejection``. Safe to call regardless of whether
+    the socket has already been accepted — a second ``accept()`` is a no-op.
+
+    Args:
+        websocket: The FastAPI WebSocket connection.
+        error: The WebSocketAuthError that triggered the failure.
+    """
+    await _send_auth_rejection(websocket, error.code, error.message)
+
+
+# ── Private Helpers ───────────────────────────────────────────────────────────
+
+
+def _client_host(websocket: WebSocket) -> str:
+    """Safely extract the client's host address."""
+    try:
+        return websocket.client.host if websocket.client else "unknown"
+    except Exception:
+        return "unknown"
+
+
+def _ws_path(websocket: WebSocket) -> str:
+    """Safely extract the WebSocket path."""
+    try:
+        return str(websocket.url.path)
+    except Exception:
+        return "unknown"
+
+
+def _truncate(value: str, max_len: int = 12) -> str:
+    """Truncate a string for safe logging."""
+    if len(value) <= max_len:
+        return value
+    return value[:max_len] + "..."

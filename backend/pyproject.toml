@@ -1,11 +1,29 @@
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 pythonpath = [".."]
 testpaths = ["tests"]
 python_files = "test_*.py"
 python_classes = "Test*"
 python_functions = "test_*"
 addopts = "-v --strict-markers"
+
+# Warning filters for Python 3.14+ compatibility
+# faiss-cpu SWIG bindings have inherent deprecation warnings that cannot be fixed upstream
+# These are C extension level issues - suppressing until faiss releases a fix
+filterwarnings = [
+    # Suppress faiss-cpu SWIG-related deprecation warnings
+    # These warnings occur because SWIG-generated types lack __module__ attribute
+    # Issue tracked upstream: https://github.com/facebookresearch/faiss/issues/XXXX
+    "ignore::DeprecationWarning:faiss",
+    "ignore::DeprecationWarning:_swig",
+    "ignore:builtin type SwigPyPacked has no __module__ attribute:DeprecationWarning",
+    "ignore:builtin type SwigPyObject has no __module__ attribute:DeprecationWarning",
+    "ignore:builtin type swigvarlink has no __module__ attribute:DeprecationWarning",
+    # Suppress numpy array API warnings for compatibility
+    "ignore::DeprecationWarning:numpy",
+]
+
 markers = [
     "asyncio: marks tests as async",
     "docker: marks tests requiring docker services"

@@ -1,239 +1,258 @@
-from fastapi import Request, Depends
-from core.security import verify_token
-from core.exceptions import UnauthorizedException, ForbiddenException
-from core.roles import Role
-from database.mongodb import get_db
+"""
+Central HTTP Authentication & Authorization Middleware for EntityEase.
+
+Production-ready authentication using Firebase JWT tokens for HTTP endpoints.
+
+Security Features:
+  - Firebase ID token verification (shared logic with websocket_auth)
+  - MongoDB user lookup by Firebase UID
+  - Role-based access control via FastAPI Depends()
+  - Admin-has-all-access policy: admin users bypass any role restriction
+  - NO token logging (security requirement)
+  - Proper HTTPException status codes: 401 Unauthorized / 403 Forbidden
+
+Usage examples:
+  # Require any authenticated user
+  @router.get("/me")
+  async def profile(user: dict = Depends(get_current_user)): ...
+
+  # Require a specific role (admin also allowed)
+  @router.post("/notes")
+  async def create(user: dict = Depends(require_role(Role.CLINICIAN))): ...
+
+  # Require one of several roles (admin also allowed)
+  @router.get("/report")
+  async def report(user: dict = Depends(require_any_role(Role.AUDITOR, Role.CLINICIAN))): ...
+
+  # Convenience shorthands
+  @router.get("/admin")
+  async def admin_view(user: dict = Depends(require_admin())): ...
+"""
+
 from datetime import datetime, timezone
-from utils.logger import logger
 
-# Re-export WebSocket auth utilities for backward compatibility
-from middleware.websocket_auth import (
-    WebSocketAuthError as _WebSocketAuthError,
-    WebSocketCloseCode,
-    authenticate_websocket,
-    check_role_permission,
-)
+import structlog
+from fastapi import Depends, HTTPException, Request
 
-# Keep original WebSocketAuthError for compatibility
-class WebSocketAuthError(_WebSocketAuthError):
+from core.exceptions import ForbiddenException, UnauthorizedException
+from core.roles import Role, is_valid_role
+from core.security import verify_token, verify_token_detailed, TokenVerificationError
+from database.mongodb import get_db
+
+logger = structlog.get_logger()
+
+
+# ── HTTP Bearer Token Extraction & Verification ───────────────────────────────
+
+
+async def get_current_user(request: Request) -> dict:
     """
-    Custom exception for WebSocket authentication failures.
-    
-    DEPRECATED: Use middleware.websocket_auth.WebSocketAuthError instead.
-    This class is kept for backward compatibility.
-    """
-    def __init__(self, code: int, message: str, details: str = None):
-        # Convert int to WebSocketCloseCode if possible
-        try:
-            close_code = WebSocketCloseCode(code)
-        except ValueError:
-            close_code = WebSocketCloseCode.INTERNAL_ERROR
-        super().__init__(code=close_code, message=message, details=details)
+    Extract and validate the current user from the HTTP Authorization header.
 
+    Expected header format:
+        Authorization: Bearer <firebase_id_token>
 
-async def get_current_user(request: Request):
-    """
-    Extract and validate the current user from the request's Authorization header.
-    
-    Expected header format: "Bearer <firebase_id_token>"
-    
+    Flow:
+      1. Extract Bearer token from Authorization header
+      2. Verify Firebase ID token (async, thread-pool safe)
+      3. Look up user in MongoDB by Firebase UID
+      4. Validate the user's role
+      5. Update last_login timestamp (fire-and-forget)
+
+    Security:
+      - The token itself is NEVER logged
+      - Only a truncated uid is logged for audit purposes
+
     Raises:
-        UnauthorizedException: If token is missing, invalid, or expired
+        UnauthorizedException (401): Missing/invalid/expired token, user not found
+        HTTPException (503): Database unavailable
     """
     auth_header = request.headers.get("Authorization")
+
     if not auth_header:
         raise UnauthorizedException(
-            "Missing authorization header. Please provide 'Authorization: Bearer <token>' header."
+            "Missing Authorization header. "
+            "Provide 'Authorization: Bearer <firebase_id_token>'."
         )
-    
+
     if not auth_header.startswith("Bearer "):
         raise UnauthorizedException(
-            "Invalid authorization header format. Expected 'Bearer <token>'."
+            "Invalid Authorization header format. Expected 'Bearer <token>'."
         )
-    
-    token = auth_header.split(" ")[1]
-    
-    if not token:
-        raise UnauthorizedException("Empty token provided.")
-    
-    decoded_token = await verify_token(token)
-    
-    if not decoded_token:
-        raise UnauthorizedException(
-            "Invalid or expired Firebase token. Please re-authenticate."
-        )
-    
-    # Check token expiration explicitly
-    exp_timestamp = decoded_token.get("exp")
-    if exp_timestamp:
-        current_time = datetime.now(timezone.utc).timestamp()
-        if current_time > exp_timestamp:
+
+    parts = auth_header.split(" ", 1)
+    if len(parts) < 2 or not parts[1].strip():
+        raise UnauthorizedException("Empty token in Authorization header.")
+
+    token = parts[1].strip()
+
+    # Verify with Firebase using detailed verification (NEVER log the raw token)
+    try:
+        decoded_token, error_msg = await verify_token_detailed(token)
+        if decoded_token is None:
             raise UnauthorizedException(
-                "Token has expired. Please re-authenticate."
+                "Invalid or expired Firebase token. Please re-authenticate."
             )
-    
+    except TokenVerificationError as e:
+        logger.warning(
+            "Token verification failed",
+            error_code=e.error_code,
+            details=e.details
+        )
+        raise UnauthorizedException(e.message)
+
     uid = decoded_token.get("uid")
     if not uid:
         raise UnauthorizedException(
-            "Token does not contain user identifier (uid)."
+            "Token does not contain a user identifier (uid)."
         )
-    
+
     db = get_db()
     if db is None:
-        from fastapi import HTTPException
         raise HTTPException(
-            status_code=503, 
-            detail="Database unavailable. Please try again later."
+            status_code=503,
+            detail="Database unavailable. Please try again later.",
         )
-    
+
     user = await db.users.find_one({"uid": uid})
     if not user:
         raise UnauthorizedException(
             "User not found. Please contact support if you believe this is an error."
         )
-    
-    from core.roles import validate_role
-    try:
-        validate_role(user["role"])
-    except ValueError:
-        raise UnauthorizedException(
-            f"Invalid user role '{user.get('role')}'. Please contact support."
+
+    user_role = user.get("role")
+    if not is_valid_role(user_role):
+        logger.error(
+            "Invalid role in database",
+            user_id=uid[:8] + "...",
+            role=user_role,
         )
-    
-    from utils.logger import logger
-    logger.info("User authenticated successfully", uid=uid, role=user["role"])
-    
+        raise UnauthorizedException(
+            f"Invalid user role '{user_role}'. Please contact support."
+        )
+
+    # Security: log only truncated uid + role, NEVER the token
+    logger.info(
+        "HTTP user authenticated",
+        user_id=uid[:8] + "...",
+        role=user_role,
+    )
+
+    # Update last_login — fire-and-forget; never fail auth because of this
+    try:
+        await db.users.update_one(
+            {"uid": uid},
+            {"$set": {"last_login": datetime.now(timezone.utc)}},
+        )
+    except Exception:
+        pass
+
     request.state.user = user
     return user
 
 
+# ── Role-Based Access Control Dependencies ────────────────────────────────────
+
+
 def require_role(required_role: Role):
     """
-    Dependency factory that creates a role-checker for route protection.
-    
+    Dependency factory: require a specific role (admin always allowed).
+
+    Admin users bypass this check unconditionally.
+
     Args:
-        required_role: The Role enum value required to access the endpoint.
-        
+        required_role: The Role enum value that must match the user's role.
+
     Returns:
-        A FastAPI dependency that validates the user's role.
-        
-    Example:
-        @router.get("/admin-only")
-        async def admin_endpoint(user: dict = Depends(require_role(Role.ADMIN))):
-            return {"message": "Admin access granted"}
+        FastAPI dependency callable.
+
+    Example::
+
+        @router.post("/notes")
+        async def create_note(user: dict = Depends(require_role(Role.CLINICIAN))):
+            ...
     """
-    async def role_checker(user: dict = Depends(get_current_user)):
-        user_role = user.get("role")
-        # Admin role has universal access
+    async def _role_checker(user: dict = Depends(get_current_user)) -> dict:
+        user_role = (user.get("role") or "").strip().lower()
+
+        # Admin has universal access to all endpoints
         if user_role == Role.ADMIN.value:
             return user
-        
+
         if user_role != required_role.value:
             raise ForbiddenException(
-                f"Access denied. Required role: {required_role.value}. "
-                f"Current role: {user_role}."
+                f"Access denied. Required role: '{required_role.value}'. "
+                f"Your role: '{user_role}'."
             )
         return user
-    return role_checker
+
+    return _role_checker
 
 
 def require_any_role(*roles: Role):
     """
-    Dependency factory that creates a role-checker allowing any of the specified roles.
-    
+    Dependency factory: require one of several roles (admin always allowed).
+
+    Admin users bypass this check unconditionally.
+
     Args:
-        *roles: Variable number of Role enum values allowed to access the endpoint.
-        
+        *roles: One or more Role enum values that are permitted.
+
     Returns:
-        A FastAPI dependency that validates the user has at least one of the required roles.
-        
-    Example:
-        @router.get("/clinician-or-auditor")
-        async def restricted_endpoint(
-            user: dict = Depends(require_any_role(Role.CLINICIAN, Role.AUDITOR))
+        FastAPI dependency callable.
+
+    Example::
+
+        @router.get("/report")
+        async def report(
+            user: dict = Depends(require_any_role(Role.AUDITOR, Role.CLINICIAN))
         ):
-            return {"message": "Access granted"}
+            ...
     """
-    async def role_checker(user: dict = Depends(get_current_user)):
-        user_role = user.get("role")
-        # Admin role has universal access
+    async def _role_checker(user: dict = Depends(get_current_user)) -> dict:
+        user_role = (user.get("role") or "").strip().lower()
+
+        # Admin has universal access to all endpoints
         if user_role == Role.ADMIN.value:
             return user
-        
-        allowed_roles = [r.value for r in roles]
-        if user_role not in allowed_roles:
+
+        allowed = [r.value for r in roles]
+        if user_role not in allowed:
             raise ForbiddenException(
-                f"Access denied. Required roles: {allowed_roles}. "
-                f"Current role: {user_role}."
+                f"Access denied. Allowed roles: {allowed}. "
+                f"Your role: '{user_role}'."
             )
         return user
-    return role_checker
+
+    return _role_checker
 
 
-# ── WebSocket Authentication ──────────────────────────────────────────────────
-
-# DEPRECATED: These functions are kept for backward compatibility.
-# Use middleware.websocket_auth instead for new code.
-
-async def get_current_user_websocket(token: str) -> dict:
+def require_authenticated():
     """
-    Authenticate a user from a WebSocket query parameter token.
-    
-    DEPRECATED: Use middleware.websocket_auth.authenticate_websocket instead.
-    This function is kept for backward compatibility.
-    
-    Args:
-        token: The Firebase ID token passed via ?token= query parameter
-        
+    Dependency: require only that the user is authenticated (any role).
+
     Returns:
-        The authenticated user document from the database
-        
-    Raises:
-        WebSocketAuthError: If any validation fails (with appropriate close code)
+        FastAPI dependency callable.
     """
-    # Import here to avoid circular imports
-    from middleware.websocket_auth import authenticate_websocket, WebSocketCloseCode
-    
-    # Create a mock websocket object for the new function
-    class MockWebSocket:
-        def __init__(self, token):
-            self.query_params = {"token": token}
-            self.client = type('obj', (object,), {'host': 'unknown'})()
-            self.url = type('obj', (object,), {'path': '/ws'})()
-    
-    mock_ws = MockWebSocket(token)
-    
-    try:
-        return await authenticate_websocket(mock_ws, token)
-    except WebSocketAuthError:
-        raise
-    except Exception as e:
-        logger.error("Unexpected error in deprecated get_current_user_websocket", error=str(e))
-        raise WebSocketAuthError(
-            code=4002,
-            message="Authentication failed",
-            details=str(e)
-        )
+    async def _checker(user: dict = Depends(get_current_user)) -> dict:
+        return user
+
+    return _checker
 
 
-def check_ws_role_permission(user: dict, required_role: str) -> bool:
-    """
-    Check if a user has permission to access a specific WebSocket channel.
-    
-    Admin users have universal access. Other users must match the required role exactly.
-    
-    Args:
-        user: The authenticated user document
-        required_role: The role required for the WebSocket channel (e.g., "clinician")
-        
-    Returns:
-        True if user has permission, False otherwise
-    """
-    user_role = user.get("role")
-    
-    # Admin has universal access
-    if user_role == Role.ADMIN.value:
-        return True
-    
-    # Exact role match required
-    return user_role == required_role
+# ── Convenience Shorthands ────────────────────────────────────────────────────
+
+
+def require_admin():
+    """Shorthand — require ADMIN role."""
+    return require_role(Role.ADMIN)
+
+
+def require_clinician_or_admin():
+    """Shorthand — require CLINICIAN or ADMIN role."""
+    return require_any_role(Role.CLINICIAN, Role.ADMIN)
+
+
+def require_auditor_or_admin():
+    """Shorthand — require AUDITOR or ADMIN role."""
+    return require_any_role(Role.AUDITOR, Role.ADMIN)

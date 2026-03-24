@@ -105,7 +105,7 @@ Important:
         """Call Google Gemini API using VITE_GEMINI_API_KEY."""
         url = (
             "https://generativelanguage.googleapis.com/v1beta/models/"
-            f"gemini-1.5-flash:generateContent?key={settings.GEMINI_API_KEY}"
+            f"gemini-flash-lite-latest:generateContent?key={settings.GEMINI_API_KEY}"
         )
         payload = {
             "contents": [{"parts": [{"text": prompt}]}],

@@ -7,6 +7,7 @@ services:
     volumes:
       - mongodb_data:/data/db
     restart: always
+    command: mongod --replSet rs0 --bind_ip_all
     healthcheck:
       test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
       interval: 10s
@@ -19,9 +20,12 @@ services:
     container_name: entityease_redis
     ports:
       - "6379:6379"
+    command: redis-server --requirepass ${REDIS_PASSWORD}
     restart: always
+    volumes:
+      - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -37,17 +41,18 @@ services:
     env_file:
       - .env
     environment:
-      - VITE_MONGODB_URI=mongodb://mongodb:27017
-      - VITE_REDIS_URI=redis://redis:6379/0
+      - VITE_MONGODB_URI=mongodb+srv://godfreytrprof_db_user:entityease192607@entityease.ce0ipta.mongodb.net/?appName=entityease
+      - VITE_REDIS_URI=redis://:${REDIS_PASSWORD}@redis:6379/0
+      - VITE_REDIS_PASSWORD=${REDIS_PASSWORD}
       - NODE_ENV=production
-      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:3000}
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS}
       - VITE_GEMINI_API_KEY=${VITE_GEMINI_API_KEY}
       - VITE_FIREBASE_CLIENT_EMAIL=${VITE_FIREBASE_CLIENT_EMAIL}
       - VITE_FIREBASE_PRIVATE_KEY=${VITE_FIREBASE_PRIVATE_KEY}
       - VITE_FIREBASE_PROJECT_ID=${VITE_FIREBASE_PROJECT_ID}
       - VITE_JWT_SECRET=${VITE_JWT_SECRET}
-      - VITE_ML_SERVICE_URL=${VITE_ML_SERVICE_URL:-}
-      - VITE_ML_SERVICE_API_KEY=${VITE_ML_SERVICE_API_KEY:-}
+      - VITE_ML_SERVICE_URL=${VITE_ML_SERVICE_URL}
+      - VITE_ML_SERVICE_API_KEY=${VITE_ML_SERVICE_API_KEY}
     depends_on:
       mongodb:
         condition: service_healthy
@@ -70,16 +75,17 @@ services:
     env_file:
       - .env
     environment:
-      - VITE_MONGODB_URI=mongodb://mongodb:27017
-      - VITE_REDIS_URI=redis://redis:6379/0
+      - VITE_MONGODB_URI=mongodb+srv://godfreytrprof_db_user:entityease192607@entityease.ce0ipta.mongodb.net/?appName=entityease
+      - VITE_REDIS_URI=redis://:${REDIS_PASSWORD}@redis:6379/0
+      - VITE_REDIS_PASSWORD=${REDIS_PASSWORD}
       - NODE_ENV=production
       - VITE_GEMINI_API_KEY=${VITE_GEMINI_API_KEY}
       - VITE_FIREBASE_CLIENT_EMAIL=${VITE_FIREBASE_CLIENT_EMAIL}
       - VITE_FIREBASE_PRIVATE_KEY=${VITE_FIREBASE_PRIVATE_KEY}
       - VITE_FIREBASE_PROJECT_ID=${VITE_FIREBASE_PROJECT_ID}
       - VITE_JWT_SECRET=${VITE_JWT_SECRET}
-      - VITE_ML_SERVICE_URL=${VITE_ML_SERVICE_URL:-}
-      - VITE_ML_SERVICE_API_KEY=${VITE_ML_SERVICE_API_KEY:-}
+      - VITE_ML_SERVICE_URL=${VITE_ML_SERVICE_URL}
+      - VITE_ML_SERVICE_API_KEY=${VITE_ML_SERVICE_API_KEY}
     depends_on:
       api:
         condition: service_healthy
@@ -98,8 +104,9 @@ services:
     env_file:
       - .env
     environment:
-      - VITE_MONGODB_URI=mongodb://mongodb:27017
-      - VITE_REDIS_URI=redis://redis:6379/0
+      - VITE_MONGODB_URI=mongodb+srv://godfreytrprof_db_user:entityease192607@entityease.ce0ipta.mongodb.net/?appName=entityease
+      - VITE_REDIS_URI=redis://:${REDIS_PASSWORD}@redis:6379/0
+      - VITE_REDIS_PASSWORD=${REDIS_PASSWORD}
       - VITE_GEMINI_API_KEY=${VITE_GEMINI_API_KEY}
       - VITE_FIREBASE_CLIENT_EMAIL=${VITE_FIREBASE_CLIENT_EMAIL}
       - VITE_FIREBASE_PRIVATE_KEY=${VITE_FIREBASE_PRIVATE_KEY}
@@ -119,6 +126,7 @@ services:
       - "9090:9090"
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
       - '--storage.tsdb.path=/prometheus'
@@ -138,7 +146,8 @@ services:
     env_file:
       - .env
     environment:
-      - VITE_API_URL=http://localhost:8000/api/v1
+      # Use service name for Docker networking - API adds /api/v1 prefix
+      - VITE_API_URL=http://api:8000
       - VITE_FIREBASE_API_KEY=${VITE_FIREBASE_API_KEY}
       - VITE_FIREBASE_AUTH_DOMAIN=${VITE_FIREBASE_AUTH_DOMAIN}
       - VITE_FIREBASE_PROJECT_ID=${VITE_FIREBASE_PROJECT_ID}
@@ -156,14 +165,30 @@ services:
     ports:
       - "3001:3000"
     environment:
-      - GF_SECURITY_ADMIN_PASSWORD=admin
+      # SECURE: All secrets are required - no defaults allowed
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD}
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_SECRET_KEY=${GRAFANA_SECRET_KEY}
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_USERS_ALLOW_ORG_CREATE=false
+      - GF_AUTH_DISABLE_LOGIN_FORM=false
+      - GF_AUTH_ANONYMOUS_ENABLED=false
+      # FIX: Using http:// since TLS is not configured directly on Grafana
+      # Reverse proxy (Traefik/Caddy/nginx) should handle TLS if needed
+      - GF_SERVER_ROOT_URL=http://${GRAFANA_DOMAIN:-localhost}:3001
     volumes:
       - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning
     depends_on:
       - prometheus
     restart: always
 
 volumes:
   mongodb_data:
+  redis_data:
+  prometheus_data:
   grafana_data:
 
+networks:
+  default:
+    name: entityease_network

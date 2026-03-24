@@ -1,5 +1,12 @@
+"""
+Dashboard Routes for EntityEase
+Role-based dashboard endpoints with standardized response format.
+"""
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from database.mongodb import get_db
+from core.response import success_response, error_response
+from middleware.auth_middleware import get_current_user
 
 router = APIRouter(tags=["Dashboard"])
 
@@ -9,66 +16,97 @@ from services.dashboard_service import (
     get_auditor_dashboard,
 )
 
+
 @router.get("/dashboard")
 async def get_dashboard(request: Request, db=Depends(get_db)):
+    """
+    Get role-based dashboard data.
+    
+    Returns different data based on user role:
+    - ADMIN: System-wide statistics
+    - CLINICIAN: Personal statistics
+    - AUDITOR: Review queue statistics
+    """
     if not hasattr(request.state, "user") or not request.state.user:
         raise HTTPException(status_code=401, detail="Unauthorized")
 
     user_data = request.state.user
     role = user_data.get("role", "").upper()
-    user_id = str(user_data.get("_id", ""))
+    uid = user_data.get("uid", "")
 
     if role == "ADMIN":
         data = await get_admin_dashboard(db)
     elif role == "CLINICIAN":
-        if not user_id:
+        if not uid:
             raise HTTPException(status_code=400, detail="User ID missing from token mapping")
-        data = await get_clinician_dashboard(db, user_id)
+        data = await get_clinician_dashboard(db, uid)
     elif role == "AUDITOR":
         data = await get_auditor_dashboard(db)
     else:
         raise HTTPException(status_code=403, detail="Forbidden")
 
-    return {
-        "role": role,
-        "data": data
-    }
+    return success_response(
+        data={
+            "role": role,
+            **data
+        },
+        message=f"{role} dashboard loaded"
+    )
 
-# === NEW ENDPOINTS FOR STATIC DATA MIGRATION ===
+
+# === Static Data Endpoints ===
+
 from services.static_data_service import (
     get_constants, get_constant_by_key, get_active_departments,
     search_icd_codes, get_icd_code_by_code
 )
 
+
 @router.get("/constants")
 async def api_get_constants(db=Depends(get_db)):
-    """Get all system constants (roles, colors, etc.) - replaces frontend static"""
-    return await get_constants(db)
+    """Get all system constants (roles, colors, etc.) - replaces frontend static data."""
+    constants = await get_constants(db)
+    return success_response(data=constants, message="Constants retrieved")
+
 
 @router.get("/constants/{key}")
 async def api_get_constant(key: str, db=Depends(get_db)):
-    """Get specific constant by key"""
+    """Get specific constant by key."""
     const = await get_constant_by_key(db, key)
     if not const:
-        raise HTTPException(status_code=404, detail="Constant not found")
-    return const
+        return error_response(
+            error=f"Constant '{key}' not found",
+            code="CONSTANT_NOT_FOUND"
+        )
+    return success_response(data=const, message="Constant retrieved")
+
 
 @router.get("/departments")
 async def api_get_departments(db=Depends(get_db)):
-    """Get active departments for dashboards/charts"""
-    return await get_active_departments(db)
+    """Get active departments for dashboards/charts."""
+    departments = await get_active_departments(db)
+    return success_response(data=departments, message="Departments retrieved")
+
 
 @router.get("/icd-codes/search")
 async def api_search_icd_codes(q: str, limit: int = 50, db=Depends(get_db)):
-    """ICD-11 code search - replaces CSV usage"""
+    """ICD-11 code search - replaces CSV usage."""
     if len(q) < 2:
-        raise HTTPException(status_code=400, detail="Query must be 2+ characters")
-    return await search_icd_codes(db, q, limit)
+        return error_response(
+            error="Query must be at least 2 characters",
+            code="INVALID_QUERY"
+        )
+    results = await search_icd_codes(db, q, limit)
+    return success_response(data=results, message=f"Found {len(results)} ICD codes")
+
 
 @router.get("/icd-codes/{code}")
 async def api_get_icd_code(code: str, db=Depends(get_db)):
-    """Get specific ICD code"""
+    """Get specific ICD code by code identifier."""
     icd = await get_icd_code_by_code(db, code)
     if not icd:
-        raise HTTPException(status_code=404, detail="ICD code not found")
-    return icd
+        return error_response(
+            error=f"ICD code '{code}' not found",
+            code="ICD_NOT_FOUND"
+        )
+    return success_response(data=icd, message="ICD code retrieved")

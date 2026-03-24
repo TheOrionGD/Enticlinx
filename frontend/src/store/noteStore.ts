@@ -1,8 +1,47 @@
 import { create } from 'zustand';
 import { ClinicalNote, ApiError, ExtractionResponse } from '../types/api.types';
 import { Entity } from '../types/entity.types';
-import { notesApi, extractionApi } from '../api';
+import { notesApi } from '../api';
+import { extractionApi, Entity as ExtractorEntity, ExtractionResponse as ExtractorResponse } from '../api/extractionApi';
 import { useToastStore } from './toastStore';
+
+/**
+ * Generate a unique ID using crypto API with fallback
+ */
+const generateUniqueId = (): string => {
+  // Use native crypto.randomUUID() if available (modern browsers)
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+  // Fallback: timestamp + random string
+  return `extracted-${Date.now()}-${Math.random().toString(36).substring(2, 15)}`;
+};
+
+/**
+ * Maps extraction API entity to internal Entity type
+ */
+const mapExtractorEntity = (entity: ExtractorEntity): Entity => ({
+  id: generateUniqueId(),
+  text: entity.text,
+  type: entity.type as Entity['type'],
+  startIndex: entity.span?.[0] ?? 0,
+  endIndex: entity.span?.[1] ?? entity.text.length,
+  confidence: entity.confidence,
+  icd10Code: entity.icd_code,
+  icd10Description: entity.icd_confidence?.toString()
+});
+
+/**
+ * Maps extraction API response to internal ExtractionResponse type
+ */
+const mapExtractionResponse = (response: ExtractorResponse): ExtractionResponse => ({
+  noteId: response.note_id,
+  processedAt: response.created_at,
+  latencyMs: response.latency_ms,
+  entities: response.entities.map(mapExtractorEntity),
+  modelVersion: response.model_version,
+  overallConfidence: response.average_confidence
+});
 
 interface NoteState {
   notes: ClinicalNote[];
@@ -78,50 +117,32 @@ export const useNoteStore = create<NoteState>((set, get) => ({
     try {
       const { jobId } = await extractionApi.startExtraction(id);
 
-      // Poll for completion
-      const pollJob = async () => {
-        try {
-          const jobStatus = await extractionApi.getJobStatus(jobId);
-          if (jobStatus.status === 'COMPLETED' && jobStatus.result) {
-            const response = jobStatus.result;
-            set({
-              currentEntities: response.entities,
-              notes: get().notes.map(n =>
-                n.id === id ? {
-                  ...n,
-                  status: 'processed',
-                  entities: response.entities,
-                  confidence: response.overallConfidence,
-                  processedAt: response.processedAt,
-                  latencyMs: response.latencyMs
-                } : n
-              ),
-              currentNote: get().currentNote?.id === id ? {
-                ...get().currentNote!,
-                status: 'processed',
-                entities: response.entities,
-                confidence: response.overallConfidence,
-                processedAt: response.processedAt,
-                latencyMs: response.latencyMs
-              } : get().currentNote,
-              isLoading: false
-            });
-          } else if (jobStatus.status === 'FAILED') {
-            set({
-              error: { code: 'EXTRACTION_FAILED', message: jobStatus.error || 'Extraction failed' },
-              isLoading: false
-            });
-          } else {
-            // Continue polling
-            setTimeout(pollJob, 2000);
-          }
-        } catch (err) {
-          set({ error: err as ApiError, isLoading: false });
-        }
-      };
+      // Use the built-in polling method and map to internal types
+      const rawResponse = await extractionApi.pollExtraction(jobId);
+      const response = mapExtractionResponse(rawResponse);
 
-      // Start polling
-      setTimeout(pollJob, 2000);
+      set({
+        currentEntities: response.entities,
+        notes: get().notes.map(n =>
+          n.id === id ? {
+            ...n,
+            status: 'processed',
+            entities: response.entities,
+            confidence: response.overallConfidence,
+            processedAt: response.processedAt,
+            latencyMs: response.latencyMs
+          } : n
+        ),
+        currentNote: get().currentNote?.id === id ? {
+          ...get().currentNote!,
+          status: 'processed',
+          entities: response.entities,
+          confidence: response.overallConfidence,
+          processedAt: response.processedAt,
+          latencyMs: response.latencyMs
+        } : get().currentNote,
+        isLoading: false
+      });
 
     } catch (err) {
       set({ error: err as ApiError, isLoading: false });

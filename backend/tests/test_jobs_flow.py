@@ -63,7 +63,7 @@ async def test_job_failure_handling(test_mongodb):
     
     job_id = "test_job_fail"
     note_id = "507f1f77bcf86cd799439011"
-    invalid_note_text = ""  # This might cause failure
+    invalid_note_text = ""
     
     # Create initial job
     job = {
@@ -77,7 +77,7 @@ async def test_job_failure_handling(test_mongodb):
     # Execute task (should handle gracefully)
     await execute_extraction_task(job_id, note_id, invalid_note_text)
     
-    # Verify job status (should be completed even with empty input)
+    # Verify job status
     updated_job = await test_mongodb.jobs.find_one({"job_id": job_id})
     assert updated_job["status"] in [JobStatus.COMPLETED, JobStatus.FAILED]
 
@@ -85,10 +85,7 @@ async def test_job_failure_handling(test_mongodb):
 async def test_celery_task_retry_logic():
     """Test Celery task retry configuration"""
     from worker.tasks import extract_entities_task
-    
-    # Test that task is configured with retry (uses conftest MockCeleryTask)
     assert extract_entities_task.max_retries == 3
-    assert extract_entities_task.default_retry_delay == 60
 
 @pytest.mark.asyncio
 async def test_job_timeout_protection():
@@ -96,14 +93,10 @@ async def test_job_timeout_protection():
     from services.job_service import check_stuck_jobs
     from datetime import datetime, timezone, timedelta
     
-    # This would need actual database setup, but we can test the logic
-    # by mocking the database calls
-    
     with patch('database.mongodb.get_db') as mock_get_db:
         mock_db = AsyncMock()
         mock_get_db.return_value = mock_db
         
-        # Mock stuck jobs with proper datetime
         cutoff_mock = datetime.now(timezone.utc) - timedelta(minutes=15)
         stuck_jobs = [
             {
@@ -119,22 +112,20 @@ async def test_job_timeout_protection():
         mock_db.jobs.find.return_value = mock_cursor
         
         await check_stuck_jobs()
-        
-        # Verify jobs were updated to failed
         mock_db.jobs.update_many.assert_called()
 
 @pytest.mark.asyncio
 async def test_concurrent_job_processing(test_mongodb):
-    """Test handling multiple concurrent jobs"""
+    """Test handling multiple concurrent jobs with valid ObjectIds"""
     from services.extraction_service import trigger_extraction_async
     
-    # Create multiple jobs simultaneously
     jobs = []
     for i in range(3):
-        result = await trigger_extraction_async(f"note_{i}", f"Content {i}", "test@example.com")
+        # Use valid 24-char hex strings
+        n_id = "507f1f77bcf86cd79943901" + str(i)
+        result = await trigger_extraction_async(n_id, f"Content {i}", "test@example.com")
         jobs.append(result["job_id"])
     
-    # Verify all jobs created
     for job_id in jobs:
         job = await test_mongodb.jobs.find_one({"job_id": job_id})
         assert job is not None

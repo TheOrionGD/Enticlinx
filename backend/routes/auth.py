@@ -29,6 +29,7 @@ async def get_me(current_user: dict = Depends(get_current_user)):
     
     # Safe field mapping
     user_id = str(current_user.get("_id") or current_user.get("id", "unknown"))
+    user_uid = current_user.get("uid", "")
     user_email = current_user.get("email", "")
     created_at_str = current_user.get("created_at")
     if created_at_str:
@@ -38,6 +39,7 @@ async def get_me(current_user: dict = Depends(get_current_user)):
 
     user_resp = UserResponse(
         id=user_id,
+        uid=user_uid,
         email=user_email,
         role=user_role,
         created_at=created_at

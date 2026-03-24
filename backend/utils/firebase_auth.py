@@ -10,15 +10,22 @@ Key Features:
 - Detailed logging for debugging authentication issues
 - Token claim validation (expiry, issuer, audience)
 - Support for both uid and sub claims (Firebase compatibility)
+- Integration with core.security for shared verification logic
 """
 
 import structlog
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Optional, Tuple
 
 import firebase_admin
 from firebase_admin import auth
 from fastapi.concurrency import run_in_threadpool
+
+# Import from core.security for shared verification logic
+from core.security import (
+    verify_token_detailed as _core_verify_token,
+    TokenVerificationError as _CoreTokenError,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -100,6 +107,9 @@ async def verify_firebase_token(token: str) -> dict:
     5. Validates audience (aud) claim
     6. Extracts user identifier (uid or sub)
     
+    This function delegates to core.security.verify_token_detailed for
+    the actual verification logic to maintain consistency across the codebase.
+    
     Args:
         token: The Firebase ID token to verify
         
@@ -112,118 +122,35 @@ async def verify_firebase_token(token: str) -> dict:
         TokenExpiredError: If token has expired
         TokenMissingClaimError: If required claims are missing
     """
-    # Step 1: Check Firebase initialization
-    if not _is_firebase_initialized():
-        logger.error("Firebase Admin SDK not initialized")
-        raise FirebaseServiceUnavailableError(
-            "Firebase Admin SDK has not been initialized. "
-            "Check server configuration and credentials."
-        )
-    
-    # Step 2: Validate token format (basic check)
-    if not token or not isinstance(token, str):
-        logger.warning("Invalid token format received", 
-                      token_type=type(token).__name__)
-        raise InvalidTokenError(
-            reason="Token must be a non-empty string",
-            details=f"Received token type: {type(token).__name__}"
-        )
-    
-    # Step 3: Verify token with Firebase (runs in thread pool for async safety)
+    # Delegate to core security module for consistent verification
     try:
-        decoded_token = await run_in_threadpool(
-            auth.verify_id_token, 
-            token,
-            check_revoked=False  # Set to True for production with revocation checking
-        )
-    except auth.InvalidIdTokenError as e:
-        logger.warning("Invalid Firebase ID token", error=str(e))
-        raise InvalidTokenError(
-            reason="Token signature verification failed",
-            details=f"The token may be malformed or tampered: {str(e)}"
-        )
-    except auth.ExpiredIdTokenError as e:
-        logger.warning("Firebase token expired", error=str(e))
-        exp_timestamp = e.args[0] if e.args else None
-        if exp_timestamp:
-            try:
-                expired_at = datetime.fromtimestamp(exp_timestamp, tz=timezone.utc)
-                raise TokenExpiredError(expired_at)
-            except (ValueError, TypeError):
-                pass
-        raise TokenExpiredError(
-            expired_at=datetime.now(timezone.utc),
-            details="Token has expired"
-        )
-    except auth.RevokedIdTokenError as e:
-        logger.warning("Firebase token revoked", error=str(e))
-        raise InvalidTokenError(
-            reason="Token has been revoked",
-            details="This token is no longer valid. Please re-authenticate."
-        )
-    except auth.CertificateError as e:
-        logger.error("Firebase certificate error", error=str(e))
-        raise FirebaseServiceUnavailableError(
-            details=f"Firebase certificate configuration error: {str(e)}"
-        )
-    except Exception as e:
-        logger.error("Unexpected error during token verification", 
-                    error=str(e), 
-                    error_type=type(e).__name__)
-        raise InvalidTokenError(
-            reason="Token verification failed",
-            details=str(e)
-        )
-    
-    # Step 4: Validate decoded token structure
-    if not decoded_token or not isinstance(decoded_token, dict):
-        logger.error("Invalid decoded token structure", 
-                    token_type=type(decoded_token).__name__)
-        raise InvalidTokenError(
-            reason="Token verification returned invalid data",
-            details="The Firebase SDK returned an unexpected response"
-        )
-    
-    # Step 5: Validate issuer (iss claim)
-    # Firebase tokens should have iss ending with googleapis.com
-    iss = decoded_token.get("iss", "")
-    if not iss.endswith("googleapis.com"):
-        logger.warning("Invalid token issuer", iss=iss)
-        raise InvalidTokenError(
-            reason="Invalid token issuer",
-            details=f"Expected issuer ending with 'googleapis.com', got: {iss}"
-        )
-    
-    # Step 6: Validate audience (aud claim) - should match Firebase project
-    aud = decoded_token.get("aud")
-    if not aud:
-        logger.warning("Token missing audience claim")
-        raise TokenMissingClaimError("aud", "Token must have an audience (aud) claim")
-    
-    # Step 7: Extract user identifier
-    # Firebase uses both 'uid' and 'sub' claims - support both for compatibility
-    uid = decoded_token.get("uid") or decoded_token.get("sub")
-    if not uid:
-        logger.warning("Token missing user identifier", 
-                      available_claims=list(decoded_token.keys()))
-        raise TokenMissingClaimError(
-            "uid/sub", 
-            "Token must contain a user identifier (uid or sub claim)"
-        )
-    
-    # Step 8: Additional validation - check Firebase claims
-    if "firebase" not in decoded_token:
-        logger.debug("Token does not contain Firebase-specific claims")
-    
-    # Log successful verification (truncated for security)
-    logger.info(
-        "Firebase token verified successfully",
-        uid=str(uid)[:20] + "..." if len(str(uid)) > 20 else uid,
-        iss=iss,
-        aud=str(aud)[:20] + "..." if len(str(aud)) > 20 else aud
-    )
-    
-    return decoded_token
+        decoded_token, error = await _core_verify_token(token)
+        
+        if error:
+            # Map core errors to firebase_auth specific exceptions
+            if "expired" in error.lower():
+                raise TokenExpiredError(
+                    expired_at=datetime.now(timezone.utc),
+                    details=error
+                )
+            elif "unavailable" in error.lower():
+                raise FirebaseServiceUnavailableError(details=error)
+            else:
+                raise InvalidTokenError(reason=error, details=error)
+        
+        return decoded_token
+        
+    except _CoreTokenError as e:
+        # Handle errors from core module
+        if "expired" in e.error_code.lower():
+            raise TokenExpiredError(
+                expired_at=datetime.now(timezone.utc),
+                details=e.details
+            )
+        elif "unavailable" in e.error_code.lower():
+            raise FirebaseServiceUnavailableError(details=e.details)
+        else:
+            raise InvalidTokenError(reason=e.message, details=e.details)
 
 
 async def get_user_from_firebase_token(token: str) -> dict:
@@ -324,4 +251,82 @@ def extract_token_from_query_params(query_params: dict) -> Optional[str]:
             return token
     
     logger.debug("No token found in query parameters")
+    return None
+
+
+def extract_token_from_headers(headers: dict) -> Optional[str]:
+    """
+    Extract authentication token from request headers.
+    
+    Supports the standard Authorization header format:
+    - Authorization: Bearer <id_token>
+    
+    Args:
+        headers: Dictionary of request headers (case-insensitive keys)
+        
+    Returns:
+        The token string if found (without 'Bearer ' prefix), None otherwise
+    """
+    # Check for Authorization header (case-insensitive)
+    auth_header = None
+    for key, value in headers.items():
+        if key.lower() == "authorization":
+            auth_header = value
+            break
+    
+    if not auth_header:
+        logger.debug("No Authorization header found")
+        return None
+    
+    # Parse Bearer token format
+    parts = auth_header.split()
+    if len(parts) == 2 and parts[0].lower() == "bearer":
+        token = parts[1]
+        logger.debug("Token extracted from Authorization header")
+        return token
+    
+    # Invalid format - not a Bearer token
+    logger.warning(
+        "Invalid Authorization header format",
+        expected_format="Bearer <token>",
+        received_format=auth_header[:50] + "..." if len(auth_header) > 50 else auth_header
+    )
+    return None
+
+
+def extract_token(token_source: str = None, query_params: dict = None, headers: dict = None) -> Optional[str]:
+    """
+    Extract authentication token from multiple sources.
+    
+    This is the main token extraction function that tries multiple sources
+    in order of preference:
+    1. Direct token parameter (explicitly provided)
+    2. Authorization header (Bearer token)
+    3. Query parameters (token, id_token, access_token)
+    
+    Args:
+        token_source: Direct token value if already extracted
+        query_params: Dictionary of query parameters
+        headers: Dictionary of request headers
+        
+    Returns:
+        The token string if found, None otherwise
+    """
+    # Priority 1: Already extracted token
+    if token_source:
+        return token_source
+    
+    # Priority 2: Authorization header
+    if headers:
+        token = extract_token_from_headers(headers)
+        if token:
+            return token
+    
+    # Priority 3: Query parameters
+    if query_params:
+        token = extract_token_from_query_params(query_params)
+        if token:
+            return token
+    
+    logger.debug("No token found in any source")
     return None

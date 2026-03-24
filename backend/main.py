@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 import structlog
 
@@ -22,9 +22,44 @@ from contextlib import asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Starting up EntityEase API")
     validate_env()
+    
+    # Connect to MongoDB
     await connect_to_mongo()
-    await create_indexes()
+    
+    # Create indexes with graceful failure handling
+    # App will start even if index creation fails - logs error but allows API to function
+    index_success = await create_indexes()
+    if not index_success:
+        logger.error(
+            "Index creation failed during startup - API will start but some features may be degraded",
+            warning="Search functionality may be unavailable until indexes are created"
+        )
+    
+    # Initialize AI services at startup
+    try:
+        # Initialize Gemini client for AI chat
+        from services.gemini_service import ensure_gemini_initialized
+        await ensure_gemini_initialized()
+        logger.info("AI services initialized successfully")
+    except Exception as e:
+        logger.warning(
+            "AI service initialization failed - AI features will use fallback mode",
+            error=str(e)
+        )
+    
+    # Initialize ICD code service
+    try:
+        from services.icd_service import icd_service
+        icd_service.load_codes()
+        logger.info("ICD service initialized")
+    except Exception as e:
+        logger.warning(
+            "ICD service initialization failed - ICD features may be unavailable",
+            error=str(e)
+        )
+    
     yield
+    
     logger.info("Shutting down EntityEase API")
     await close_mongo_connection()
 
@@ -40,6 +75,7 @@ app = FastAPI(
 app.add_middleware(RequestIDMiddleware)
 app.add_middleware(RateLimiterMiddleware)
 app.add_exception_handler(EntityEaseException, global_exception_handler)
+app.add_exception_handler(HTTPException, global_exception_handler)
 app.add_exception_handler(Exception, global_exception_handler)
 
 # CORS middleware — origins parsed from VITE_ALLOWED_ORIGINS
@@ -94,3 +130,13 @@ def metrics_root():
 @app.get("/api/v1/metrics")
 def metrics_endpoint():
     return get_metrics_response()
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(
+        "main:app",
+        host="0.0.0.0",
+        port=8000,
+        reload=True,
+        log_level="info"
+    )

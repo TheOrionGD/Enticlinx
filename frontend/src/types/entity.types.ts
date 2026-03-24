@@ -13,5 +13,5 @@ export interface Entity {
 
 export interface ICDResult {
   code: string;
-  description: string;
+  description?: string;
 }

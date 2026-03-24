@@ -1,30 +1,179 @@
+"""
+Chat Routes for EntityEase
+REST endpoint for conversational AI chat.
+"""
+
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from typing import Optional, Dict, Any
 from core.response import SuccessResponse
 from middleware.auth_middleware import get_current_user
 import structlog
-import asyncio
-from services.ai_chat_service import ai_chat_service, ValidationError
+from services.ai_chat_service import ai_chat_service, ValidationError, AIChatServiceError
 
 logger = structlog.get_logger()
 router = APIRouter(tags=["Chat"])
 
+
 class ChatRequest(BaseModel):
-    message: str
+    """Request model for chat endpoint."""
+    message: str = Field(..., min_length=1, max_length=5000, description="Chat message")
+    context: Optional[Dict[str, Any]] = Field(
+        default=None, 
+        description="Optional context (clinical note, symptoms, etc.)"
+    )
 
-@router.post("", response_model=SuccessResponse[dict])
+
+class ChatResponse(BaseModel):
+    """Response model for chat endpoint."""
+    reply: str
+    icd_suggestions: list
+    conversation_id: str
+    metadata: Dict[str, Any]
+
+
+@router.post("", response_model=SuccessResponse[ChatResponse])
 async def chat(request: ChatRequest, user: dict = Depends(get_current_user)):
+    """
+    Process a conversational AI chat message.
+    
+    This endpoint provides conversational AI assistance for clinicians,
+    integrating with Gemini for intelligent responses.
+    
+    Features:
+    - Medical context-aware responses
+    - ICD code suggestions
+    - Conversation history tracking
+    - Graceful fallback when AI unavailable
+    
+    Args:
+        request: Chat request with message and optional context
+        user: Authenticated user from JWT token
+        
+    Returns:
+        AI response with suggestions and metadata
+    """
+    user_id = user.get("uid", "anonymous")
+    
     try:
-        logger.info("Routing conversational AI request to ML_core.")
+        logger.info(
+            "Routing conversational AI request to Gemini",
+            user_id=user_id,
+            user_role=user.get("role"),
+            message_length=len(request.message)
+        )
         
-        # Call the new AI chat service instead of Gemini
-        response_data = await ai_chat_service.process_chat(request.message)
+        # Call the AI chat service
+        response_data = await ai_chat_service.process_chat(
+            message=request.message,
+            user_id=user_id,
+            context=request.context
+        )
         
-        return SuccessResponse(data=response_data, message="Chat response generated")
+        logger.info(
+            "Chat response generated successfully",
+            user_id=user_id,
+            reply_length=len(response_data.get("reply", ""))
+        )
+        
+        return SuccessResponse(
+            data=ChatResponse(**response_data),
+            message="Chat response generated"
+        )
+        
     except ValidationError as e:
-        logger.warning("Chat validation error", error=str(e))
+        logger.warning(
+            "Chat validation error",
+            user_id=user_id,
+            error=str(e)
+        )
         raise HTTPException(status_code=400, detail=f"Invalid request: {str(e)}")
+        
+    except AIChatServiceError as e:
+        logger.error(
+            "AI chat service error",
+            user_id=user_id,
+            error=str(e)
+        )
+        raise HTTPException(
+            status_code=503, 
+            detail=f"AI service temporarily unavailable: {str(e)}"
+        )
+        
     except Exception as e:
-        logger.error("Chat failure", error=str(e))
-        raise HTTPException(status_code=500, detail=f"Chat failed: {str(e)}")
+        logger.exception(
+            "Chat failure - unexpected error",
+            user_id=user_id,
+            error=str(e),
+            error_type=type(e).__name__
+        )
+        raise HTTPException(
+            status_code=500, 
+            detail=f"Chat failed: {str(e)}"
+        )
 
+
+@router.delete("/{user_id}")
+async def clear_conversation(
+    user_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Clear conversation history for a specific user.
+    
+    Args:
+        user_id: User ID to clear conversation for
+        current_user: Authenticated user
+        
+    Returns:
+        Success response
+    """
+    # Users can only clear their own conversation (unless admin)
+    current_uid = current_user.get("uid")
+    is_admin = current_user.get("role") == "admin"
+    
+    if current_uid != user_id and not is_admin:
+        raise HTTPException(
+            status_code=403,
+            detail="Cannot clear another user's conversation"
+        )
+    
+    ai_chat_service.clear_conversation(user_id)
+    
+    return SuccessResponse(
+        data={"conversation_id": user_id, "cleared": True},
+        message="Conversation cleared"
+    )
+
+
+@router.get("/{user_id}/summary")
+async def get_conversation_summary(
+    user_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Get summary of user's conversation history.
+    
+    Args:
+        user_id: User ID to get summary for
+        current_user: Authenticated user
+        
+    Returns:
+        Conversation summary
+    """
+    # Users can only view their own summary (unless admin)
+    current_uid = current_user.get("uid")
+    is_admin = current_user.get("role") == "admin"
+    
+    if current_uid != user_id and not is_admin:
+        raise HTTPException(
+            status_code=403,
+            detail="Cannot view another user's conversation"
+        )
+    
+    summary = ai_chat_service.get_conversation_summary(user_id)
+    
+    return SuccessResponse(
+        data=summary,
+        message="Conversation summary retrieved"
+    )

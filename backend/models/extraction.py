@@ -7,7 +7,10 @@ class EntityItem(BaseModel):
     text: str
     type: str
     confidence: float
-    icd11_code: str
+    icd11_code: Optional[str] = None
+    # Additional fields for compatibility with caching
+    icd_code: Optional[str] = None
+    icd_confidence: Optional[float] = None
 
 class ExtractionInDB(BaseModel):
     id: PyObjectId = Field(default_factory=PyObjectId, alias="_id")

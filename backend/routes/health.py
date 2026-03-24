@@ -1,6 +1,6 @@
 from fastapi import APIRouter
+import json
 from core.response import SuccessResponse
-from database.mongodb import get_db
 from core.config import settings
 import redis.asyncio as redis
 from worker.celery_app import celery_app
@@ -24,9 +24,12 @@ async def health_check():
     
     # Check Mongo
     try:
-        db = get_db()
-        await db.command("ping")
-        health_status["services"]["mongo"] = "healthy"
+        from database.mongodb import db_layer
+        if db_layer.db is None:
+            health_status["services"]["mongo"] = "unhealthy: not connected"
+        else:
+            await db_layer.db.command("ping")
+            health_status["services"]["mongo"] = "healthy"
     except Exception as e:
         health_status["services"]["mongo"] = f"unhealthy: {str(e)}"
         logger.error("MongoDB health check failed", error=str(e))
@@ -58,17 +61,22 @@ async def health_check():
         health_status["services"]["celery"] = f"unhealthy: {str(e)}"
         logger.error("Celery health check failed", error=str(e))
         
-    # Core services: mongo + redis (gemini optional)
-    core_services = ["mongo", "redis"]
+    # Core services: mongo + redis + celery (gemini optional)
+    core_services = ["mongo", "redis", "celery"]
     core_healthy = all(health_status["services"][s] == "healthy" for s in core_services)
     if core_healthy:
         health_status["status"] = "healthy"
-    elif all("unhealthy" in str(health_status["services"][s]) for s in core_services):
-        health_status["status"] = "unhealthy"
     else:
-        health_status["status"] = "partial"
+        health_status["status"] = "unhealthy"
     
     logger.info("Health check complete", status=health_status["status"], details=health_status["services"])
+    
+    # Return consistent response format for both healthy and unhealthy states
+    if health_status["status"] != "healthy":
+        return SuccessResponse(
+            data=health_status,
+            message="System unhealthy"
+        )
     
     return SuccessResponse(data=health_status, message="System health checked")
 

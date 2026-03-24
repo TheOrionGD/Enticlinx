@@ -1,4 +1,4 @@
-from motor.motor_asyncio import AsyncIOMotorClient
+from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
 import structlog
 
 from core.config import settings
@@ -7,7 +7,7 @@ logger = structlog.get_logger()
 
 class MongoDB:
     client: AsyncIOMotorClient | None = None
-    db = None
+    db: AsyncIOMotorDatabase | None = None
 
 db_layer = MongoDB()
 
@@ -24,4 +24,11 @@ async def close_mongo_connection():
     logger.info("MongoDB connection closed.")
 
 def get_db():
+    """Synchronous database access (legacy). Prefer get_database() for async operations."""
+    return db_layer.db
+
+async def get_database() -> AsyncIOMotorDatabase:
+    """Async database access - returns the database instance."""
+    if db_layer.db is None:
+        raise RuntimeError("Database not connected. Call connect_to_mongo() first.")
     return db_layer.db

@@ -16,13 +16,38 @@ BASE_DIR = os.path.dirname(os.path.dirname(__file__))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
+# --- EARLY MOCKS (Must run before 'from main import app') ---
+from unittest.mock import AsyncMock, MagicMock, patch
+
+# Mock redis.asyncio globally to prevent connection attempts during import/init
+mock_redis_client = MagicMock()
+mock_redis_client.ping = AsyncMock(return_value=True)
+mock_redis_client.incr = AsyncMock(return_value=1)
+mock_redis_client.expire = AsyncMock(return_value=True)
+mock_redis_client.ttl = AsyncMock(return_value=60)
+mock_redis_client.get = AsyncMock(return_value=None)
+mock_redis_client.delete = AsyncMock(return_value=True)
+mock_redis_client.aclose = AsyncMock()
+
+# Start global patches before importing the app
+redis_patcher = patch("redis.asyncio.from_url", return_value=mock_redis_client)
+redis_patcher.start()
+
 from main import app
 from core import security
+from core.security import TokenVerificationError
 from database.mongodb import db_layer
-from database import mongodb          # needed by mock_db fixture
+from database import mongodb
 from middleware import auth_middleware
 from ML_core.icd_semantic_engine import ICDSemanticEngine
 from services.ai_pipeline import pipeline
+from utils.firebase_auth import get_user_from_firebase_token, FirebaseAuthError, InvalidTokenError
+
+# Also patch the specific instances in modules that might have already imported/initialized them
+if hasattr(sys.modules.get("middleware.rate_limiter"), "redis_client"):
+    sys.modules["middleware.rate_limiter"].redis_client = mock_redis_client
+if hasattr(sys.modules.get("services.rate_limiter_service"), "redis_client"):
+    sys.modules["services.rate_limiter_service"].redis_client = mock_redis_client
 
 
 # ---------------------------------------------------------------------------
@@ -257,8 +282,54 @@ def mock_startup_deps(monkeypatch):
             return {"email": "clinician@example.com", "role": "clinician", "uid": "uid_clinician"}
         return None
 
+    # Mock verify_token_detailed to return (decoded_token, None) tuple format
+    async def mock_verify_detailed(token):
+        if token == "valid_token":
+            return ({"email": "test@example.com", "role": "clinician", "uid": "uid_test"}, None)
+        if token == "admin_token":
+            return ({"email": "admin@example.com", "role": "admin", "uid": "uid_admin"}, None)
+        if token == "clinician_token":
+            return ({"email": "clinician@example.com", "role": "clinician", "uid": "uid_clinician"}, None)
+        return (None, TokenVerificationError("Invalid token", "invalid", "Token verification failed"))
+
     monkeypatch.setattr(security, "verify_token", mock_verify)
     monkeypatch.setattr(auth_middleware, "verify_token", mock_verify)
+    monkeypatch.setattr(security, "verify_token_detailed", mock_verify_detailed)
+    monkeypatch.setattr(auth_middleware, "verify_token_detailed", mock_verify_detailed)
+
+    # Mock get_user_from_firebase_token for WebSocket auth
+    async def mock_get_user_from_firebase_token(token: str):
+        # For test tokens, return mock users
+        if token == "valid_token":
+            return {"uid": "uid_test", "email": "test@example.com", "role": "clinician"}
+        if token == "admin_token":
+            return {"uid": "uid_admin", "email": "admin@example.com", "role": "admin"}
+        if token == "clinician_token":
+            return {"uid": "uid_clinician", "email": "clinician@example.com", "role": "clinician"}
+        # For other tokens (including real Firebase JWTs), extract UID from token
+        # and return a mock user with clinician role
+        try:
+            import base64
+            import json as json_lib
+            # Try to decode the JWT payload to get the UID
+            parts = token.split('.')
+            if len(parts) >= 2:
+                payload = parts[1]
+                # Add padding if needed
+                padding = 4 - len(payload) % 4
+                if padding != 4:
+                    payload += '=' * padding
+                decoded = base64.urlsafe_b64decode(payload)
+                claims = json_lib.loads(decoded)
+                uid = claims.get("uid") or claims.get("sub")
+                if uid:
+                    return {"uid": uid, "email": claims.get("email", "user@example.com"), "role": "clinician"}
+        except Exception:
+            pass
+        raise InvalidTokenError("Invalid token", "Token verification failed")
+
+    monkeypatch.setattr("utils.firebase_auth.get_user_from_firebase_token", mock_get_user_from_firebase_token)
+    monkeypatch.setattr("middleware.websocket_auth.get_user_from_firebase_token", mock_get_user_from_firebase_token)
 
     # Enhanced ML mocks
     class MockICDSemanticEngine(MagicMock):
@@ -280,12 +351,19 @@ def mock_startup_deps(monkeypatch):
         default_retry_delay = 60
 
     monkeypatch.setattr("worker.tasks.extract_entities_task", MockCeleryTask())
-    monkeypatch.setattr("worker.celery_app.app.send_task", AsyncMock())
+    monkeypatch.setattr("worker.celery_app.celery_app.send_task", AsyncMock())
+    
+    class MockControl:
+        def ping(self, *args, **kwargs):
+            return [{"worker1": "pong"}]
+            
+    monkeypatch.setattr("worker.celery_app.celery_app.control", MockControl())
 
     # ----------------------------------------------------------------
     # Global db_layer.db mock with proper async cursor chains
     # ----------------------------------------------------------------
     mock_global_db = MagicMock()
+    mock_global_db.command = AsyncMock(return_value={"ok": 1.0})
 
     # --- users ---
     mock_global_db.users = MagicMock()
@@ -370,16 +448,17 @@ def mock_startup_deps(monkeypatch):
     db_layer.db = mock_global_db
 
     # AI pipeline mock
-    async def mock_process_note(text):
-        return {
-            "icd_code": "R51",
-            "confidence": 0.87,
-            "entities": [{"text": "headache", "type": "Symptom", "confidence": 0.92, "icd11_code": "MG2A"}],
-            "success": True,
-            "latency": 1.2
-        }
+    class MockPipeline:
+        async def process_note(self, text):
+            return {
+                "icd_code": "R51",
+                "confidence": 0.87,
+                "entities": [{"text": "headache", "type": "Symptom", "confidence": 0.92, "icd11_code": "MG2A", "icd_confidence": 0.5}],
+                "success": True,
+                "latency": 1.2
+            }
 
-    monkeypatch.setattr(pipeline, "process_note", mock_process_note)
+    monkeypatch.setattr("services.ai_pipeline.pipeline", MockPipeline())
 
     # Gemini service
     class MockGeminiService:
@@ -387,13 +466,6 @@ def mock_startup_deps(monkeypatch):
             return {"success": True, "latency": 0.0, "data": {"entities": [{"text": "headache", "type": "Symptom"}]}}
 
     monkeypatch.setattr("services.gemini_service", MockGeminiService())
-
-    # Rate limiter always pass
-    class MockRateLimiter:
-        async def check_rate_limit(self, *args, **kwargs):
-            return True, 0, 0
-
-    monkeypatch.setattr("services.rate_limiter_service", MockRateLimiter())
 
     # Health metrics mock
     def mock_get_metrics():

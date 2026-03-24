@@ -72,7 +72,7 @@ export const NoteDetails = () => {
           <div>
             <h1 className="text-5xl font-display font-bold tracking-tight text-ivory uppercase">Analysis Core</h1>
             <p className="mt-3 text-[10px] font-bold tracking-[0.3em] text-clinical-accent uppercase">
-              Sequence ID: {currentNote.id.split('-')[0]} • {new Date(currentNote.createdAt).toLocaleString().toUpperCase()}
+              Sequence ID: {currentNote.id.split('-')[0]} • {new Date(currentNote.created_at).toLocaleString().toUpperCase()}
             </p>
           </div>
         </div>

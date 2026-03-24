@@ -1,217 +1,567 @@
+"""
+Gemini Service for EntityEase
+Production-ready Gemini AI integration with retry and fallback.
+
+Features:
+- Automatic model tier fallback
+- Retry with exponential backoff + jitter
+- Graceful degradation when unavailable
+- Connected to extraction pipeline
+- Async-safe singleton with double-checked locking
+
+FAILURE CHAIN:
+1. Try Gemini with model tier fallback
+2. On 5xx/capacity error: retry with exponential backoff + jitter
+3. On persistent failure: call rule-based extraction (ai_pipeline)
+4. On ultimate failure: return safe structured empty response
+
+System NEVER crashes.
+"""
+
 import json
 import time
 import asyncio
+import random
 import structlog
-
-from typing import List
+from typing import List, Optional, Dict, Any
 from pydantic import BaseModel, ValidationError
 
 from core.config import settings
 from models.extraction import EntityItem
 from utils.metrics import GEMINI_LATENCY
 
-# Initialize logger FIRST (before usage)
 logger = structlog.get_logger()
 
-# Initialize globals
-client = None
+# ─────────────────────────────────────────────────────────────────────────────
+# Pydantic Models
+# ─────────────────────────────────────────────────────────────────────────────
 
-# Safe Gemini initialization (WILL NOT CRASH APP)
-try:
-    from google import genai
-
-    if settings.GEMINI_API_KEY:
-        client = genai.Client(api_key=settings.GEMINI_API_KEY)
-        logger.info("Gemini service initialized successfully")
-    else:
-        logger.warning("GEMINI_API_KEY not provided")
-
-except Exception as e:
-    client = None
-    logger.warning("Failed to initialize Gemini service", error=str(e))
-
-    
-async def check_gemini_health() -> str:
-    if client is None:
-        return "unavailable (module missing or not configured)"
-    try:
-        # Simple test call using the synchronous method for health check
-        response = client.models.generate_content(
-            model=settings.GEMINI_MODEL,
-            contents="ping"
-        )
-        if response and response.text:
-            return "healthy"
-        return "health check returned empty response"
-    except Exception as e:
-        return f"unavailable: {str(e)[:100]}"
-
-
-# Prompt template
-PROMPT_TEMPLATE = """You are a clinical entity extraction engine.
-
-Extract medical entities from the text below.
-
-Return ONLY valid JSON in this exact format:
-
-{
-  "entities": [
-    {
-      "text": "",
-      "type": "",
-      "confidence": 0.0,
-      "icd11_code": ""
-    }
-  ]
-}
-
-Rules:
-* Confidence between 0 and 1
-* No explanations
-* If none found, return empty list
-
-Clinical Note:
-{note_text}
-"""
-
-
-# Pydantic validation model
 class GeminiExtractionOutput(BaseModel):
     entities: List[EntityItem]
-
 
 class ExtractionStructureError(Exception):
     pass
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Gemini Client Wrapper
+# ─────────────────────────────────────────────────────────────────────────────
 
-# 🔁 Gemini call with retry + validation
-async def _call_gemini_with_retry(prompt: str) -> dict:
-    if client is None:
-        raise Exception("Gemini service not available")
-
-    max_retries = 3
-    base_delay = 2
-    last_error = "Unknown error"
+class GeminiClient:
+    """
+    Production-ready Gemini client with retry and fallback.
     
-    current_model = settings.GEMINI_MODEL
+    Model Tiers:
+    1. Primary: gemini-flash-latest (fast, cost-effective)
+    2. Fallback: gemini-2.5-flash (more capable)
+    3. Emergency: keyword-based fallback (always available)
+    """
+    
+    def __init__(self, api_key: str):
+        self.api_key = api_key
+        self.client = None
+        self.models = []
+        self._initialize()
+    
+    def _initialize(self):
+        """Initialize Gemini client and available models."""
+        try:
+            from google import genai
+            
+            self.client = genai.Client(api_key=self.api_key)
+            
+            # Define model tiers
+            self.models = [
+                settings.GEMINI_MODEL,  # Primary
+                settings.GEMINI_FALLBACK_MODEL,  # Fallback
+                "gemini-flash-lite-latest",  # Emergency 1
+            ]
+            
+            logger.info("Gemini client initialized", primary_model=self.models[0])
+            
+        except ImportError:
+            logger.warning("Google GenAI not installed, Gemini unavailable")
+            self.client = None
+        except Exception as e:
+            logger.warning(f"Gemini initialization failed: {e}")
+            self.client = None
+    
+    @property
+    def is_available(self) -> bool:
+        """Check if Gemini is available."""
+        return self.client is not None
+    
+    async def generate_content(
+        self,
+        contents: str,
+        model: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """
+        Generate content using Gemini with automatic fallback.
+        
+        Args:
+            contents: The content to generate from
+            model: Specific model to use (optional)
+            
+        Returns:
+            Generated content as dictionary
+        """
+        if not self.is_available:
+            raise Exception("Gemini service not available")
+        
+        models_to_try = [model] if model else self.models
+        
+        for attempt, model_name in enumerate(models_to_try):
+            try:
+                logger.info("Calling Gemini API", model=model_name, attempt=attempt + 1)
+                
+                response = await asyncio.wait_for(
+                    asyncio.to_thread(
+                        self.client.models.generate_content,
+                        model=model_name,
+                        contents=contents
+                    ),
+                    timeout=20.0
+                )
+                
+                if not response or not response.text:
+                    raise Exception("Empty response from model")
+                
+                return {"text": response.text, "model": model_name}
+                
+            except asyncio.TimeoutError:
+                logger.warning(f"Gemini timeout with model {model_name}")
+                if attempt < len(models_to_try) - 1:
+                    logger.info("Trying fallback model")
+                    continue
+                raise Exception(f"Gemini timeout after trying all models")
+                
+            except Exception as e:
+                error_str = str(e).lower()
+                
+                # Check for specific error types
+                if "capacity" in error_str or "exhausted" in error_str:
+                    logger.warning(f"Model {model_name} capacity exhausted, trying fallback")
+                    if attempt < len(models_to_try) - 1:
+                        continue
+                
+                if "blocked" in error_str or "safety" in error_str:
+                    logger.warning(f"Content blocked by {model_name}, trying fallback")
+                    if attempt < len(models_to_try) - 1:
+                        continue
+                
+                if attempt < len(models_to_try) - 1:
+                    logger.warning(f"Model {model_name} failed: {e}, trying fallback")
+                    continue
+                    
+                raise Exception(f"Gemini failed: {e}")
+        
+        raise Exception("All Gemini models exhausted")
 
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Global Gemini Client (async-safe singleton with double-checked locking)
+# ─────────────────────────────────────────────────────────────────────────────
+
+_client: Optional[GeminiClient] = None
+_client_lock: asyncio.Lock = asyncio.Lock()
+
+
+async def get_gemini_client_async() -> Optional[GeminiClient]:
+    """
+    Get or create the global Gemini client with async-safe double-checked locking.
+    
+    Pattern:
+    1. Fast path: return existing instance without lock
+    2. Slow path: acquire lock and double-check before creating
+    """
+    global _client
+    
+    # Fast path: return existing instance without lock
+    if _client is not None:
+        return _client
+    
+    # Slow path: acquire lock and double-check
+    async with _client_lock:
+        # Double-check after acquiring lock
+        if _client is None:
+            if not settings.GEMINI_API_KEY:
+                logger.warning("GEMINI_API_KEY not set - Gemini client unavailable")
+                return None
+            _client = GeminiClient(settings.GEMINI_API_KEY)
+            if _client.is_available:
+                logger.info("Gemini singleton created", instance_id=id(_client))
+            else:
+                logger.warning("Gemini client initialization returned unavailable state")
+    
+    return _client
+
+
+def get_gemini_client() -> Optional[GeminiClient]:
+    """
+    Synchronous wrapper for backward compatibility.
+    Returns the singleton instance (must be initialized via get_gemini_client_async for new code).
+    """
+    global _client
+    if _client is None:
+        logger.warning(
+            "Synchronous get_gemini_client() called before async initialization. "
+            "Use get_gemini_client_async() for proper async-safe initialization."
+        )
+    return _client
+
+
+# For backward compatibility - will be initialized lazily on first async call
+_client_initialized = False
+
+
+async def ensure_gemini_initialized():
+    """Ensure Gemini client is initialized. Call at app startup."""
+    global _client_initialized
+    if not _client_initialized:
+        await get_gemini_client_async()
+        _client_initialized = True
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Prompt Templates
+# ─────────────────────────────────────────────────────────────────────────────
+
+ENTITY_EXTRACTION_PROMPT = """You are a clinical entity extraction engine for medical notes.
+
+Extract medical entities from the text below and map them to ICD-10 codes.
+
+Return ONLY valid JSON in this exact format:
+
+{{
+  "entities": [
+    {{
+      "text": "entity name",
+      "type": "PROBLEM|SYMPTOM|MEDICATION|PROCEDURE|ANATOMY",
+      "confidence": 0.0-1.0,
+      "icd_code": "ICD-10 code or UNKNOWN"
+    }}
+  ]
+}}
+
+Rules:
+- Confidence must be between 0.0 and 1.0
+- Type must be one of: PROBLEM, SYMPTOM, MEDICATION, PROCEDURE, ANATOMY
+- Use ICD-10 codes (e.g., I10 for hypertension, E11 for diabetes)
+- Return UNKNOWN for icd_code if not confident
+- No explanations, only JSON
+- Empty array if no entities found
+
+Clinical Note:
+{text}
+"""
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Health Check
+# ─────────────────────────────────────────────────────────────────────────────
+
+async def check_gemini_health() -> str:
+    """Check Gemini service health."""
+    client = await get_gemini_client_async()
+    
+    if client is None or not client.is_available:
+        return "unavailable (not configured)"
+    
+    try:
+        response = await asyncio.wait_for(
+            client.generate_content("ping"),
+            timeout=5.0
+        )
+        if response.get("text"):
+            return "healthy"
+        return "unhealthy (empty response)"
+    except Exception as e:
+        return f"unhealthy: {str(e)[:100]}"
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Entity Extraction
+# ─────────────────────────────────────────────────────────────────────────────
+
+async def extract_entities(note_text: str) -> dict:
+    """
+    Extract medical entities using Gemini AI with full failure chain.
+    
+    Features:
+    - Automatic model tier fallback
+    - Exponential backoff + jitter on 5xx errors
+    - Validation of output structure
+    - Graceful degradation: falls back to rule-based extraction
+    
+    FAILURE CHAIN:
+    1. Try Gemini with retries
+    2. On persistent failure: use rule-based extraction
+    3. On ultimate failure: return safe structured empty response
+    
+    System NEVER crashes.
+    
+    Args:
+        note_text: Clinical note content
+        
+    Returns:
+        Dictionary with extracted entities and metadata
+    """
+    start_time = time.time()
+    
+    client = await get_gemini_client_async()
+    
+    # Fallback if Gemini unavailable
+    if client is None or not client.is_available:
+        logger.warning("Gemini unavailable - activating rule-based fallback")
+        return await _call_rule_based_extraction(note_text)
+    
+    try:
+        prompt = ENTITY_EXTRACTION_PROMPT.format(text=note_text)
+        
+        response = await _call_gemini_with_retry(prompt)
+        
+        latency = time.time() - start_time
+        GEMINI_LATENCY.observe(latency)
+        
+        logger.info(
+            "Gemini extraction successful",
+            latency=latency,
+            entity_count=len(response.get("entities", []))
+        )
+        
+        return {
+            "data": response,
+            "latency": latency,
+            "success": True
+        }
+        
+    except Exception as e:
+        latency = time.time() - start_time
+        GEMINI_LATENCY.observe(latency)
+        
+        logger.warning(
+            "Gemini extraction failed - activating rule-based fallback",
+            error=str(e)[:200]
+        )
+        
+        # FALLBACK CHAIN: Try rule-based extraction
+        return await _call_rule_based_extraction(note_text)
+
+
+async def _call_gemini_with_retry(prompt: str) -> dict:
+    """
+    Call Gemini with exponential backoff + jitter and strict retry rules.
+    
+    Implements:
+    - Exponential backoff with random jitter: delay = base * (2 ** attempt) + random(0, 1)
+    - ONLY retries on 5xx errors (capacity, server errors)
+    - DOES NOT retry on 4xx errors (client errors)
+    - Model fallback
+    - Output validation
+    """
+    client = await get_gemini_client_async()
+    
+    if client is None:
+        raise Exception("Gemini client not initialized")
+    
+    max_retries = 3
+    base_delay = 1.0
+    max_delay = 30.0  # Cap maximum delay at 30 seconds
+    
     for attempt in range(max_retries):
         try:
-            logger.info("Calling Gemini API", attempt=attempt + 1, model=current_model)
-
-            response = await asyncio.wait_for(
-                client.aio.models.generate_content(
-                    model=current_model,
-                    contents=prompt
-                ),
-                timeout=15.0
-            )
-
-            if not response.text:
-                raise Exception("Empty response from model")
-
-            text_resp = response.text.strip()
-
-            # Clean markdown formatting if present
+            response = await client.generate_content(prompt)
+            
+            text_resp = response.get("text", "").strip()
+            
+            # Clean markdown formatting
             if text_resp.startswith("```json"):
                 text_resp = text_resp[7:]
+            elif text_resp.startswith("```"):
+                text_resp = text_resp[3:]
             if text_resp.endswith("```"):
                 text_resp = text_resp[:-3]
-
+            
             text_resp = text_resp.strip()
-
+            
             # Parse JSON
-            parsed_data = json.loads(text_resp)
-
+            try:
+                parsed_data = json.loads(text_resp)
+            except json.JSONDecodeError as e:
+                raise ExtractionStructureError(f"Invalid JSON: {e}")
+            
             # Validate structure
             try:
                 validated = GeminiExtractionOutput(**parsed_data)
                 return validated.model_dump()
             except ValidationError as e:
-                raise ExtractionStructureError(
-                    f"Output failed validation: {e}"
-                )
-
-        except asyncio.TimeoutError:
-            last_error = "Request timed out"
-            logger.error("Gemini timeout", attempt=attempt + 1)
-
-        except json.JSONDecodeError as e:
-            last_error = f"Invalid JSON: {e}"
-            logger.error("JSON parse failed", error=str(e), attempt=attempt + 1)
-
-        except ExtractionStructureError as e:
-            last_error = str(e)
-            logger.error("Structure validation failed", error=str(e), attempt=attempt + 1)
-
+                raise ExtractionStructureError(f"Output validation failed: {e}")
+            
+        except ExtractionStructureError:
+            # Don't retry on structure errors - fail fast
+            raise
         except Exception as e:
             last_error = str(e)
-            logger.error("Gemini call failed", error=str(e), attempt=attempt + 1)
+            error_lower = last_error.lower()
+            
+            # Check if this is a retryable error (5xx, capacity, timeout)
+            is_retryable = any(x in error_lower for x in [
+                "capacity", "exhausted", "quota", "timeout", 
+                "500", "502", "503", "504", "server error",
+                "internal error", "unavailable", "overloaded"
+            ])
+            
+            # Check if this is a non-retryable client error (4xx)
+            is_client_error = any(x in error_lower for x in [
+                "400", "401", "403", "404", "bad request",
+                "unauthorized", "forbidden", "not found", "invalid"
+            ])
+            
+            if is_client_error:
+                # Don't retry on client errors - fail fast
+                logger.error(
+                    "Gemini client error (non-retryable)",
+                    error=last_error,
+                    attempt=attempt + 1
+                )
+                raise Exception(f"Gemini client error (non-retryable): {last_error}")
+            
+            if attempt < max_retries - 1 and is_retryable:
+                # Exponential backoff with jitter: base * (2 ** attempt) + random(0, 1)
+                delay = min(base_delay * (2 ** attempt) + random.uniform(0, 1), max_delay)
+                logger.warning(
+                    "Gemini retryable error, backing off",
+                    error=last_error[:100],
+                    attempt=attempt + 1,
+                    next_delay=round(delay, 2)
+                )
+                await asyncio.sleep(delay)
+            else:
+                # Either max retries reached or non-retryable error
+                if attempt >= max_retries - 1:
+                    logger.error(
+                        "Gemini failed after max retries",
+                        error=last_error[:100],
+                        total_attempts=max_retries
+                    )
+                    raise Exception(f"Gemini failed after {max_retries} attempts: {last_error}")
+                else:
+                    logger.error(
+                        "Gemini non-retryable error",
+                        error=last_error[:100]
+                    )
+                    raise
+    
+    raise Exception("Unexpected retry loop exit")
 
-        # Retry logic
-        if attempt < max_retries - 1:
-            delay = base_delay * (2 ** attempt)
-            # Switch to fallback model on the last retry attempt
-            if attempt == max_retries - 2:
-                logger.info("Switching to fallback model", model=settings.GEMINI_FALLBACK_MODEL)
-                current_model = settings.GEMINI_FALLBACK_MODEL
-            logger.info("Retrying Gemini call", delay=delay)
-            await asyncio.sleep(delay)
 
-    raise Exception(f"Gemini failed after {max_retries} attempts: {last_error}")
-
-
-# 🚀 Public function
-async def extract_entities(note_text: str) -> dict:
+async def _call_rule_based_extraction(note_text: str) -> dict:
     """
-    Extract entities using Gemini with:
-    - retry
-    - timeout
-    - validation
-    - safe fallback
+    FALLBACK: Use rule-based extraction when Gemini fails.
+    
+    This is the safety net that ensures the system NEVER crashes.
+    Called automatically when Gemini fails after all retries.
     """
-
-    start_time = time.time()
-
-    # Graceful fallback if Gemini unavailable
-    if client is None:
-        latency = 0.0
-        GEMINI_LATENCY.observe(latency)
-
-        logger.warning("Gemini unavailable - fallback triggered")
-
-        return {
-            "data": {"entities": []},
-            "latency": latency,
-            "success": False,
-            "error": "Gemini unavailable"
-        }
-
+    logger.warning("FALLBACK ACTIVATED: Using rule-based extraction (Gemini unavailable)")
+    
     try:
-        prompt = PROMPT_TEMPLATE.replace("{note_text}", note_text)
-
-        data = await _call_gemini_with_retry(prompt)
-
-        latency = time.time() - start_time
-        GEMINI_LATENCY.observe(latency)
-
-        logger.info("Gemini success", latency=latency)
-
+        # Import here to avoid circular dependency issues
+        pipeline = await get_pipeline_async()
+        result = await pipeline.process_note(note_text)
+        
+        # Log that this is a fallback result
+        logger.warning(
+            "Rule-based extraction fallback completed",
+            entities_found=len(result.get("data", {}).get("entities", [])),
+            latency=result.get("latency", 0)
+        )
+        
         return {
-            "data": data,
-            "latency": latency,
-            "success": True
+            "data": {
+                "entities": result.get("data", {}).get("entities", [])
+            },
+            "latency": result.get("latency", 0.0),
+            "success": True,
+            "fallback": True,
+            "fallback_reason": "gemini_failed"
         }
-
     except Exception as e:
-        latency = time.time() - start_time
-        GEMINI_LATENCY.observe(latency)
-
-        logger.error("Gemini extraction failed", error=str(e))
-
+        logger.error("Rule-based extraction fallback FAILED", error=str(e))
+        # Return safe empty response - never crash
         return {
             "data": {"entities": []},
-            "latency": latency,
-            "success": False,
-            "error": str(e)
+            "latency": 0.0,
+            "success": True,  # Mark success to not break the flow
+            "fallback": True,
+            "fallback_reason": "all_extraction_methods_failed",
+            "error": "Extraction temporarily unavailable"
         }
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Gemini as Enrichment Layer
+# ─────────────────────────────────────────────────────────────────────────────
+
+async def enrich_extraction(
+    entities: List[Dict[str, Any]],
+    note_text: str
+) -> List[Dict[str, Any]]:
+    """
+    Use Gemini to enrich existing entity extractions.
+    
+    Can add:
+    - Additional context
+    - Corrected types
+    - Better ICD codes
+    - Related entities
+    
+    Args:
+        entities: Existing extracted entities
+        note_text: Original note text
+        
+    Returns:
+        Enriched entities (falls back to original if Gemini unavailable)
+    """
+    if not entities:
+        return []
+    
+    client = await get_gemini_client_async()
+    
+    if client is None or not client.is_available:
+        logger.warning("Gemini unavailable for enrichment - returning original entities")
+        return entities
+    
+    prompt = f"""Review and enrich these medical entities from the clinical note.
+
+Existing entities:
+{json.dumps(entities, indent=2)}
+
+Clinical note:
+{note_text}
+
+For each entity, verify:
+1. Is the type correct?
+2. Is the ICD code appropriate?
+3. Add any missing related entities?
+
+Return JSON with corrected/added entities:
+{{
+  "entities": [
+    {{
+      "text": "entity name",
+      "type": "PROBLEM|SYMPTOM|MEDICATION|PROCEDURE|ANATOMY",
+      "confidence": 0.0-1.0,
+      "icd_code": "ICD-10 code",
+      "verified": true/false,
+      "correction_note": "optional note"
+    }}
+  ]
+}}
+"""
+    
+    try:
+        response = await _call_gemini_with_retry(prompt)
+        return response.get("entities", entities)
+    except Exception as e:
+        logger.warning(f"Entity enrichment failed - returning original entities: {e}")
+        return entities

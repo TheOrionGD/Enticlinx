@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 from typing import Optional
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, field_serializer
 from models.schemas import PyObjectId
 
 class NoteInDB(BaseModel):
@@ -27,3 +27,8 @@ class NoteResponse(BaseModel):
     user_id: str
     created_at: datetime
     extraction_status: str | None = None
+    
+    @field_serializer('created_at')
+    def serialize_datetime(self, dt: datetime) -> str:
+        """Ensure datetime is serialized as ISO string for frontend compatibility."""
+        return dt.isoformat()

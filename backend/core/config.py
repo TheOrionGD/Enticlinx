@@ -8,35 +8,39 @@ Centralized application settings for EntityEase (Production Ready)
 
 from pydantic import computed_field, model_validator, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+import structlog
+
+logger = structlog.get_logger()
 
 
 class Settings(BaseSettings):
     # ── MongoDB ────────────────────────────────────────────────────────────────
-    MONGODB_URI: str
+    MONGODB_URI: str = "mongodb://localhost:27017"
     DATABASE_NAME: str = "entityease"
 
     # ── Gemini AI ──────────────────────────────────────────────────────────────
-    GEMINI_API_KEY: str
-    GEMINI_MODEL: str = "gemini-flash-latest"
-    GEMINI_FALLBACK_MODEL: str = "gemini-2.5-flash"
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-flash-lite-latest"
+    GEMINI_FALLBACK_MODEL: str = "gemini-flash-lite-latest"
 
     # ── Redis ──────────────────────────────────────────────────────────────────
-    REDIS_HOST: str = "redis"  # Docker-friendly default
+    REDIS_HOST: str = "redis"
     REDIS_PORT: int = 6379
+    REDIS_PASSWORD: str = ""
     REDIS_URI: str = ""
 
     # ── Firebase Admin ─────────────────────────────────────────────────────────
-    FIREBASE_CLIENT_EMAIL: str
-    FIREBASE_PRIVATE_KEY: str
+    FIREBASE_CLIENT_EMAIL: str = ""
+    FIREBASE_PRIVATE_KEY: str = ""
     GOOGLE_APPLICATION_CREDENTIALS: str = "./serviceAccountKey.json"
 
     # ── Firebase Config ────────────────────────────────────────────────────────
-    FIREBASE_PROJECT_ID: str
-    FIREBASE_API_KEY: str
-    FIREBASE_AUTH_DOMAIN: str
-    FIREBASE_STORAGE_BUCKET: str
-    FIREBASE_MESSAGING_SENDER_ID: str
-    FIREBASE_APP_ID: str
+    FIREBASE_PROJECT_ID: str = ""
+    FIREBASE_API_KEY: str = ""
+    FIREBASE_AUTH_DOMAIN: str = ""
+    FIREBASE_STORAGE_BUCKET: str = ""
+    FIREBASE_MESSAGING_SENDER_ID: str = ""
+    FIREBASE_APP_ID: str = ""
 
     # ── Backend Config ─────────────────────────────────────────────────────────
     PORT: int = 8000
@@ -44,17 +48,41 @@ class Settings(BaseSettings):
     ALLOWED_ORIGINS: str = "http://localhost:5173,http://localhost:3000"
 
     # ── JWT ────────────────────────────────────────────────────────────────────
-    JWT_SECRET: str
+    JWT_SECRET: str = ""
+
+    # ──────────────────────────────────────────────────────────────────────────
+    # Field Validators - Fail fast for critical configs
+    # ──────────────────────────────────────────────────────────────────────────
+
+    @field_validator("JWT_SECRET", mode="before")
+    @classmethod
+    def validate_jwt_secret(cls, v: str) -> str:
+        """JWT_SECRET cannot be empty - fail fast at startup."""
+        if v is None or (isinstance(v, str) and not v.strip()):
+            raise ValueError("JWT_SECRET cannot be empty. Set VITE_JWT_SECRET environment variable.")
+        return v
+
+    @field_validator("GEMINI_API_KEY", mode="before")
+    @classmethod
+    def validate_gemini_api_key(cls, v: str) -> str:
+        """GEMINI_API_KEY cannot be empty - fail fast at startup."""
+        if v is None or (isinstance(v, str) and not v.strip()):
+            raise ValueError("GEMINI_API_KEY cannot be empty. Set VITE_GEMINI_API_KEY environment variable.")
+        return v
 
     # ── ML Service ─────────────────────────────────────────────────────────────
-    ML_SERVICE_URL: str
-    ML_SERVICE_API_KEY: str
+    ML_SERVICE_URL: str = ""
+    ML_SERVICE_API_KEY: str = ""
 
     # ── Frontend ───────────────────────────────────────────────────────────────
     API_URL: str = "http://localhost:8000/api"
 
     # ── Internal ───────────────────────────────────────────────────────────────
     API_PREFIX: str = "/api/v1"
+    
+    # ── Extraction Settings ────────────────────────────────────────────────────
+    CONFIDENCE_THRESHOLD: float = 0.75
+    EXTRACTION_MAX_INPUT_LENGTH: int = 10000
 
     # ──────────────────────────────────────────────────────────────────────────
     # Validators
@@ -64,17 +92,33 @@ class Settings(BaseSettings):
     def validate_and_build(self) -> "Settings":
         """Validate critical configs and build missing URIs"""
 
+        # Validate critical configs
         if not self.MONGODB_URI:
-            raise ValueError("❌ MONGODB_URI is required")
+            raise ValueError("MONGODB_URI is required")
 
         if not self.JWT_SECRET:
-            raise ValueError("❌ JWT_SECRET is required")
+            raise ValueError("JWT_SECRET is required")
 
-        if not self.GEMINI_API_KEY:
-            raise ValueError("❌ GEMINI_API_KEY is required")
-
+        # Build Redis URI with password
         if not self.REDIS_URI:
-            self.REDIS_URI = f"redis://{self.REDIS_HOST}:{self.REDIS_PORT}/0"
+            if self.REDIS_PASSWORD:
+                self.REDIS_URI = f"redis://:{self.REDIS_PASSWORD}@{self.REDIS_HOST}:{self.REDIS_PORT}/0"
+            else:
+                self.REDIS_URI = f"redis://{self.REDIS_HOST}:{self.REDIS_PORT}/0"
+
+        # Validate environment - HARD FAILURES in production
+        if self.NODE_ENV == "production":
+            if not self.GEMINI_API_KEY:
+                raise RuntimeError("Missing required environment variable: GEMINI_API_KEY")
+            if not self.REDIS_PASSWORD:
+                raise RuntimeError("Missing required environment variable: REDIS_PASSWORD")
+            if not self.FIREBASE_PROJECT_ID:
+                raise RuntimeError("Missing required environment variable: FIREBASE_PROJECT_ID")
+            if not self.JWT_SECRET:
+                raise RuntimeError("Missing required environment variable: JWT_SECRET")
+            # Grafana password validation for consistency with other secrets
+            if not getattr(self, 'GRAFANA_PASSWORD', None):
+                raise RuntimeError("Missing required environment variable: GRAFANA_PASSWORD")
 
         return self
 
@@ -100,6 +144,16 @@ class Settings(BaseSettings):
     def FIREBASE_PRIVATE_KEY_PARSED(self) -> str:
         return self.FIREBASE_PRIVATE_KEY.replace("\\n", "\n")
 
+    @computed_field  # type: ignore
+    @property
+    def IS_PRODUCTION(self) -> bool:
+        return self.NODE_ENV == "production"
+
+    @computed_field  # type: ignore
+    @property
+    def IS_DEVELOPMENT(self) -> bool:
+        return self.NODE_ENV == "development"
+
     # ──────────────────────────────────────────────────────────────────────────
     # Pydantic Config
     # ──────────────────────────────────────────────────────────────────────────
@@ -116,22 +170,48 @@ class Settings(BaseSettings):
 settings = Settings()
 
 
-# ── Gemini Service Wrapper ─────────────────────────────────────────────────────
-class GeminiService:
-    """Safe wrapper for Gemini API initialization"""
+# ── Gemini Service Initialization ──────────────────────────────────────────────
 
-    def __init__(self, api_key: str = None):
-        if not api_key:
-            raise RuntimeError(
-                "Gemini API key missing. Set VITE_GEMINI_API_KEY in your environment"
+def initialize_gemini():
+    """
+    Initialize Gemini service at startup.
+    
+    This is called during app startup to pre-initialize the service.
+    In production, missing GEMINI_API_KEY is a hard failure.
+    """
+    if not settings.GEMINI_API_KEY:
+        if settings.IS_PRODUCTION:
+            raise RuntimeError("Missing required environment variable: GEMINI_API_KEY")
+        logger.warning("Gemini API key not configured, AI features will be limited")
+        return None
+    
+    try:
+        from services.gemini_service import GeminiClient
+        client = GeminiClient(settings.GEMINI_API_KEY)
+        if client.is_available:
+            logger.info(
+                "Gemini service initialized",
+                primary_model=settings.GEMINI_MODEL
             )
-        self.api_key = api_key
-        # TODO: Initialize actual Gemini client here
-        # e.g., self.client = GeminiClient(api_key=self.api_key)
+            return client
+        else:
+            if settings.IS_PRODUCTION:
+                raise RuntimeError("Gemini client initialization failed - service unavailable")
+            logger.warning("Gemini client not available")
+            return None
+    except Exception as e:
+        if settings.IS_PRODUCTION:
+            raise RuntimeError(f"Failed to initialize Gemini service: {e}")
+        logger.warning(f"Failed to initialize Gemini service: {e}")
+        return None
 
-    def is_ready(self) -> bool:
-        return bool(self.api_key)
 
+# Initialize Gemini lazily on first access
+_gemini_client = None
 
-# Initialize Gemini safely
-gemini_service = GeminiService(api_key=settings.GEMINI_API_KEY)
+def get_gemini():
+    """Get or create Gemini client."""
+    global _gemini_client
+    if _gemini_client is None and settings.GEMINI_API_KEY:
+        _gemini_client = initialize_gemini()
+    return _gemini_client
