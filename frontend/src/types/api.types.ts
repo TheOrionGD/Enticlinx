@@ -1,5 +1,19 @@
 import { Entity } from './entity.types';
 
+export interface ClinicalNote {
+  id: string;
+  title: string;
+  content: string;
+  patient_name?: string;
+  status: 'pending' | 'processing' | 'processed' | 'error';
+  entities: Entity[];
+  confidence: number | null;
+  processedAt: string | null;
+  latencyMs: number | null;
+  created_at: string;
+  created_by: string;
+}
+
 export interface ApiResponse<T> {
   data: T;
   status: number;
@@ -75,12 +89,17 @@ export interface AuditLogResponse {
 }
 
 export interface WSMessage {
-  type: 'connected' | 'audit_update' | 'extraction_complete';
+  type: 'connected' | 'audit_update' | 'extraction_complete' | 'chat_message' | 'error';
   extraction_id?: string;
   note_id?: string;
   action?: string;
   status?: string;
-  timestamp: string;
+  timestamp?: string;
+  from_user_id?: string;
+  from_username?: string;
+  target_user_id?: string;
+  content?: string;
+  message?: string;
   [key: string]: any;
 }
 

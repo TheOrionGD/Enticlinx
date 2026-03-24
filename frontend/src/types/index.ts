@@ -1,28 +1,48 @@
-import { Entity, EntityType, ICDResult } from './entity.types';
-import { User, UserRole, AuthState } from './user.types';
-import { ApiResponse, ApiError, ExtractionResponse, AuditLogResponse } from './api.types';
+/**
+ * Core types for EntityEase
+ * Re-exported from specific type files
+ */
 
-export type {
-  Entity,
-  EntityType,
-  ICDResult,
-  User,
-  UserRole,
-  AuthState,
-  ApiResponse,
-  ApiError,
-  ExtractionResponse,
-  AuditLogResponse
-};
+export * from './api.types';
+export * from './entity.types';
+export * from './user.types';
 
-export interface ClinicalNote {
+/**
+ * Chat API Types
+ */
+export interface ChatRequest {
+  message: string;
+}
+
+export interface ChatResponse {
+  reply: string;
+  usage: Record<string, boolean>;  // e.g. { "han_service": true, "biobert_service": true }
+}
+
+/**
+ * WebSocket Message Types for User Chat
+ */
+export interface WSMessage {
+  type: 'chat_message' | 'connected' | 'pong' | 'error' | 'audit_update' | 'extraction_complete';
+  from_user_id?: string;
+  from_username?: string;
+  target_user_id?: string;
+  content?: string;
+  timestamp?: string;
+  role?: string;
+  extraction_id?: string;
+  note_id?: string;
+  status?: string;
+  channel?: string;
+  message?: string;
+}
+
+export type MessageRole = 'user' | 'ai' | 'system';
+
+export interface ChatMessage {
   id: string;
-  title: string;
+  role: MessageRole;
   content: string;
-  status: 'pending' | 'processed' | 'error';
-  createdAt: string;
-  processedAt?: string;
-  latencyMs?: number;
-  entities?: Entity[];
-  confidence?: number;
+  timestamp: string;
+  usage?: Record<string, boolean>;  // AI only
 }

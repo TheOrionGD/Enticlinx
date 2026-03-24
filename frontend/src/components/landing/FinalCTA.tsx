@@ -30,10 +30,10 @@ export const FinalCTA: React.FC = () => {
           viewport={{ once: true }}
           className="text-6xl lg:text-8xl xl:text-9xl font-display font-black uppercase tracking-tight bg-gradient-to-r from-ivory via-white to-clinical-accent/80 bg-clip-text text-transparent mb-8"
         >
-          Ready&nbsp;
+          Ready&nbsp; <br />
           <span className="text-clinical-accent">To Transform</span>
           <br />
-          Your&nbsp;
+          Your&nbsp; <br />
           <span className="text-teal-400">Workflow?</span>
         </motion.h2>
 

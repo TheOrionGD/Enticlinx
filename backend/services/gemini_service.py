@@ -20,7 +20,7 @@ client = None
 try:
     from google import genai
 
-    if settings.VITE_GEMINI_API_KEY:
+    if settings.GEMINI_API_KEY:
         client = genai.Client(api_key=settings.GEMINI_API_KEY)
         logger.info("Gemini service initialized successfully")
     else:
@@ -30,6 +30,7 @@ except Exception as e:
     client = None
     logger.warning("Failed to initialize Gemini service", error=str(e))
 
+    
 async def check_gemini_health() -> str:
     if client is None:
         return "unavailable (module missing or not configured)"

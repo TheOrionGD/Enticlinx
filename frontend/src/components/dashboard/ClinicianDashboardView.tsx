@@ -19,6 +19,8 @@ import { Link } from 'react-router-dom';
 import { cn } from '../../lib/utils';
 import type { TimelineItem } from './TimelineItem';
 import type { WSMessage } from '../../types/api.types';
+import { QuickChatContainer } from '../quick-chat';
+import { getStatusVariant } from '../../utils/statusMapper';
 
 interface ClinicianDashboardViewProps {
   stats: any;
@@ -304,10 +306,14 @@ export const ClinicianDashboardView = ({ stats }: ClinicianDashboardViewProps) =
                           </h3>
                           <div className="mt-1.5 flex items-center gap-4">
                             <span className="flex items-center gap-1 text-[9px] font-bold tracking-wider text-base-700 uppercase">
-                              <Clock className="h-2.5 w-2.5" />
-                              {new Date(note.createdAt).toLocaleDateString()}
-                            </span>
-                            <Badge variant={note.status}>{note.status.toUpperCase()}</Badge>
+                              <span className="flex items-center gap-1 text-[9px] font-bold tracking-wider text-base-700 uppercase">
+                                    <Clock className="h-2.5 w-2.5" />
+                                    {new Date(note.created_at).toLocaleDateString()}
+                                  </span>
+
+                                  <Badge variant={getStatusVariant(note.status)}>
+                                    {note.status.toUpperCase()}
+                                  </Badge></span>
                             {note.confidence && (
                               <div className="flex items-center gap-1.5">
                                 <div className="h-1 w-10 bg-base-800 overflow-hidden">
@@ -358,6 +364,9 @@ export const ClinicianDashboardView = ({ stats }: ClinicianDashboardViewProps) =
           )}
         </div>
       </div>
+
+      {/* Quick Chat */}
+      <QuickChatContainer />
     </div>
   );
 };

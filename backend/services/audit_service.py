@@ -137,17 +137,148 @@ async def get_my_reviews(user_id: str) -> List[Dict]:
     return results
 
 
-async def get_audit_logs(limit: int = 50, skip: int = 0, role_filter: str = None) -> List[Dict]:
-    """Get system-wide audit logs (admin)"""
+async def get_audit_logs(
+    limit: int = 50,
+    skip: int = 0,
+    role_filter: str = None,
+    user: str = None,
+    action: str = None,
+    resource: str = None,
+    start_date: datetime = None,
+    end_date: datetime = None,
+    search: str = None
+) -> Dict[str, Any]:
+    """Get system-wide audit logs (admin) with advanced filtering and pagination.
+    
+    Args:
+        limit: Maximum number of logs to return (default 50)
+        skip: Number of logs to skip for pagination (default 0)
+        role_filter: Filter by user role (clinician, admin, auditor)
+        user: Filter by username/email (partial match)
+        action: Filter by action type
+        resource: Filter by resource type (e.g., 'note', 'extraction', 'user')
+        start_date: Filter logs from this date onwards
+        end_date: Filter logs up to this date
+        search: Full-text search in action descriptions
+    
+    Returns:
+        Dict containing 'logs' (list of audit entries) and 'total' (count for pagination)
+    """
     db = get_db()
-    query = {}
+    query: Dict[str, Any] = {}
+    
+    # Role filter
     if role_filter and role_filter != "all":
         query["role"] = role_filter
+    
+    # User filter (partial match, case-insensitive)
+    if user:
+        query["user"] = {"$regex": user, "$options": "i"}
+    
+    # Action filter
+    if action:
+        query["action"] = {"$regex": action, "$options": "i"}
+    
+    # Resource filter
+    if resource:
+        query["resource"] = resource
+    
+    # Date range filter
+    if start_date or end_date:
+        query["timestamp"] = {}
+        if start_date:
+            query["timestamp"]["$gte"] = start_date
+        if end_date:
+            query["timestamp"]["$lte"] = end_date
+    
+    # Full-text search in details
+    if search:
+        query["$or"] = [
+            {"action": {"$regex": search, "$options": "i"}},
+            {"user": {"$regex": search, "$options": "i"}},
+            {"details.description": {"$regex": search, "$options": "i"}},
+            {"details.message": {"$regex": search, "$options": "i"}},
+        ]
+    
+    # Get total count for pagination
+    total = await db.audit_logs.count_documents(query)
+    
+    # Execute query with pagination and sorting
     cursor = db.audit_logs.find(query).sort("timestamp", -1).skip(skip).limit(limit)
     logs = await cursor.to_list(length=limit)
+    
+    # Convert ObjectId and datetimes
     for log in logs:
         if "_id" in log:
             log["id"] = str(log.pop("_id"))
         if "timestamp" in log and isinstance(log["timestamp"], datetime):
             log["timestamp"] = log["timestamp"].isoformat()
-    return logs
+    
+    return {"logs": logs, "total": total}
+
+
+async def get_audit_log_stats(
+    start_date: datetime = None,
+    end_date: datetime = None
+) -> Dict[str, Any]:
+    """Get aggregated statistics for audit logs.
+    
+    Args:
+        start_date: Start date for statistics period
+        end_date: End date for statistics period
+    
+    Returns:
+        Dict containing aggregated statistics by role, action, and time
+    """
+    db = get_db()
+    match_stage: Dict[str, Any] = {}
+    
+    if start_date or end_date:
+        match_stage["timestamp"] = {}
+        if start_date:
+            match_stage["timestamp"]["$gte"] = start_date
+        if end_date:
+            match_stage["timestamp"]["$lte"] = end_date
+    
+    # Role activity aggregation
+    role_pipeline = [
+        {"$match": match_stage} if match_stage else {"$match": {}},
+        {"$group": {"_id": "$role", "count": {"$sum": 1}}},
+        {"$sort": {"count": -1}}
+    ]
+    role_stats = await db.audit_logs.aggregate(role_pipeline).to_list(length=100)
+    
+    # Action type aggregation
+    action_pipeline = [
+        {"$match": match_stage} if match_stage else {"$match": {}},
+        {"$group": {"_id": "$action", "count": {"$sum": 1}}},
+        {"$sort": {"count": -1}},
+        {"$limit": 20}
+    ]
+    action_stats = await db.audit_logs.aggregate(action_pipeline).to_list(length=20)
+    
+    # Daily activity trend
+    daily_pipeline = [
+        {"$match": match_stage} if match_stage else {"$match": {}},
+        {
+            "$group": {
+                "_id": {
+                    "$dateToString": {"format": "%Y-%m-%d", "date": "$timestamp"}
+                },
+                "count": {"$sum": 1}
+            }
+        },
+        {"$sort": {"_id": -1}},
+        {"$limit": 30}
+    ]
+    daily_stats = await db.audit_logs.aggregate(daily_pipeline).to_list(length=30)
+    
+    # Total count
+    total_count = await db.audit_logs.count_documents(match_stage if match_stage else {})
+    
+    return {
+        "total": total_count,
+        "by_role": [{"role": r["_id"] or "unknown", "count": r["count"]} for r in role_stats],
+        "by_action": [{"action": a["_id"], "count": a["count"]} for a in action_stats],
+        "daily_trend": [{"date": d["_id"], "count": d["count"]} for d in daily_stats]
+    }

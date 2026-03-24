@@ -9,6 +9,7 @@ import {
   Activity,
   Users,
   ClipboardList,
+  MessageSquare,
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { useAuthStore } from '../../store/authStore';
@@ -42,9 +43,10 @@ export const Sidebar = () => {
 
     // Shared
     { icon: Search, label: 'ICD Registry', path: '/icd-browser', roles: [ROLES.CLINICIAN, ROLES.ADMIN, ROLES.AUDITOR] },
+    { icon: MessageSquare, label: 'Quick Chat', path: '/chat', roles: [ROLES.CLINICIAN, ROLES.ADMIN, ROLES.AUDITOR] },
   ];
 
-  const filteredItems = menuItems.filter(item => user && item.roles.includes(user.role));
+  const filteredItems = menuItems.filter(item => user && (item.roles as string[]).includes(user.role as string));
   // Deduplicate by path (keep first match)
   const uniqueItems = filteredItems.filter((item, idx, arr) => arr.findIndex(a => a.path === item.path && a.roles.join() === item.roles.join()) === idx);
 

@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';
-import { Shield, Download, Search, AlertCircle, Database } from 'lucide-react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import { Shield, Download, Search, AlertCircle, Database, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { AuditLogResponse, ApiError } from '../types';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
@@ -9,6 +9,9 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { useNoteStore } from '../store/noteStore';
 import { cn } from '../lib/utils';
 import { ENTITY_COLORS } from '../config/constants';
+import { auditApi, PaginatedAuditLogs } from '../api/auditApi';
+
+const LOGS_PER_PAGE = 50;
 
 export const Admin = () => {
   const [logs, setLogs] = useState<AuditLogResponse[]>([]);
@@ -16,27 +19,61 @@ export const Admin = () => {
   const [logError, setLogError] = useState<ApiError | null>(null);
   const [filter, setFilter] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
+  const [currentPage, setCurrentPage] = useState(0);
+  const [totalLogs, setTotalLogs] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
 
   const { notes, fetchNotes, isLoading: isLoadingNotes } = useNoteStore();
 
-  useEffect(() => {
-    // TODO: Implement audit logs API
-    // const fetchData = async () => {
-    //   setIsLoadingLogs(true);
-    //   setLogError(null);
-    //   try {
-    //     const data = await api.getAuditLogs();
-    //     setLogs(data);
-    //   } catch (err) {
-    //     setLogError(err as ApiError);
-    //   } finally {
-    //     setIsLoadingLogs(false);
-    //   }
-    // };
+  const fetchAuditLogs = useCallback(async (page: number = 0, searchFilter: string = '', role: string = 'all') => {
+    setIsLoadingLogs(true);
+    setLogError(null);
     
-    // fetchData();
+    try {
+      const skip = page * LOGS_PER_PAGE;
+      const result: PaginatedAuditLogs = await auditApi.getAuditLogs({
+        limit: LOGS_PER_PAGE,
+        skip,
+        search: searchFilter || undefined,
+        role: role || 'all'
+      });
+      
+      setLogs(result.logs);
+      setTotalLogs(result.total);
+      setHasMore(result.has_more);
+      setCurrentPage(page);
+    } catch (err: any) {
+      console.error('Failed to fetch audit logs:', err);
+      setLogError({
+        code: err.response?.status?.toString() || 'UNKNOWN',
+        message: err.response?.data?.detail || err.message || 'Failed to retrieve audit logs'
+      });
+      setLogs([]);
+      setTotalLogs(0);
+    } finally {
+      setIsLoadingLogs(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchAuditLogs(0, filter, roleFilter);
+  }, [fetchAuditLogs, filter, roleFilter]);
+
+  useEffect(() => {
     if (notes.length === 0) fetchNotes();
   }, [fetchNotes, notes.length]);
+
+  const handlePageChange = (newPage: number) => {
+    if (newPage >= 0) {
+      fetchAuditLogs(newPage, filter, roleFilter);
+    }
+  };
+
+  const handleRefresh = () => {
+    fetchAuditLogs(currentPage, filter, roleFilter);
+  };
+
+  const totalPages = Math.ceil(totalLogs / LOGS_PER_PAGE);
 
   const metrics = useMemo(() => {
     const processedNotes = notes.filter(n => n.status === 'processed');
@@ -149,7 +186,7 @@ export const Admin = () => {
             {Object.entries(metrics.roleActivity).map(([role, count]) => (
               <div key={role} className="flex justify-between text-[10px] font-bold uppercase tracking-widest">
                 <span className="text-base-700">{role}</span>
-                <span className="text-ivory">{count}</span>
+                <span className="text-ivory">{count as number}</span>
               </div>
             ))}
           </div>
@@ -186,47 +223,111 @@ export const Admin = () => {
             </div>
 
             <div className="overflow-x-auto">
-              {filteredLogs.length === 0 ? (
+              {isLoadingLogs && logs.length === 0 ? (
+                <div className="flex items-center justify-center py-16">
+                  <Spinner size="md" />
+                  <span className="ml-3 text-[10px] font-bold text-base-700 uppercase tracking-widest">Loading audit logs...</span>
+                </div>
+              ) : filteredLogs.length === 0 ? (
                 <EmptyState
                   icon={Database}
                   title="No Logs Found"
                   description="No audit entries match the current filter criteria."
+                  action={
+                    <Button variant="outline" onClick={handleRefresh} className="gap-2">
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      Refresh
+                    </Button>
+                  }
                 />
               ) : (
-                <table className="w-full text-left">
-                  <thead className="bg-base-900/50 text-base-700 uppercase text-[9px] font-bold tracking-[0.2em]">
-                    <tr>
-                      <th className="px-8 py-5">Timestamp</th>
-                      <th className="px-8 py-5">User</th>
-                      <th className="px-8 py-5">Role</th>
-                      <th className="px-8 py-5">Action</th>
-                      <th className="px-8 py-5">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-base-800">
-                    {filteredLogs.map((log) => (
-                      <tr key={log.id} className="hover:bg-base-900/30 transition-colors">
-                        <td className="px-8 py-5 text-[10px] font-bold text-base-700 tracking-wider">
-                          {new Date(log.timestamp).toLocaleString().toUpperCase()}
-                        </td>
-                        <td className="px-8 py-5 text-[11px] font-bold text-ivory tracking-widest">
-                          {log.user.toUpperCase()}
-                        </td>
-                        <td className="px-8 py-5 text-[10px] font-bold text-clinical-accent tracking-widest uppercase">
-                          {log.role}
-                        </td>
-                        <td className="px-8 py-5 text-[10px] font-medium text-warm-gray tracking-wide">
-                          {log.action.replace('_', ' ').toUpperCase()}
-                        </td>
-                        <td className="px-8 py-5">
-                          <Badge variant={log.status === 'success' ? 'processed' : 'error'}>
-                            {log.status.toUpperCase()}
-                          </Badge>
-                        </td>
+                <>
+                  <table className="w-full text-left">
+                    <thead className="bg-base-900/50 text-base-700 uppercase text-[9px] font-bold tracking-[0.2em]">
+                      <tr>
+                        <th className="px-8 py-5">Timestamp</th>
+                        <th className="px-8 py-5">User</th>
+                        <th className="px-8 py-5">Role</th>
+                        <th className="px-8 py-5">Action</th>
+                        <th className="px-8 py-5">Status</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-base-800">
+                      {filteredLogs.map((log) => (
+                        <tr key={log.id} className="hover:bg-base-900/30 transition-colors">
+                          <td className="px-8 py-5 text-[10px] font-bold text-base-700 tracking-wider">
+                            {new Date(log.timestamp).toLocaleString().toUpperCase()}
+                          </td>
+                          <td className="px-8 py-5 text-[11px] font-bold text-ivory tracking-widest">
+                            {log.user?.toUpperCase() || 'SYSTEM'}
+                          </td>
+                          <td className="px-8 py-5 text-[10px] font-bold text-clinical-accent tracking-widest uppercase">
+                            {log.role || 'unknown'}
+                          </td>
+                          <td className="px-8 py-5 text-[10px] font-medium text-warm-gray tracking-wide">
+                            {(log.action || 'unknown').replace('_', ' ').toUpperCase()}
+                          </td>
+                          <td className="px-8 py-5">
+                            <Badge variant={log.status === 'success' ? 'processed' : 'error'}>
+                              {(log.status || 'success').toUpperCase()}
+                            </Badge>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  
+                  {/* Pagination Controls */}
+                  {totalLogs > LOGS_PER_PAGE && (
+                    <div className="flex items-center justify-between border-t border-base-800 bg-base-900/30 px-8 py-4">
+                      <div className="text-[10px] font-bold text-base-700 uppercase tracking-widest">
+                        Showing {currentPage * LOGS_PER_PAGE + 1} - {Math.min((currentPage + 1) * LOGS_PER_PAGE, totalLogs)} of {totalLogs}
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handlePageChange(currentPage - 1)}
+                          disabled={currentPage === 0}
+                          className="gap-1"
+                        >
+                          <ChevronLeft className="h-3.5 w-3.5" />
+                          Previous
+                        </Button>
+                        <div className="flex items-center gap-1">
+                          {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                            const pageNum = i === 0 ? 0 : i === 4 ? totalPages - 1 : currentPage + i - 2;
+                            if (pageNum < 0 || pageNum >= totalPages) return null;
+                            return (
+                              <button
+                                key={pageNum}
+                                onClick={() => handlePageChange(pageNum)}
+                                className={cn(
+                                  "h-8 w-8 text-[10px] font-bold transition-colors",
+                                  currentPage === pageNum
+                                    ? "bg-clinical-accent/20 text-clinical-accent"
+                                    : "text-base-700 hover:bg-base-800"
+                                )}
+                              >
+                                {pageNum + 1}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handlePageChange(currentPage + 1)}
+                          disabled={!hasMore}
+                          className="gap-1"
+                        >
+                          Next
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </Card>
@@ -240,7 +341,7 @@ export const Admin = () => {
                 <div key={type} className="space-y-2">
                   <div className="flex justify-between text-[10px] font-bold uppercase tracking-widest">
                     <span className="text-base-700">{type}</span>
-                    <span className="text-ivory">{count}</span>
+                    <span className="text-ivory">{count as number}</span>
                   </div>
                   <div className="h-1 w-full bg-base-950 overflow-hidden">
                     <div 

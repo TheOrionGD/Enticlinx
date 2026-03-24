@@ -18,6 +18,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../../lib/utils';
 import { ROLES } from '../../config/constants';
 import type { TimelineItem } from './TimelineItem';
+import { QuickChatContainer } from '../quick-chat';
 
 interface AdminDashboardViewProps {
   stats: any;
@@ -568,6 +569,9 @@ export const AdminDashboardView = ({ stats }: AdminDashboardViewProps) => {
           <AddUserModal onClose={() => setShowAddModal(false)} onAdd={handleAddUser} />
         )}
       </AnimatePresence>
+
+      {/* Quick Chat */}
+      <QuickChatContainer />
     </div>
   );
 };

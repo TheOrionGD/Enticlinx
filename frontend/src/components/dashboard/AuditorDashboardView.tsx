@@ -18,6 +18,7 @@ import { cn } from '../../lib/utils';
 import type { AuditReview, AuditorStats } from '../../types/api.types';
 import type { WSMessage } from '../../types/api.types';
 import type { TimelineItem } from './TimelineItem';
+import { QuickChatContainer } from '../quick-chat';
 
 interface AuditorDashboardViewProps {
   stats: AuditorStats;
@@ -528,6 +529,9 @@ export const AuditorDashboardView = ({ stats }: AuditorDashboardViewProps) => {
           />
         )}
       </AnimatePresence>
+
+      {/* Quick Chat */}
+      <QuickChatContainer />
     </div>
   );
 };

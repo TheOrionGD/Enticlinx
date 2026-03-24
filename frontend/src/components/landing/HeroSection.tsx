@@ -41,7 +41,7 @@ export const HeroSection: React.FC = () => {
           transition={{ duration: 0.8 }}
           className="text-6xl lg:text-8xl xl:text-9xl font-display font-black uppercase tracking-tight leading-none mb-8 bg-gradient-to-r from-ivory via-white to-clinical-accent/80 bg-clip-text text-transparent"
         >
-          Clinical&nbsp;
+          Clinical&nbsp;<br />
           <span className="text-clinical-accent">Documentation</span>
           <br />
           <span className="text-5xl lg:text-7xl xl:text-8xl tracking-tight">

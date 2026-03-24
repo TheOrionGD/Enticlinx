@@ -33,3 +33,42 @@ async def get_dashboard(request: Request, db=Depends(get_db)):
         "role": role,
         "data": data
     }
+
+# === NEW ENDPOINTS FOR STATIC DATA MIGRATION ===
+from services.static_data_service import (
+    get_constants, get_constant_by_key, get_active_departments,
+    search_icd_codes, get_icd_code_by_code
+)
+
+@router.get("/constants")
+async def api_get_constants(db=Depends(get_db)):
+    """Get all system constants (roles, colors, etc.) - replaces frontend static"""
+    return await get_constants(db)
+
+@router.get("/constants/{key}")
+async def api_get_constant(key: str, db=Depends(get_db)):
+    """Get specific constant by key"""
+    const = await get_constant_by_key(db, key)
+    if not const:
+        raise HTTPException(status_code=404, detail="Constant not found")
+    return const
+
+@router.get("/departments")
+async def api_get_departments(db=Depends(get_db)):
+    """Get active departments for dashboards/charts"""
+    return await get_active_departments(db)
+
+@router.get("/icd-codes/search")
+async def api_search_icd_codes(q: str, limit: int = 50, db=Depends(get_db)):
+    """ICD-11 code search - replaces CSV usage"""
+    if len(q) < 2:
+        raise HTTPException(status_code=400, detail="Query must be 2+ characters")
+    return await search_icd_codes(db, q, limit)
+
+@router.get("/icd-codes/{code}")
+async def api_get_icd_code(code: str, db=Depends(get_db)):
+    """Get specific ICD code"""
+    icd = await get_icd_code_by_code(db, code)
+    if not icd:
+        raise HTTPException(status_code=404, detail="ICD code not found")
+    return icd

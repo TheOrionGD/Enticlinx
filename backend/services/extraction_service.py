@@ -24,7 +24,7 @@ def _safe_object_id(value):
         return value
 
 
-async def process_extraction(note_id: str, note_text: str, model_version: str = "local-biobert-han") -> dict:
+async def process_extraction(note_id: str, note_text: str, model_version: str = "local-biobert-han", user_id: str = "system") -> dict:
     db = get_db()
 
     # --- Input validation ---
@@ -86,6 +86,7 @@ async def process_extraction(note_id: str, note_text: str, model_version: str = 
 
         extraction = ExtractionInDB(
             note_id=note_id,
+            user_id=user_id,
             entities=entities_data,
             model_version=model_version,
             average_confidence=avg_confidence,
@@ -147,7 +148,7 @@ async def trigger_extraction_async(note_id: str, note_text: str, user_email: str
     job_id = str(uuid.uuid4())
 
     # Create Job
-    job = JobInDB(job_id=job_id, note_id=note_id, status=JobStatus.PENDING)
+    job = JobInDB(job_id=job_id, note_id=note_id, user_id=user_email, status=JobStatus.PENDING)
     await db.jobs.insert_one(job.model_dump(by_alias=True))
 
     # Update Note (safe ObjectId conversion)

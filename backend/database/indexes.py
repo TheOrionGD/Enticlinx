@@ -27,4 +27,22 @@ async def create_indexes():
     await db.jobs.create_index("status")
     await db.jobs.create_index("created_at")
 
-    logger.info("Database indexes created successfully.")
+    # === NEW INDEXES FOR STATIC DATA MIGRATION ===
+    # constants.key unique
+    await db.constants.create_index("key", unique=True)
+
+    # departments.name, code unique + active filter
+    await db.departments.create_index("name", unique=True)
+    await db.departments.create_index("code", unique=True)
+    await db.departments.create_index("is_active")
+
+    # icd_codes.code unique + compound for search
+    await db.icd_codes.create_index("code", unique=True)
+    await db.icd_codes.create_index("title", background=True)  # Text search
+    await db.icd_codes.create_index("parent_code")
+    await db.icd_codes.create_index("level")
+    # Compound index for hierarchy traversal + search
+    await db.icd_codes.create_index([("parent_code", 1), ("level", 1)])
+    await db.icd_codes.create_index([("code", "text"), ("title", "text")])
+
+    logger.info("Database indexes created successfully (incl. static data collections).")

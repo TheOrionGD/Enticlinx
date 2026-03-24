@@ -7,16 +7,26 @@ export const APP_CONFIG = {
   API_BASE_URL: env.apiUrl,
 };
 
+export const ROLES = {
+  ADMIN: 'admin',
+  CLINICIAN: 'clinician',
+  AUDITOR: 'auditor',
+  USER: 'user',
+} as const;
+
 export const ENTITY_COLORS: Record<string, string> = {
-  PROBLEM: 'text-clinical-rose bg-clinical-rose/10 border-clinical-rose/20',
-  SYMPTOM: 'text-clinical-amber bg-clinical-amber/10 border-clinical-amber/20',
-  MEDICATION: 'text-clinical-slate bg-clinical-slate/10 border-clinical-slate/20',
-  PROCEDURE: 'text-clinical-teal bg-clinical-teal/10 border-clinical-teal/20',
-  ANATOMY: 'text-clinical-violet bg-clinical-violet/10 border-clinical-violet/20',
+  PROBLEM: 'text-red-500 bg-red-100 border-red-200',
+  SYMPTOM: 'text-orange-500 bg-orange-100 border-orange-200',
+  MEDICATION: 'text-blue-500 bg-blue-100 border-blue-200',
+  PROCEDURE: 'text-green-500 bg-green-100 border-green-200',
+  ANATOMY: 'text-purple-500 bg-purple-100 border-purple-200',
 };
 
-export const ROLES = {
-  CLINICIAN: 'clinician',
-  ADMIN: 'admin',
-  AUDITOR: 'auditor',
-} as const;
+/**
+ * Usage in components for dynamic defaults:
+ * import { dashboardApi } from '@/api/dashboardApi';
+ *
+ * const constants = await dashboardApi.getConstants();
+ * const entityColors = constants.find(c => c.key === 'entity_colors')?.data || {};
+ * const roles = constants.find(c => c.key === 'roles')?.data || {};
+ */

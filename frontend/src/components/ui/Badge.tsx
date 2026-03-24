@@ -5,7 +5,7 @@ import { ROLES } from '../../config/constants';
 
 interface BadgeProps {
   children: React.ReactNode;
-  variant?: EntityType | 'admin' | 'clinician' | 'auditor' | 'pending' | 'processed' | 'error' | 'default' | 'success';
+  variant?: EntityType | 'admin' | 'clinician' | 'auditor' | 'pending' | 'processed' | 'error' | 'default' | 'success' | 'processing';
   className?: string;
 }
 
@@ -23,6 +23,7 @@ export const Badge = ({ children, variant = 'default', className }: BadgeProps) 
     processed: 'bg-clinical-accent/10 text-clinical-accent border-clinical-accent/30',
     success: 'bg-clinical-teal/10 text-clinical-teal border-clinical-teal/20',
     error: 'bg-clinical-rose/10 text-clinical-rose border-clinical-rose/20',
+    processing: 'bg-clinical-amber/10 text-clinical-amber border-clinical-amber/20',
     default: 'bg-base-800 text-warm-gray border-base-700',
   };
 

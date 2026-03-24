@@ -9,6 +9,7 @@ async def test_extraction_pipeline_integration(test_mongodb, test_redis, async_c
     # Setup test data
     user = {
         "_id": ObjectId("507f1f77bcf86cd799439011"),
+        "uid": "uid_test",
         "email": "test@example.com",
         "role": "clinician",
         "created_at": "2024-01-01T00:00:00Z"
@@ -26,7 +27,7 @@ async def test_extraction_pipeline_integration(test_mongodb, test_redis, async_c
     await test_mongodb.notes.insert_one(note)
     
     # Mock the auth middleware
-    with patch('core.security.verify_token', return_value={"email": "test@example.com", "role": "clinician"}):
+    with patch('core.security.verify_token', return_value={"email": "test@example.com", "role": "clinician", "uid": "uid_test"}):
         # Step 1: Create note (already done)
         
         # Step 2: Trigger extraction
@@ -91,6 +92,7 @@ async def test_rate_limiting(test_redis, async_client, mock_auth):
     # Setup user
     user = {
         "_id": ObjectId("507f1f77bcf86cd799439011"),
+        "uid": "uid_test",
         "email": "test@example.com",
         "role": "clinician"
     }
@@ -100,7 +102,7 @@ async def test_rate_limiting(test_redis, async_client, mock_auth):
         "content": "Test content"
     }
     
-    with patch('core.security.verify_token', return_value={"email": "test@example.com", "role": "clinician"}):
+    with patch('core.security.verify_token', return_value={"uid": "uid_test", "email": "test@example.com", "role": "clinician"}):
         # Make 10 requests (within limit)
         for i in range(10):
             response = await async_client.post("/api/v1/extraction", 

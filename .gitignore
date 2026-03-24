@@ -168,3 +168,10 @@ report.txt
 pytest_results.txt
 error.txt
 error_trace.txt
+
+# Ignore lint/test output files
+
+lint_output.txt
+pytest_out.txt
+Backend/pytest_out.txt
+Frontend/TODO.md

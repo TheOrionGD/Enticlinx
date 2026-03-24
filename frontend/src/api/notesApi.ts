@@ -1,5 +1,5 @@
 import { apiClient } from './client';
-import { ClinicalNote } from '../types';
+import { ClinicalNote } from '../types/api.types';
 
 export interface CreateNoteRequest {
   title: string;

@@ -7,6 +7,8 @@ import { ProtectedRoute } from '../components/layout/ProtectedRoute';
 import { RoleGuard } from '../components/layout/RoleGuard';
 import { ROLES } from '../config/constants';
 import { LandingPage } from '../pages/LandingPage';
+import Chat from '../pages/Chat';
+
 
 // Admin Pages
 import { AdminDashboard } from '../pages/admin/AdminDashboard';
@@ -181,6 +183,14 @@ const router = createBrowserRouter([
       // ==========================================
       // SHARED ROUTES
       // ==========================================
+      {
+        path: '/chat',
+        element: (
+          <RoleGuard allowedRoles={[ROLES.CLINICIAN, ROLES.AUDITOR, ROLES.ADMIN]}>
+            <Chat />
+          </RoleGuard>
+        ),
+      },
       {
         path: '/icd-browser',
         element: <ICDBrowser />,

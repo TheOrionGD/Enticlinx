@@ -36,7 +36,7 @@ async def test_create_note_invalid_role(client, mock_auth, mock_db):
         "_id": "user123",
         "email": "test@example.com",
         "uid": "uid_test",
-        "role": "patient"  # Invalid role
+        "role": "auditor"  # Lacks permission for note creation
     }
     
     response = client.post("/api/v1/notes", 

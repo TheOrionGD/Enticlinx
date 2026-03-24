@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Search, Hash, ChevronRight, AlertCircle, Database } from 'lucide-react';
 import { ICDResult, ApiError } from '../types';
+import { icdApi } from '../api/icdApi';
 import { Card } from '../components/ui/Card';
 import { Spinner } from '../components/ui/Spinner';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -12,24 +13,32 @@ export const ICDBrowser = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
   const itemsPerPage = 5;
 
   const performSearch = useCallback(async (searchQuery: string) => {
     if (searchQuery.length < 2) {
       setResults([]);
+      setTotalCount(0);
       return;
     }
 
     setIsLoading(true);
     setError(null);
     try {
-      // TODO: Implement ICD search API
-      // const data = await api.searchICD(searchQuery);
-      // setResults(data);
-      setResults([]); // Mock empty results for now
+      const response = await icdApi.search({
+        query: searchQuery,
+        limit: 100, // Fetch more for client-side pagination
+        offset: 0,
+        fuzzy: true, // Enable fuzzy search for better UX
+      });
+      setResults(response.results);
+      setTotalCount(response.total);
       setPage(1);
     } catch (err) {
       setError(err as ApiError);
+      setResults([]);
+      setTotalCount(0);
     } finally {
       setIsLoading(false);
     }
@@ -44,7 +53,7 @@ export const ICDBrowser = () => {
   }, [query, performSearch]);
 
   const paginatedResults = results.slice((page - 1) * itemsPerPage, page * itemsPerPage);
-  const totalPages = Math.ceil(results.length / itemsPerPage);
+  const totalPages = Math.ceil(totalCount / itemsPerPage);
 
   const highlightMatch = (text: string, match: string) => {
     if (!match) return text;

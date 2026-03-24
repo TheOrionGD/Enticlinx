@@ -30,6 +30,43 @@ DEMO_USERS = [
     }
 ]
 
+# STATIC DATA FOR MIGRATION - REPLACE FRONTEND HARDCODED VALUES
+SYSTEM_CONSTANTS = [
+    {
+        "key": "roles",
+        "name": "User Roles",
+        "type": "enum",
+        "data": {
+            "ADMIN": "admin",
+            "CLINICIAN": "clinician",
+            "AUDITOR": "auditor",
+            "USER": "user"
+        }
+    },
+    {
+        "key": "entity_colors",
+        "name": "Clinical Entity Colors",
+        "type": "lookup",
+        "data": {
+            "PROBLEM": "text-clinical-rose bg-clinical-rose/10 border-clinical-rose/20",
+            "SYMPTOM": "text-clinical-amber bg-clinical-amber/10 border-clinical-amber/20",
+            "MEDICATION": "text-clinical-slate bg-clinical-slate/10 border-clinical-slate/20",
+            "PROCEDURE": "text-clinical-teal bg-clinical-teal/10 border-clinical-teal/20",
+            "ANATOMY": "text-clinical-violet bg-clinical-violet/10 border-clinical-violet/20"
+        }
+    }
+]
+
+DEPARTMENTS = [
+    {"name": "Cardiology", "code": "CARD", "color": "#e55a5a"},
+    {"name": "General Medicine", "code": "GEN", "color": "#4fd1c5"},
+    {"name": "Oncology", "code": "ONC", "color": "#8b5cf6"},
+    {"name": "Neurology", "code": "NEURO", "color": "#06b6d4"},
+    {"name": "Orthopaedics", "code": "ORTHO", "color": "#10b981"},
+    {"name": "Gastroenterology", "code": "GASTRO", "color": "#f59e0b"},
+    {"name": "Emergency", "code": "ER", "color": "#ef4444"}
+]
+
 async def verify_and_seed():
     print("🚀 Starting Database Verification and Seeding Process...\n")
     

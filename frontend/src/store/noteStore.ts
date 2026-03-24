@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { ClinicalNote, Entity, ApiError, ExtractionResponse } from '../types';
+import { ClinicalNote, ApiError, ExtractionResponse } from '../types/api.types';
+import { Entity } from '../types/entity.types';
 import { notesApi, extractionApi } from '../api';
 import { useToastStore } from './toastStore';
 

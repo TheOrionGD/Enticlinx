@@ -20,6 +20,27 @@ export interface RoleDashboardStats {
   notes_today?: number;
 }
 
+export interface Constant {
+  key: string;
+  name: string;
+  type: string;
+  data: Record<string, any>;
+}
+
+export interface Department {
+  name: string;
+  code: string;
+  color: string;
+  is_active: boolean;
+}
+
+export interface ICDCode {
+  code: string;
+  title: string;
+  parent_code?: string;
+  level: number;
+}
+
 export interface DashboardStatsResponse {
   data: RoleDashboardStats;
 }
@@ -32,11 +53,39 @@ export const dashboardApi = {
     return response.data.data;
   },
 
-async getAnalytics(role: string, days: number = 30): Promise<any> {
+  async getAnalytics(role: string, days: number = 30): Promise<any> {
     const response = await apiClient.get(`/analytics/${role}`, {
       params: { days }
     });
     return response.data.data;
   },
+
+  // NEW STATIC DATA ENDPOINTS
+  async getConstants(): Promise<Constant[]> {
+    const response = await apiClient.get('/dashboard/constants');
+    return response.data;
+  },
+
+  async getConstant(key: string): Promise<Constant> {
+    const response = await apiClient.get(`/dashboard/constants/${key}`);
+    return response.data;
+  },
+
+  async getDepartments(): Promise<Department[]> {
+    const response = await apiClient.get('/dashboard/departments');
+    return response.data;
+  },
+
+  async searchIcdCodes(query: string, limit: number = 50): Promise<ICDCode[]> {
+    const response = await apiClient.get('/dashboard/icd-codes/search', {
+      params: { q: query, limit }
+    });
+    return response.data;
+  },
+
+  async getIcdCode(code: string): Promise<ICDCode> {
+    const response = await apiClient.get(`/dashboard/icd-codes/${code}`);
+    return response.data;
+  }
 };
 
