@@ -1,117 +1,174 @@
-# ===============================
-# Python / Backend
-# ===============================
-# Byte-compiled / optimized / DLL files
-__pycache__/
-*.py[cod]
-*$py.class
+# ================================
 
-# C extensions
-*.so
-serviceAccountKey.json
+# 🔐 SENSITIVE FILES (CRITICAL)
 
-# Distribution / packaging
-.Python
-env/
-venv/
-.venv/
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-*.egg-info/
-.installed.cfg
-*.egg
+# ================================
 
-# Pytest / Coverage
-.pytest_cache/
-.coverage
-.coverage.*
-.cache
-nosetests.xml
-coverage.xml
-*.cover
-*.log
-htmlcov/
-.tox/
-pytestdebug.log
-
-# Pydantic / FastAPI / Env
 *.env
 *.env.*
-.envrc
+*.key
+*.pem
+*.crt
+*.p12
+*.pfx
+*.json
 
-# ===============================
-# Node / Frontend
-# ===============================
+# Allow only safe JSON configs (override if needed)
+
+!package.json
+!package-lock.json
+!tsconfig.json
+!vite.config.json
+
+# Firebase / GCP / Secrets
+
+serviceAccountKey.json
+firebase-adminsdk*.json
+
+# ================================
+
+# 🐍 PYTHON (Backend)
+
+# ================================
+
+**pycache**/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+
+# Virtual environments
+
+.venv/
+venv/
+env/
+
+# Python tooling
+
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.pyre/
+.coverage
+htmlcov/
+
+# Logs
+
+*.log
+
+# ================================
+
+# 🧠 ML / AI ARTIFACTS
+
+# ================================
+
+*.npy
+*.npz
+*.pkl
+*.joblib
+*.h5
+*.pt
+*.pth
+*.ckpt
+
+# FAISS / embeddings
+
+*.faiss
+
+# ================================
+
+# 🌐 NODE / FRONTEND
+
+# ================================
+
 node_modules/
+dist/
+build/
+coverage/
+
+# Vite
+
+.vite/
+
+# Logs
+
 npm-debug.log*
 yarn-debug.log*
-yarn-error.log*
 pnpm-debug.log*
-package-lock.json
-yarn.lock
-.pnp.*
-.vite/
-dist/
-*.tsbuildinfo
 
-# ===============================
-# Docker
-# ===============================
-*.pid
-*.log
-docker-compose.override.yml
-**/Dockerfile.*
-docker-compose.override.yml
-docker-compose.local.yml
+# ================================
 
-# ===============================
-# IDEs / Editors
-# ===============================
+# ⚙️ SYSTEM FILES
+
+# ================================
+
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ================================
+
+# 🐳 DOCKER
+
+# ================================
+
+Dockerfile.local
+docker-compose.override.yml
+*.tar
+
+# ================================
+
+# 🧪 TEST OUTPUTS
+
+# ================================
+
+test-results/
+playwright-report/
+
+# ================================
+
+# 📦 CACHE (DevCache safe)
+
+# ================================
+
+.cache/
+.temp/
+tmp/
+Temp/
+
+# ================================
+
+# 🧰 IDE / EDITOR
+
+# ================================
+
 .vscode/
 .idea/
-*.sublime-project
-*.sublime-workspace
 *.swp
-*.bak
-*.tmp
-*.DS_Store
-Thumbs.db
+*.swo
 
-# ===============================
-# Monitoring / Generated
-# ===============================
-prometheus.yml
-*.sqlite3
-*.db
+# ================================
 
-# ===============================
-# Misc / Temporary
-# ===============================
-*.tmp
-*.temp
-*.backup
-*.orig
-*.rej
-*.log
-*.bak
-*.diff
-*.patch
-*.seed
-*.csv
-*.txt
-*.pdf
-.txt
-*.json
-# ===============================
-# CLAUDE / Agent artifacts
-# ===============================
-.claude/
+# 📁 PROJECT-SPECIFIC CLEANUP
+
+# ================================
+
+Backend/docs/tmp/
+Backend/tests/**pycache**/
+Frontend/src/test-results/
+
+# ================================
+
+# 🧾 OPTIONAL (uncomment if needed)
+
+# ================================
+
+# Docs drafts / temp notes
+
+# *.md
+
+# Local-only configs
+
+# config.local.ts
+
+# config.local.py
