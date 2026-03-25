@@ -15,11 +15,11 @@ export const ROLES = {
 } as const;
 
 export const ENTITY_COLORS: Record<string, string> = {
-  PROBLEM: 'text-red-500 bg-red-100 border-red-200',
-  SYMPTOM: 'text-orange-500 bg-orange-100 border-orange-200',
-  MEDICATION: 'text-blue-500 bg-blue-100 border-blue-200',
-  PROCEDURE: 'text-green-500 bg-green-100 border-green-200',
-  ANATOMY: 'text-purple-500 bg-purple-100 border-purple-200',
+  PROBLEM: 'text-red-700 bg-red-50 border-red-100',
+  SYMPTOM: 'text-gold-dark bg-gold-light/50 border-gold-medium/20',
+  MEDICATION: 'text-silver-dark bg-silver-light border-silver-medium/30',
+  PROCEDURE: 'text-gold-medium bg-gold-light/30 border-gold-medium/20',
+  ANATOMY: 'text-text-secondary bg-silver-light border-silver-medium/20',
 };
 
 /**

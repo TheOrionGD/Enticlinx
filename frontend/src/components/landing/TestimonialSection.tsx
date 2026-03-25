@@ -24,23 +24,23 @@ const testimonials = [
 
 export const TestimonialSection: React.FC = () => {
   return (
-    <section className="py-32 bg-gradient-to-b from-base-900 to-base-950/50">
+    <section className="py-32 bg-silver-light border-b border-silver-medium">
       <div className="max-w-4xl mx-auto px-6 lg:px-8">
         <motion.div 
           initial={{ opacity: 0, y: 30 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          className="text-center mb-20"
+          className="text-center mb-24"
         >
-          <h2 className="text-5xl lg:text-6xl font-display font-black uppercase tracking-tight text-ivory mb-6">
+          <h2 className="text-5xl lg:text-7xl font-display font-black uppercase tracking-tighter bg-gradient-to-br from-gold-dark via-gold-medium to-gold-dark bg-clip-text text-transparent mb-6">
             What Clinicians Say
           </h2>
-          <p className="text-xl font-medium text-base-300/80 max-w-2xl mx-auto">
+          <p className="text-xl font-medium text-text-secondary max-w-2xl mx-auto leading-relaxed">
             Deployed in production hospital systems nationwide.
           </p>
         </motion.div>
 
-        <div className="space-y-12 lg:space-y-16">
+        <div className="space-y-12 lg:space-y-20">
           {testimonials.map((testimonial, index) => (
             <motion.div
               key={testimonial.author}
@@ -50,30 +50,30 @@ export const TestimonialSection: React.FC = () => {
               viewport={{ once: true }}
               className="group relative"
             >
-              <div className="panel-clinical rounded-3xl p-12 lg:p-16 hover:shadow-2xl hover:shadow-clinical-accent/10 transition-all duration-500 border border-base-800/50 hover:border-clinical-accent/30 backdrop-blur-sm">
-                <div className="lg:grid lg:grid-cols-3 lg:gap-12 lg:items-start">
+              <div className="bg-white rounded-none p-12 lg:p-20 hover:shadow-2xl transition-all duration-500 border border-silver-medium hover:border-gold-medium shadow-sm border-l-8 border-l-gold-medium">
+                <div className="lg:grid lg:grid-cols-3 lg:gap-16 lg:items-start">
                   <div className="lg:col-span-2">
-                    <div className="text-2xl lg:text-3xl font-medium text-ivory/90 leading-relaxed mb-8 lg:mb-0 [&>p]:hover:text-ivory transition-colors duration-300">
+                    <div className="text-2xl lg:text-3xl font-medium text-text-primary leading-relaxed mb-8 lg:mb-0 transition-colors duration-300 italic">
                       "{testimonial.quote}"
                     </div>
                   </div>
                   <div className="lg:text-right mt-8 lg:mt-0">
-                    <div className="inline-flex items-center gap-3 mb-2">
-                      <div className="w-14 h-14 rounded-2xl bg-clinical-accent/20 border-2 border-clinical-accent/40 flex items-center justify-center">
-                        <span className="font-bold uppercase text-clinical-accent text-sm tracking-wider">
+                    <div className="inline-flex items-center gap-4 mb-4">
+                      <div className="w-14 h-14 rounded-none bg-gold-medium/10 border border-gold-medium/30 flex items-center justify-center">
+                        <span className="font-black uppercase text-gold-dark text-sm tracking-widest">
                           {testimonial.author.split(' ').map(n => n[0]).join('')}
                         </span>
                       </div>
-                      <div>
-                        <h4 className="font-display font-bold uppercase text-lg tracking-tight text-ivory">
+                      <div className="text-left lg:text-right">
+                        <h4 className="font-display font-black uppercase text-xl tracking-tighter text-text-primary leading-none mb-1">
                           {testimonial.author}
                         </h4>
-                        <p className="text-sm uppercase tracking-[0.3em] font-bold text-base-500">
+                        <p className="text-[10px] uppercase tracking-[0.3em] font-black text-gold-dark">
                           {testimonial.title}
                         </p>
                       </div>
                     </div>
-                    <div className="text-2xl lg:text-3xl font-black uppercase tracking-tight text-clinical-accent/60">
+                    <div className="text-2xl lg:text-4xl font-black uppercase tracking-tighter text-silver-dark/40 group-hover:text-gold-medium/30 transition-colors">
                       {testimonial.company}
                     </div>
                   </div>
@@ -82,7 +82,7 @@ export const TestimonialSection: React.FC = () => {
 
               {/* Quote mark overlay */}
               <motion.div 
-                className="absolute top-12 left-12 lg:top-16 lg:left-20 opacity-5 text-7xl group-hover:opacity-10 transition-opacity duration-500"
+                className="absolute top-12 left-12 lg:top-16 lg:left-24 opacity-5 text-8xl group-hover:opacity-10 transition-opacity duration-500 font-serif text-gold-medium"
                 initial={{ scale: 0.8 }}
                 whileHover={{ scale: 1 }}
               >
@@ -95,3 +95,4 @@ export const TestimonialSection: React.FC = () => {
     </section>
   );
 };
+

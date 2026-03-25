@@ -1,32 +1,17 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Bot, Users } from 'lucide-react';
+import { X, Shield, Activity } from 'lucide-react';
 import { useQuickChatStore } from '../../store/quickChatStore';
 import { cn } from '../../lib/utils';
 import AIChatPanel from '../chat/AIChatPanel';
-import UserChatPanel from '../chat/UserChatPanel';
 
 /**
- * QuickChatPanel - Expanded chat panel with tab navigation
- * Fixed position panel at bottom-right with AI and User chat tabs
+ * QuickChatPanel - Expanded chat panel with AI assistant only
+ * Fixed position panel at bottom-right with AI chat
+ * UI matches SplitChatInterface with emerald clinical theme
  */
 export const QuickChatPanel: React.FC = () => {
-  const { isOpen, activeTab, setActiveTab, close, unreadCounts } = useQuickChatStore();
-
-  const tabs = [
-    { 
-      id: 'ai' as const, 
-      label: 'AI Assistant', 
-      icon: Bot,
-      badge: unreadCounts.ai
-    },
-    { 
-      id: 'user' as const, 
-      label: 'Team Chat', 
-      icon: Users,
-      badge: unreadCounts.user
-    },
-  ];
+  const { isOpen, close, isAIReady } = useQuickChatStore();
 
   return (
     <AnimatePresence>
@@ -39,84 +24,76 @@ export const QuickChatPanel: React.FC = () => {
           className={cn(
             'fixed bottom-24 right-6 z-50',
             'w-[400px] h-[600px] max-h-[calc(100vh-120px)]',
-            'bg-base-900 border border-base-800',
-            'shadow-[0_25px_50px_-12px_rgba(0,0,0,0.5)]',
-            'rounded-2xl overflow-hidden',
+            'bg-white shadow-2xl border-l border-emerald-100',
+            'rounded-xl overflow-hidden',
             'flex flex-col',
             'max-md:w-[calc(100vw-48px)] max-md:right-3'
           )}
         >
-          {/* Header with Tabs */}
-          <div className="flex items-center justify-between border-b border-base-800 bg-base-950/50 px-4 py-3">
-            {/* Tab Buttons */}
-            <div className="flex gap-1">
-              {tabs.map((tab) => (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={cn(
-                    'relative flex items-center gap-2 px-4 py-2 rounded-lg',
-                    'text-[11px] font-bold tracking-wider uppercase transition-all',
-                    activeTab === tab.id
-                      ? 'bg-gold-500/10 text-gold-500'
-                      : 'text-base-600 hover:text-ivory hover:bg-base-800'
-                  )}
-                >
-                  <tab.icon className="h-4 w-4" />
-                  <span>{tab.label}</span>
-                  
-                  {/* Unread Badge */}
-                  {tab.badge > 0 && (
-                    <span className="absolute -top-1 -right-1 min-w-[16px] h-4 bg-clinical-rose text-white text-[9px] font-bold rounded-full flex items-center justify-center px-1">
-                      {tab.badge > 9 ? '9+' : tab.badge}
-                    </span>
-                  )}
-                </button>
-              ))}
+          {/* Header - Matches SplitChatInterface */}
+          <div className="bg-emerald-900 px-4 py-3 flex items-center justify-between shadow-lg z-30">
+            <div className="flex items-center gap-3">
+              <div className="h-7 w-7 rounded-lg bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center">
+                <Shield className="h-4 w-4 text-emerald-400" />
+              </div>
+              <div>
+                <h2 className="text-xs font-bold text-text-primary tracking-widest uppercase">Clinical AI Chat</h2>
+                <p className="text-[8px] text-emerald-400 font-mono">Powered by Gemini Intelligence</p>
+              </div>
             </div>
-
-            {/* Close Button */}
-            <button
+            <button 
               onClick={close}
-              className={cn(
-                'flex items-center justify-center h-8 w-8 rounded-lg',
-                'text-base-600 hover:text-ivory hover:bg-base-800',
-                'transition-colors'
-              )}
-              aria-label="Close chat panel"
+              className="p-2 rounded-lg hover:bg-white/10 text-text-primary transition-colors"
+              title="Close chat panel"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          {/* Mode Selector - Matches SplitChatInterface */}
+          <div className="flex border-b bg-emerald-50/50 backdrop-blur-sm z-20">
+            <button
+              className={cn(
+                "flex-1 flex items-center justify-center gap-2 py-3 text-[9px] font-bold tracking-widest uppercase transition-all border-b-2",
+                "bg-white text-emerald-700 border-emerald-600 shadow-sm"
+              )}
+            >
+              <span className="h-3 w-3 rounded-full bg-emerald-500/20 flex items-center justify-center">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              </span>
+              Clinical AI
             </button>
           </div>
 
           {/* Tab Content */}
           <div className="flex-1 overflow-hidden">
-            <AnimatePresence mode="wait">
-              {activeTab === 'ai' && (
-                <motion.div
-                  key="ai-panel"
-                  initial={{ opacity: 0, x: -10 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 10 }}
-                  transition={{ duration: 0.15 }}
-                  className="h-full"
-                >
-                  <AIChatPanel />
-                </motion.div>
-              )}
-              {activeTab === 'user' && (
-                <motion.div
-                  key="user-panel"
-                  initial={{ opacity: 0, x: 10 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -10 }}
-                  transition={{ duration: 0.15 }}
-                  className="h-full"
-                >
-                  <UserChatPanel />
-                </motion.div>
-              )}
-            </AnimatePresence>
+            <motion.div
+              key="ai-panel"
+              initial={{ opacity: 0, x: -10 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 10 }}
+              transition={{ duration: 0.15 }}
+              className="h-full"
+            >
+              <AIChatPanel />
+            </motion.div>
+          </div>
+
+          {/* Connection Status Bar - Matches SplitChatInterface */}
+          <div className="px-4 py-2 bg-white border-t border-emerald-100 flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2">
+                <div className={cn(
+                  "h-1.5 w-1.5 rounded-full",
+                  isAIReady ? "bg-emerald-500 animate-pulse shadow-[0_0_6px_rgba(16,185,129,0.4)]" : "bg-red-500"
+                )} />
+                <span className="text-[8px] font-bold text-gray-500 uppercase tracking-widest">ML Engine: {isAIReady ? "Ready" : "Degraded"}</span>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Activity className="h-2.5 w-2.5 text-emerald-600/30" />
+              <span className="text-[8px] font-mono text-gray-400 lowercase italic">v1.2.4</span>
+            </div>
           </div>
         </motion.div>
       )}

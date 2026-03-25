@@ -1,16 +1,17 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { MessageSquare } from 'lucide-react';
+import { MessageSquare, Shield } from 'lucide-react';
 import { useQuickChatStore } from '../../store/quickChatStore';
 import { cn } from '../../lib/utils';
 
 /**
  * QuickChatToggle - Floating toggle button for Quick Chat
- * Fixed position at bottom-right corner with gold/amber styling
+ * Fixed position at bottom-right corner
+ * Uses emerald clinical theme to match SplitChatInterface
  */
 export const QuickChatToggle: React.FC = () => {
   const { toggle, unreadCounts } = useQuickChatStore();
-  const totalUnread = unreadCounts.ai + unreadCounts.user;
+  const totalUnread = unreadCounts.ai;
 
   return (
     <motion.button
@@ -18,21 +19,21 @@ export const QuickChatToggle: React.FC = () => {
       animate={{ scale: 1, opacity: 1 }}
       exit={{ scale: 0, opacity: 0 }}
       transition={{ type: 'spring', stiffness: 260, damping: 20 }}
-      whileHover={{ scale: 1.05 }}
-      whileTap={{ scale: 0.95 }}
+      whileHover={{ scale: 1.1, rotate: 5 }}
+      whileTap={{ scale: 0.9 }}
       onClick={toggle}
       className={cn(
-        'fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full',
-        'bg-gradient-to-br from-gold-500 to-gold-600',
-        'shadow-[0_8px_32px_rgba(245,158,11,0.4)]',
+        'fixed bottom-8 right-8 z-50 w-14 h-14 rounded-xl',
+        'bg-emerald-900 border-2 border-emerald-700',
+        'shadow-[0_8px_30px_-6px_rgba(6,78,59,0.6)]',
         'flex items-center justify-center',
-        'transition-all duration-200',
-        'hover:shadow-[0_12px_40px_rgba(245,158,11,0.5)]',
-        'focus:outline-none focus:ring-2 focus:ring-gold-400 focus:ring-offset-2 focus:ring-offset-base-950'
+        'transition-all duration-300',
+        'hover:bg-emerald-800 group',
+        'focus:outline-none focus:ring-4 focus:ring-emerald-500/30'
       )}
-      aria-label="Toggle Quick Chat"
+      aria-label="Toggle Clinical AI Chat"
     >
-      <MessageSquare className="h-6 w-6 text-base-950" />
+      <Shield className="h-6 w-6 text-emerald-400 group-hover:text-emerald-300 transition-colors" />
       
       {/* Unread Badge */}
       {totalUnread > 0 && (
@@ -40,10 +41,10 @@ export const QuickChatToggle: React.FC = () => {
           initial={{ scale: 0 }}
           animate={{ scale: 1 }}
           className={cn(
-            'absolute -top-1 -right-1 min-w-[20px] h-5',
-            'bg-clinical-rose text-white text-[10px] font-bold',
+            'absolute -top-2 -right-2 min-w-[20px] h-5',
+            'bg-red-600 text-white text-[9px] font-bold',
             'rounded-full flex items-center justify-center',
-            'px-1 shadow-lg'
+            'px-1.5 shadow-xl border-2 border-white'
           )}
         >
           {totalUnread > 99 ? '99+' : totalUnread}

@@ -23,17 +23,18 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
       className
     )}>
       {Icon && (
-        <div className="mb-6 rounded-full bg-base-900 p-4 border border-base-800">
-          <Icon className="h-8 w-8 text-base-800" />
+        <div className="mb-6 rounded-full bg-white p-4 border border-silver-medium">
+          <Icon className="h-8 w-8 text-silver-medium" />
         </div>
       )}
-      <h3 className="text-lg font-display font-bold text-ivory tracking-tight uppercase">
+      <h3 className="text-lg font-display font-bold text-text-primary tracking-tight uppercase">
         {title}
       </h3>
-      <p className="mt-2 max-w-xs text-[11px] font-medium text-base-700 uppercase tracking-widest leading-relaxed">
+      <p className="mt-2 max-w-xs text-[11px] font-medium text-silver-dark uppercase tracking-widest leading-relaxed">
         {description}
       </p>
       {action && <div className="mt-8">{action}</div>}
     </div>
   );
 };
+

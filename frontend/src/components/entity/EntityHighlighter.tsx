@@ -40,7 +40,7 @@ export const EntityHighlighter: React.FC<EntityHighlighterProps> = ({
 
     if (coveringEntities.length === 0) {
       parts.push(
-        <span key={`seg-${start}`} className="text-warm-gray/60">
+        <span key={`seg-${start}`} className="text-text-secondary/60">
           {segmentText}
         </span>
       );
@@ -49,7 +49,7 @@ export const EntityHighlighter: React.FC<EntityHighlighterProps> = ({
       // For visual simplicity, we'll highlight based on the first one in the list (or highest confidence)
       const primaryEntity = coveringEntities.sort((a, b) => b.confidence - a.confidence)[0];
       const isSelected = coveringEntities.some(e => e.id === selectedEntityId);
-      const colorClasses = ENTITY_COLORS[primaryEntity.type] || 'text-clinical-accent bg-clinical-accent/10 border-clinical-accent/20';
+      const colorClasses = ENTITY_COLORS[primaryEntity.type] || 'text-gold-medium bg-gold-medium/10 border-gold-medium/20';
 
       parts.push(
         <button
@@ -58,14 +58,14 @@ export const EntityHighlighter: React.FC<EntityHighlighterProps> = ({
           className={cn(
             "relative inline-flex items-center px-0.5 py-0 mx-[1px] border-b-2 transition-all duration-200 group",
             colorClasses,
-            isSelected ? "bg-clinical-accent/20 border-clinical-accent scale-[1.01] z-10" : "border-transparent hover:bg-base-800"
+            isSelected ? "bg-gold-medium/20 border-gold-medium scale-[1.01] z-10" : "border-transparent hover:bg-silver-medium"
           )}
           title={`${primaryEntity.type}: ${primaryEntity.icd10Code || 'No Code'}`}
         >
           <span className="font-medium">{segmentText}</span>
           {isSelected && (
             <span className="absolute -top-1 -right-1 flex h-1.5 w-1.5">
-              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-clinical-accent"></span>
+              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-gold-medium"></span>
             </span>
           )}
         </button>
@@ -79,3 +79,4 @@ export const EntityHighlighter: React.FC<EntityHighlighterProps> = ({
     </div>
   );
 };
+

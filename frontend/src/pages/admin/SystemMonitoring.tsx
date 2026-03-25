@@ -1,65 +1,117 @@
-import { Activity, Server, Cpu, Database } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { Activity, Server, Cpu, Database, RefreshCw } from 'lucide-react';
 import { DepartmentBottleneckMap } from '../../components/analytics/DepartmentBottleneckMap';
+import { usersApi, SystemHealth } from '../../api/usersApi';
+import { Spinner } from '../../components/ui/Spinner';
 
 export const SystemMonitoring = () => {
+  const [health, setHealth] = useState<SystemHealth | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const fetchHealth = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const data = await usersApi.getSystemHealth();
+      setHealth(data);
+    } catch (error) {
+      console.error('Failed to fetch system health:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchHealth();
+    // Poll every 30s
+    const interval = setInterval(fetchHealth, 30000);
+    return () => clearInterval(interval);
+  }, [fetchHealth]);
+
+  if (isLoading && !health) {
+    return (
+      <div className="flex h-[60vh] items-center justify-center">
+        <Spinner size="lg" />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-display font-medium text-ivory tracking-wide">System Monitoring</h1>
-        <p className="text-warm-gray mt-1 font-medium">Live job statuses and processing queues</p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-display font-medium text-text-primary tracking-wide">System Monitoring</h1>
+          <p className="text-text-secondary mt-1 font-medium">Live job statuses and processing queues</p>
+        </div>
+        <button 
+          onClick={fetchHealth}
+          className="p-2 text-base-500 hover:text-text-primary transition-colors"
+        >
+          <RefreshCw className={isLoading ? "h-5 w-5 animate-spin" : "h-5 w-5"} />
+        </button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="bg-base-900 border border-base-800 p-6 flex items-center justify-between">
+        <div className="bg-white border border-silver-medium p-6 flex items-center justify-between">
           <div>
-            <p className="text-sm font-bold tracking-widest text-base-500 uppercase">Worker Nodes</p>
-            <p className="text-2xl font-display font-bold text-ivory mt-1">4 / 4</p>
+            <p className="text-sm font-bold tracking-widest text-base-500 uppercase">API Status</p>
+            <p className={`text-2xl font-display font-bold mt-1 uppercase ${health?.api === 'healthy' ? 'text-gold-dark' : 'text-red-600'}`}>
+              {health?.api || 'Unknown'}
+            </p>
           </div>
-          <Server className="h-8 w-8 text-clinical-teal" />
+          <Server className="h-8 w-8 text-gold-dark" />
         </div>
-        <div className="bg-base-900 border border-base-800 p-6 flex items-center justify-between">
+        <div className="bg-white border border-silver-medium p-6 flex items-center justify-between">
           <div>
             <p className="text-sm font-bold tracking-widest text-base-500 uppercase">Queue Depth</p>
-            <p className="text-2xl font-display font-bold text-ivory mt-1">12</p>
+            <p className="text-2xl font-display font-bold text-text-primary mt-1">{health?.pending_reviews || 0}</p>
           </div>
           <Database className="h-8 w-8 text-gold-500" />
         </div>
-        <div className="bg-base-900 border border-base-800 p-6 flex items-center justify-between">
+        <div className="bg-white border border-silver-medium p-6 flex items-center justify-between">
           <div>
-            <p className="text-sm font-bold tracking-widest text-base-500 uppercase">GPU Load</p>
-            <p className="text-2xl font-display font-bold text-ivory mt-1">68%</p>
+            <p className="text-sm font-bold tracking-widest text-base-500 uppercase">ML Engine</p>
+            <p className={`text-2xl font-display font-bold mt-1 uppercase ${health?.ml_engine === 'ready' ? 'text-gold-dark' : 'text-clinical-amber'}`}>
+              {health?.ml_engine || 'Starting'}
+            </p>
           </div>
           <Cpu className="h-8 w-8 text-clinical-amber" />
         </div>
-        <div className="bg-base-900 border border-base-800 p-6 flex items-center justify-between">
+        <div className="bg-white border border-silver-medium p-6 flex items-center justify-between">
           <div>
-            <p className="text-sm font-bold tracking-widest text-base-500 uppercase">Throughput</p>
-            <p className="text-2xl font-display font-bold text-ivory mt-1">14.2/s</p>
+            <p className="text-sm font-bold tracking-widest text-base-500 uppercase">DB Core</p>
+            <p className={`text-2xl font-display font-bold mt-1 uppercase ${health?.database === 'connected' ? 'text-gold-dark' : 'text-red-600'}`}>
+              {health?.database || 'Offline'}
+            </p>
           </div>
-          <Activity className="h-8 w-8 text-clinical-rose" />
+          <Activity className="h-8 w-8 text-red-600" />
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-base-900 border border-base-800">
-          <div className="px-6 py-4 border-b border-base-800 flex justify-between items-center">
-            <h2 className="text-lg font-medium text-ivory">Active Processing Jobs</h2>
+        <div className="bg-white border border-silver-medium">
+          <div className="px-6 py-4 border-b border-silver-medium flex justify-between items-center">
+            <h2 className="text-lg font-medium text-text-primary">Active Processing Jobs</h2>
             <span className="text-xs tracking-widest text-gold-500 uppercase flex items-center gap-2">
-              <span className="h-2 w-2 bg-gold-500 rounded-full animate-pulse"></span> Live Updates
+              <span className="h-2 w-2 bg-gold-500 rounded-full animate-pulse"></span> {health?.total_notes || 0} Total Notes
             </span>
           </div>
           <div className="p-6">
             <div className="space-y-4">
-              {/* Sample Job */}
-              <div className="border border-base-800 p-4">
+              <div className="border border-silver-medium p-4 bg-silver-light/20">
                 <div className="flex justify-between items-center mb-2">
-                  <span className="text-sm font-bold tracking-wider text-ivory uppercase">Note Extraction - J.Doe</span>
-                  <span className="text-xs font-bold text-gold-500">78%</span>
+                  <span className="text-sm font-bold tracking-wider text-text-primary uppercase">System Throughput</span>
+                  <span className="text-xs font-bold text-gold-500">{(health?.total_extractions || 0) > 0 ? 'Optimal' : 'Idle'}</span>
                 </div>
-                <div className="h-1.5 w-full bg-base-950 overflow-hidden">
-                  <div className="h-full bg-gold-500 w-[78%] transition-all duration-500"></div>
+                <div className="flex items-center gap-4 mt-2">
+                  <div className="flex-1">
+                    <p className="text-[10px] text-base-500 uppercase font-bold mb-1">Total Extractions</p>
+                    <p className="text-xl font-bold text-text-primary">{health?.total_extractions || 0}</p>
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-[10px] text-base-500 uppercase font-bold mb-1">Total Users</p>
+                    <p className="text-xl font-bold text-text-primary">{health?.total_users || 0}</p>
+                  </div>
                 </div>
-                <p className="text-xs text-base-500 mt-2 tracking-widest uppercase">Job ID: EXT-9428-A</p>
               </div>
             </div>
           </div>
@@ -70,3 +122,4 @@ export const SystemMonitoring = () => {
     </div>
   );
 };
+

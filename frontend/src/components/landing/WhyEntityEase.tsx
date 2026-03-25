@@ -27,18 +27,18 @@ const reasons = [
 
 export const WhyEntityEase: React.FC = () => {
   return (
-    <section id="why-entityease" className="py-32 bg-gradient-to-b from-base-950 to-base-900/50">
+    <section id="why-entityease" className="py-32 bg-white border-t border-silver-medium">
       <div className="max-w-4xl mx-auto px-6 lg:px-8">
         <motion.div 
           initial={{ opacity: 0, y: 30 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          className="text-center mb-20"
+          className="text-center mb-24"
         >
-          <h2 className="text-5xl lg:text-6xl font-display font-black uppercase tracking-tight bg-gradient-to-r from-clinical-accent via-teal-400 to-violet-400 bg-clip-text text-transparent mb-6">
+          <h2 className="text-5xl lg:text-7xl font-display font-black uppercase tracking-tighter bg-gradient-to-br from-gold-dark via-gold-medium to-gold-dark bg-clip-text text-transparent mb-6">
             Why EntityEase
           </h2>
-          <p className="text-xl font-medium text-base-300/80 max-w-2xl mx-auto">
+          <p className="text-xl font-medium text-text-secondary max-w-2xl mx-auto leading-relaxed">
             Not another generic NLP tool. Built specifically for clinical reality.
           </p>
         </motion.div>
@@ -51,26 +51,27 @@ export const WhyEntityEase: React.FC = () => {
               whileInView={{ opacity: 1, x: 0 }}
               transition={{ delay: index * 0.1 }}
               viewport={{ once: true }}
-              className="group flex items-start gap-6 lg:gap-8 p-8 lg:p-12 rounded-2xl bg-base-900/50 border border-base-800/50 hover:border-clinical-accent/50 hover:bg-clinical-accent/5 transition-all duration-500"
+              className="group flex items-start gap-6 lg:gap-10 p-10 lg:p-14 rounded-none bg-silver-light/50 border border-silver-medium hover:border-gold-medium hover:bg-white transition-all duration-500 shadow-sm hover:shadow-xl border-l-4 border-l-gold-medium"
             >
               <div className="flex-shrink-0 pt-1">
-                <div className="w-12 h-12 lg:w-14 lg:h-14 rounded-xl bg-gradient-to-br from-clinical-accent to-teal-500 flex items-center justify-center shadow-lg group-hover:scale-110 transition-all duration-300">
-                  <reason.icon className="h-6 w-6 lg:h-7 lg:w-7 text-ivory" />
+                <div className="w-12 h-12 lg:w-16 lg:h-16 rounded-none bg-white border border-gold-medium/30 flex items-center justify-center shadow-lg group-hover:scale-110 transition-all duration-300">
+                  <reason.icon className="h-6 w-6 lg:h-8 lg:w-8 text-gold-dark" />
                 </div>
               </div>
 
               <div className="flex-1 min-w-0">
-                <h3 className="text-2xl lg:text-3xl font-display font-black uppercase tracking-tight text-ivory mb-4 group-hover:text-clinical-accent transition-colors">
+                <h3 className="text-2xl lg:text-3xl font-display font-black uppercase tracking-tight text-text-primary mb-5 group-hover:text-gold-dark transition-colors leading-[0.9]">
                   {reason.title}
                 </h3>
-                <p className="text-lg font-medium text-base-300 leading-relaxed mb-6">
+                <p className="text-lg font-medium text-text-secondary leading-relaxed mb-8">
                   {reason.description}
                 </p>
                 <motion.div 
                   initial={{ x: 20, opacity: 0 }}
                   whileHover={{ x: 0, opacity: 1 }}
-                  className="flex items-center gap-3 text-sm font-bold uppercase tracking-wider text-clinical-accent group-hover:translate-x-2 transition-transform duration-300"
+                  className="flex items-center gap-4 text-xs font-black uppercase tracking-[0.2em] text-gold-dark group-hover:translate-x-2 transition-transform duration-300"
                 >
+                  <div className="w-6 h-[2px] bg-gold-medium" />
                   Clinical Reality
                   <ArrowRight className="h-4 w-4" />
                 </motion.div>
@@ -82,3 +83,4 @@ export const WhyEntityEase: React.FC = () => {
     </section>
   );
 };
+

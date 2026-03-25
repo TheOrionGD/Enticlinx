@@ -12,7 +12,7 @@ export const ProtectedRoute = () => {
   }
 
   return (
-    <div className="flex min-h-screen bg-base-950 text-ivory">
+    <div className="flex min-h-screen bg-silver-light text-text-primary">
       <Sidebar />
       <main className="ml-64 flex-1 relative">
         <div className="scanline pointer-events-none" />
@@ -26,3 +26,4 @@ export const ProtectedRoute = () => {
     </div>
   );
 };
+

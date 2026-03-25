@@ -1,175 +1,46 @@
-# ENTITY EASE: COMPREHENSIVE SYSTEM ANALYSIS REPORT
+ENTITYEASE FRONT-END ANALYSIS REPORT
+====================================
 
-## 1. FULL CODEBASE REVERSE ENGINEERING
+Date: 2026-03-25
+Status: Incomplete - Hardcoded Data & Missing Interactions Detected
 
-### Module Boundaries & Responsibilities
-- **Frontend (`/Frontend`)**: A React Single Page Application (SPA) built with Vite and TypeScript. Responsible for user interaction, real-time feedback (toasts), and clinical data visualization (e.g., `EntityHighlighter.tsx`).
-- **Backend API (`/Backend`)**: A FastAPI application serving RESTful endpoints. Responsible for request routing, authorization, and orchestrating downstream services.
-- **ML Core (`/Backend/ML_core`)**: Encapsulates clinical NLP capabilities. Contains custom inference pipelines (`biobert_model.py`, `han_model.py`), and semantic ICD-11 mapping (`icd_semantic_engine.py`, `icd_engine.py`).
-- **Asynchronous Workers** (Inferred): Background job processing is delegated via Celery/Redis (`extract_entities_task.delay`), segregating heavy ML computation from the main fast execution path.
+1. MISSING FUNCTIONALITY & BROKEN INTERACTIONS
+---------------------------------------------
 
-### Code Dependencies & Hidden Coupling
-- **Authentication**: Tight coupling exists between Firebase Auth and the internal MongoDB user database. The `auth_middleware.py` validates Firebase JWTs but strictly requires a matching email/user record in MongoDB for RBAC.
-- **Data Ownership**: The database layer (`database.mongodb.py`) relies heavily on `pydantic` schemas for domain validation prior to `motor` insertion. 
+A. ADMIN DASHBOARD (src/pages/Admin.tsx)
+- [MISSING] "Export Logs" button (Line 147): No onClick handler defined.
+- [MISSING] "Security Core" button (Line 151): No action or navigation defined.
+- [INCOMPLETE] Metrics (Lines 78-111): Calculated from local state; needs to be synced with backend dashboard stats for accuracy.
 
-### Reusable Patterns vs Anti-Patterns
-- **Pattern**: Centralized settings via `pydantic_settings` (`core.config.py`) providing type-safe, environment-aware configuration.
-- **Pattern**: `structlog` is used throughout the backend for structured JSON logging.
-- **Anti-Pattern**: In `auth_middleware.py`, there is mock fallback logic (`if db is None: pass`) which, if left exposed in upper environments, could bypass database user checks.
+B. CLINICIAN DASHBOARD (src/pages/clinician/ClinicianDashboard.tsx)
+- [HARDCODED] Stats (Lines 22, 34, 46, 58): Total Notes, Pending Review, Approved, and NER Accuracy are static values.
+- [HARDCODED] Recent Notes (Lines 71-75): The list of notes is hardcoded and does not reflect database state.
+- [MISSING] "View All" button (Line 68): No navigation to notes list.
+- [UI FIX] "Draft New Note" (Line 102): Uses <a> instead of React Router <Link>.
 
----
+C. AUDITOR DASHBOARD (src/pages/auditor/AuditorDashboard.tsx & ReviewQueue.tsx)
+- [HARDCODED] Dashboard Stats (Lines 19, 27, 35): All Auditor metrics are static placeholders.
+- [HARDCODED] Recent Activity (Lines 43-48): Activity log is static text.
+- [HARDCODED] Review Queue (Lines 64-68): Queue items are hardcoded.
+- [MISSING] "Start Review Batch" (Line 11): No implementation.
+- [MISSING] Specialty Filters (Line 29): Buttons are static and don't filter the queue.
 
-## 2. SYSTEM ARCHITECTURE ANALYSIS
+D. AI CHAT INTERFACE (src/components/chat/)
+- [HARDCODED] Connection Status (SplitChatInterface.tsx:125, 129): Status indicators are static "Connected".
+- [INCOMPLETE] User Chat (UserChatPanel.tsx:170): Requires manual User ID entry; needs a dynamic user list.
+- [INCOMPLETE] AI Chat (AIChatPanel.tsx): Works but does not persist sessions or link to specific clinical notes.
 
-### A. High-Level Architecture
-- **Paradigm**: Modular Monolith gracefully degrading to a Hybrid Microservices approach via Celery workers.
-- **UI Layer**: React/Vite/Tailwind SPA.
-- **API Layer**: FastAPI Python server.
-- **Auth Layer**: Firebase Authentication (IdP) + Custom RBAC Middleware.
-- **Data Layer**: MongoDB Atlas (Primary Datastore) + Redis (Cache/Message Broker).
-- **Compute Layer**: Celery Workers executing local BioBERT and HAN models for clinical entity extraction.
+2. ROLE-BASED ACCESS CONTROL (RBAC)
+-----------------------------------
+- Role guards are present in routes, but dashboard content is largely static regardless of the authenticated user's actual data.
+- API endpoints exist in dashboardApi.ts but are not being called by the dashboard components.
 
-### B. Low-Level Architecture
-- **Backend Service Structure**: Request → `FastAPI Router` → `Service Layer` → `MongoDB Motor`.
-- **API Routing**: Clean segmentation inside `routes/` (e.g., `auth.py`, `notes.py`, `extraction.py`, `dashboard.py`). Prefix versioning `/api/v1/` is consistently applied.
-- **Middleware Usage**: `RequestIDMiddleware` for tracing, `RateLimiterMiddleware` for throttling (using Redis), and `auth_middleware.py` for JWT validation.
-- **State Management (Frontend)**: `Zustand` is utilized for atomic, decentralized state (`authStore.ts`, `toastStore.ts`) circumventing the boilerplate of Redux while maintaining persistence.
+3. DATA SOURCE ANALYSIS
+-----------------------
+- Backend API endpoints for /dashboard/stats, /notes, and /audit are available but underutilized.
+- MongoDB integration is ready via the backend, but the frontend needs to map these to the UI components.
 
----
-
-## 3. DATA FLOW & CONTROL FLOW
-
-### Extraction End-to-End Flow (Asynchronous)
-1. **User Action**: Clinician submits a note via UI.
-2. **UI Update**: `apiClient.ts` posts to `/api/v1/extraction`.
-3. **API Routing**: `routes/extraction.py` verifies RBAC role (`Role.CLINICIAN`) and assesses rate limits.
-4. **Task Delegation**: `trigger_extraction_async` creates a job document (`JobStatus.PENDING`), updates the Note status, and pushes `extract_entities_task.delay(job_id)` to Celery.
-5. **Compute**: Async worker executes the ML pipeline.
-6. **Response**: The immediate API response returns `job_id` (synchronous). 
-7. **Polling/Update**: Frontend polls `/api/v1/jobs/{job_id}` or waits for a WebSocket/SSE event to display the extracted entities.
-
-### Bottlenecks and Inefficiencies
-- Heavy reliance on polling if WebSockets are not implemented for Job completion.
-- Local NLP inference in Python workers can block the event loop if not strictly thread-pooled or process-pooled, causing worker starvation.
-
----
-
-## 4. AUTHENTICATION & SECURITY ANALYSIS
-
-### Authentication Lifecycle
-- **IdP**: Firebase handles passwords, MFA, and JWT issuance directly with the client.
-- **Token Handling**: Frontend intercepts API requests (`apiClient.ts`) and injects the Firebase ID token into the `Authorization` header.
-- **Backend Verification**: `auth_middleware.py` cracks the JWT signature, extracts the email, and matches it against the MongoDB `users` collection to establish identity and `Role`.
-
-### Security Gaps
-- **Token Revocation**: Firebase tokens are stateless on the backend. Unless deeply integrated with Firebase Admin SDK for revocation checks, a compromised token remains valid until expiration.
-- **Testing Bypasses**: The `auth_middleware.py` contains a dangerous mock fallback (`mock_user = {"email": email, "role": "admin"}`) if the DB is uninitialized.
-- **Stored Secrets**: `.env` configurations are heavily used, but `GOOGLE_APPLICATION_CREDENTIALS` maps to a local `./serviceAccountKey.json`. If this is accidentally committed, it compromises the Firebase project.
-
----
-
-## 5. DATABASE DESIGN ANALYSIS
-
-### MongoDB Schema Structure
-- Collections are accessed directly via Motor, mapped manually to `Pydantic` models (`NoteInDB`, `ExtractionInDB`).
-- **Relationships**: Normalized design. `Extractions` reference `note_id`. `Jobs` reference `note_id`. 
-- **Consistency**: The system relies on eventual consistency for background jobs (updating `extraction_status` on the Note independently of the Extraction record creation).
-
-### Query Efficiency and Scalability
-- **Indexes**: `database/indexes.py` creates indexes on startup (`@app.on_event("startup")`). This is fine for small datasets but blocks startup in massive clusters. A proper migration strategy (e.g., `Motor` migration scripts) is preferred.
-
----
-
-## 6. API DESIGN EVALUATION
-
-### Endpoint Structure
-- Highly RESTful (e.g., `POST /api/v1/extraction`, `GET /api/v1/extraction/{id}`).
-- Standardized wrappers: `core.response.SuccessResponse[dict]` wraps data enforcing a uniform schema `{ "success": true, "data": {...}, "message": "..." }`.
-
-### Error Handling
-- A global exception handler (`core/exceptions.py` and `middleware/error_handler.py`) captures `EntityEaseException` and translates it to structured JSON errors preventing stack-trace leakage.
-
----
-
-## 7. FRONTEND ARCHITECTURE
-
-### Component Hierarchy
-- Clean separation of pure presentational components (`src/components/ui/`) and domain-heavy smart components (`src/components/entity/EntityHighlighter.tsx`).
-- `EntityHighlighter` dynamically segments text arrays based on overlapping entity indices, demonstrating highly performant rendering of complex text annotations.
-
-### State Management
-- `Zustand` provides targeted slice updates ensuring minimal re-renders. `authStore.ts` integrates `persist` middleware automatically mapping auth tokens to `localStorage`.
-- **Axios Interceptor**: `apiClient.ts` gracefully intercepts 401s to flush local storage and forcibly redirect to `/login`.
-
----
-
-## 8. CONFIGURATION & ENV MANAGEMENT
-
-- `pydantic_settings` enforces that required variables (`MONGODB_URI`, `JWT_SECRET`) strictly exist or the app refuses to boot.
-- Docker-friendly defaults are utilized (`REDIS_HOST: str = "redis"`).
-- Firebase secrets are smartly managed, correcting escaped newlines dynamically (`FIREBASE_PRIVATE_KEY.replace("\\n", "\n")`).
-
----
-
-## 9. PERFORMANCE & SCALABILITY
-
-### Bottlenecks
-- Synchronous text matching in `ICDEngine.search` (`difflib.get_close_matches` over 10,000+ codes) is an O(N) operation per entity. This will bottleneck worker CPU under high load.
-- Faiss standard index (`icd_index.faiss`) must stay purely in RAM.
-
-### Improvements
-- **Caching**: Wrap `ICDEngine.search` maps with a Redis cache layer (`@cached`).
-- **Database**: Offload Faiss to a dedicated Vector DB like Milvus or Pinecone to horizontally scale semantic search.
-
----
-
-## 10. FAULT TOLERANCE & ERROR HANDLING
-
-### System Safeguards
-- **Rate Limiting**: `RateLimiterMiddleware` strictly blocks excessive resource consumption (`check_rate_limit`).
-- **Silent Degradation**: If extraction fails in `extraction_service.py`, the system returns a secure warning (`"success": False`) rather than crashing the worker pipeline.
-
-### Missing Safeguards
-- Circuit breakers around Firebase Admin calls or MongoDB inserts are not explicitly defined. A network partition with Atlas will hang API requests until timeouts trigger.
-
----
-
-## 11. CODE QUALITY & MAINTAINABILITY
-
-- **Modularity**: Excellent. Domain segregation is strictly adhered to (Routes → Services → DB). 
-- **Readability**: Code is well-typed, utilizing Python 3.10+ type hints (`| None`, `dict`).
-- **Technical Debt**: Pydantic v2 `model_dump(by_alias=True)` complexities bridging Pythonic `id` to MongoDB `_id`. 
-
----
-
-## 12. SYSTEM RISKS & WEAKNESSES
-
-- **Scalability Risk**: In-memory PyTorch/Transformers inside Python API/Celery workers are memory-gluttonous. Scaling this architecture requires massive RAM provisioning per node.
-- **Maintainability Risk**: Custom ICD-11 CSV file mapping implies manual updates are required for new ICD-11 code revisions.
-
----
-
-## 13. IMPROVEMENT ROADMAP
-
-### Immediate (High Priority)
-1. Remove the testing mock block (`mock_user`) in `auth_middleware.py`.
-2. Implement strict timeout configurations on `AsyncIOMotorClient`.
-
-### Mid-Level Evolution
-1. Move `ICDEngine` loading out of standard memory and into a dedicated inference service or elastic search index.
-2. Implement WebSockets for real-time AI job completion notifications instead of polling.
-
-### Long-Term Architecture
-1. Migrate the `ML_core` to a distinct GPU-backed inference microservice communicating via gRPC instead of internal modules and Celery tasks.
-
----
-
-## 14. ADVANCED INSIGHTS
-
-### Clean Architecture & Microservices
-The system exhibits strong adherence to **Modular Monolith** principles but borrows from **Clean Architecture** by strictly isolating the `core/` business rules, `routes/` delivery mechanisms, and `database/` interfaces. 
-
-### Suggested Evolution Path: Modules → Microservices
-Due to the divergent resource profiles (FastAPI needs CPU/Network bound async logic; ML needs raw GPU/RAM throughput), the application should fracture along the ML boundary:
-1. **Core API Service**: Handles Auth, CRUD Notes, Jobs.
-2. **NLP AI Microservice**: Hosts BioBERT/HAN and Faiss, wrapped in an isolated FastAPI shell optimized for batching tensor operations. Communication between the two should be event-driven (e.g., Kafka or RabbitMQ) rather than directly passing heavy JSON payloads through standard Celery Redis queues.
+4. TEST COVERAGE
+----------------
+- Initial tests exist for Login and NewNote.
+- Missing coverage for Admin audit logs, Auditor review workflow, and Chat connectivity.

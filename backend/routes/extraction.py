@@ -3,7 +3,7 @@ Extraction Routes for EntityEase
 Clinical entity extraction endpoints with standardized response format.
 """
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException
 from middleware.auth_middleware import require_role
 from core.roles import Role
 from core.response import success_response, error_response
@@ -126,3 +126,38 @@ async def get_extraction_by_job(
         data=extraction,
         message="Extraction retrieved"
     )
+@router.post("/{extraction_id}/review")
+async def review_extraction_entity(
+    extraction_id: str,
+    review_data: dict = Body(..., example={"action": "approve", "entityIndex": 0}),
+    user: dict = Depends(require_role([Role.CLINICIAN, Role.AUDITOR]))
+):
+    """
+    Submit a review decision for a specific extracted entity.
+    """
+    # If clinician, verify ownership
+    if user["role"] == Role.CLINICIAN:
+        extraction = await extraction_service.get_extraction_by_id(extraction_id)
+        if not extraction or extraction.get("user_id") != str(user["_id"]):
+             raise HTTPException(status_code=403, detail="Not authorized to review this extraction")
+
+    action = review_data.get("action")
+    entity_index = review_data.get("entityIndex")
+    
+    if action not in ["approve", "reject"]:
+        raise HTTPException(status_code=400, detail="Action must be 'approve' or 'reject'")
+        
+    if entity_index is None or not isinstance(entity_index, int):
+        raise HTTPException(status_code=400, detail="entityIndex is required and must be an integer")
+        
+    user_email = user.get("email", "unknown")
+    result = await extraction_service.review_entity(extraction_id, entity_index, action, user_email)
+    
+    if not result.get("success"):
+        raise HTTPException(status_code=404, detail=result.get("error"))
+        
+    return success_response(data=result, message="Entity review recorded")
+
+
+# Import Body for review data
+from fastapi import Body

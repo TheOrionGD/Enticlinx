@@ -585,10 +585,11 @@ _pipeline_initialized = False
 
 async def ensure_pipeline_initialized():
     """Ensure pipeline is initialized. Call at app startup."""
-    global _pipeline_initialized
+    global _pipeline_initialized, pipeline
     if not _pipeline_initialized:
-        await get_pipeline_async()
+        pipeline = await get_pipeline_async()
         _pipeline_initialized = True
+        logger.info("AI Pipeline global instance initialized")
 
 
 # For backward compatibility - will be initialized on first async access

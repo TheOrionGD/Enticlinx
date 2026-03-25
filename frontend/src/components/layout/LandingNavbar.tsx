@@ -30,22 +30,22 @@ export const LandingNavbar: React.FC = () => {
       animate={{ y: 0 }}
       className={`fixed top-0 left-0 w-full z-40 transition-all duration-300 ease-in-out ${
         isScrolled 
-          ? 'bg-base-950/95 backdrop-blur-xl border-b border-base-800 shadow-2xl' 
-          : 'bg-base-950/70 backdrop-blur-sm'
+          ? 'bg-white/95 backdrop-blur-xl border-b border-silver-medium shadow-xl' 
+          : 'bg-silver-light/70 backdrop-blur-sm'
       }`}
     >
       <div className="max-w-7xl mx-auto px-6 lg:px-8">
         <div className="flex justify-between items-center h-20">
           {/* Logo */}
           <Link to="/" className="flex items-center gap-2 group">
-            <div className="w-10 h-10 bg-clinical-accent/20 border border-clinical-accent/30 rounded-lg flex items-center justify-center clinical-glow group-hover:scale-110 transition-all">
-              <span className="text-xs font-bold uppercase tracking-widest text-clinical-accent">EE</span>
+            <div className="w-10 h-10 bg-gold-medium text-silver-dark border border-gold-medium/30 rounded-none flex items-center justify-center shadow-sm group-hover:scale-110 transition-all">
+              <span className="text-xs font-black uppercase tracking-widest">EE</span>
             </div>
             <div>
-              <h1 className="text-xl lg:text-2xl font-display font-bold tracking-tight uppercase text-ivory">
-                Entity<span className="text-clinical-accent">Ease</span>
+              <h1 className="text-xl lg:text-2xl font-display font-black tracking-tight uppercase text-text-primary">
+                Entity<span className="text-gold-dark">Ease</span>
               </h1>
-              <p className="text-[8px] font-bold tracking-[0.3em] uppercase text-clinical-accent/80 hidden md:block">
+              <p className="text-[8px] font-black tracking-[0.3em] uppercase text-gold-dark/80 hidden md:block">
                 Clinical Intelligence
               </p>
             </div>
@@ -57,14 +57,14 @@ export const LandingNavbar: React.FC = () => {
               <a
                 key={link.name}
                 href={link.href}
-                className="text-sm font-bold uppercase tracking-wider text-ivory/80 hover:text-ivory transition-colors group relative"
+                className="text-xs font-black uppercase tracking-widest text-text-primary/70 hover:text-gold-dark transition-colors group relative"
                 onClick={(e) => {
                   e.preventDefault();
                   document.querySelector(link.href)?.scrollIntoView({ behavior: 'smooth' });
                 }}
               >
                 {link.name}
-                <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-clinical-accent transition-all duration-300 group-hover:w-full" />
+                <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gold-medium transition-all duration-300 group-hover:w-full" />
               </a>
             ))}
             <Button size="sm" className="uppercase tracking-widest font-bold">
@@ -79,9 +79,9 @@ export const LandingNavbar: React.FC = () => {
             </Button>
             <button
               onClick={() => setIsMobileOpen(!isMobileOpen)}
-              className="p-2 rounded-lg hover:bg-base-900/50 transition-colors"
+              className="p-2 rounded-none hover:bg-silver-medium/20 transition-colors border border-silver-medium"
             >
-              {isMobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              {isMobileOpen ? <X className="h-5 w-5 text-text-primary" /> : <Menu className="h-5 w-5 text-text-primary" />}
             </button>
           </div>
         </div>
@@ -91,14 +91,14 @@ export const LandingNavbar: React.FC = () => {
           <motion.div 
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
-            className="md:hidden border-t border-base-800 bg-base-950/95"
+            className="md:hidden border-t border-silver-medium bg-silver-light/95"
           >
             <div className="py-6 space-y-4 px-6">
               {navLinks.map((link) => (
                 <a
                   key={link.name}
                   href={link.href}
-                  className="block py-3 text-sm font-bold uppercase tracking-wider text-ivory/80 hover:text-ivory transition-colors"
+                  className="block py-3 text-sm font-bold uppercase tracking-wider text-text-primary/80 hover:text-text-primary transition-colors"
                   onClick={() => {
                     setIsMobileOpen(false);
                     document.querySelector(link.href)?.scrollIntoView({ behavior: 'smooth' });
@@ -114,3 +114,4 @@ export const LandingNavbar: React.FC = () => {
     </motion.nav>
   );
 };
+

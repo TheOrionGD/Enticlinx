@@ -12,9 +12,9 @@ const data = [
 
 export const ExtractedEntitiesChart = () => {
   return (
-    <div className="bg-base-900 border border-base-800 p-6 h-[400px]">
+    <div className="bg-white border border-silver-medium p-6 h-[400px]">
       <div className="mb-6">
-        <h3 className="text-sm font-bold tracking-widest text-ivory uppercase">Extraction Volume by Category</h3>
+        <h3 className="text-sm font-bold tracking-widest text-text-primary uppercase">Extraction Volume by Category</h3>
         <p className="text-[10px] text-base-500 font-bold uppercase tracking-widest mt-1">7-Day Moving Average</p>
       </div>
       
@@ -39,3 +39,4 @@ export const ExtractedEntitiesChart = () => {
     </div>
   );
 };
+

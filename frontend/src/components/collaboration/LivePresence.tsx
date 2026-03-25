@@ -17,7 +17,7 @@ export const LivePresence = ({ noteId }: { noteId: string }) => {
     // Initial mock state
     const roles = ['Auditor', 'Specialist'];
     const mockUsers: ActiveUser[] = [
-      { id: 'usr-1', name: 'Dr. House', role: 'Auditor', color: 'bg-clinical-rose' }
+      { id: 'usr-1', name: 'Dr. House', role: 'Auditor', color: 'bg-red-600' }
     ];
     
     setActiveUsers(mockUsers);
@@ -26,7 +26,7 @@ export const LivePresence = ({ noteId }: { noteId: string }) => {
     const timer = setTimeout(() => {
       setActiveUsers(prev => [
         ...prev,
-        { id: 'usr-2', name: 'Dr. Wilson', role: 'Specialist', color: 'bg-clinical-teal' }
+        { id: 'usr-2', name: 'Dr. Wilson', role: 'Specialist', color: 'bg-gold-dark' }
       ]);
     }, 4000);
 
@@ -36,8 +36,8 @@ export const LivePresence = ({ noteId }: { noteId: string }) => {
   if (activeUsers.length === 0) return null;
 
   return (
-    <div className="flex items-center gap-3 border border-base-800 bg-base-950/80 backdrop-blur-sm px-3 py-1.5 rounded-full shadow-lg h-fit">
-      <div className="flex items-center gap-1.5 pr-2 border-r border-base-800">
+    <div className="flex items-center gap-3 border border-silver-medium bg-silver-light/80 backdrop-blur-sm px-3 py-1.5 rounded-full shadow-lg h-fit">
+      <div className="flex items-center gap-1.5 pr-2 border-r border-silver-medium">
         <span className="relative flex h-2 w-2">
           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-gold-500 opacity-75"></span>
           <span className="relative inline-flex rounded-full h-2 w-2 bg-gold-500"></span>
@@ -53,10 +53,10 @@ export const LivePresence = ({ noteId }: { noteId: string }) => {
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0, opacity: 0 }}
               key={u.id}
-              className={`h-6 w-6 rounded-full flex items-center justify-center text-[10px] font-bold text-base-950 border-2 border-base-950 ${u.color} shadow-sm z-${10-i} relative group cursor-help`}
+              className={`h-6 w-6 rounded-full flex items-center justify-center text-[10px] font-bold text-silver-light border-2 border-silver-light ${u.color} shadow-sm z-${10-i} relative group cursor-help`}
             >
               {u.name.charAt(4) || u.name.charAt(0)}
-              <div className="absolute top-8 left-1/2 -translate-x-1/2 bg-base-900 border border-base-800 px-2 py-1 text-[10px] text-ivory whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none rounded shadow-xl flex flex-col items-center z-50">
+              <div className="absolute top-8 left-1/2 -translate-x-1/2 bg-white border border-silver-medium px-2 py-1 text-[10px] text-text-primary whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none rounded shadow-xl flex flex-col items-center z-50">
                 <span className="font-bold">{u.name}</span>
                 <span className="text-base-500 tracking-wider text-[8px] uppercase">{u.role}</span>
               </div>
@@ -67,3 +67,4 @@ export const LivePresence = ({ noteId }: { noteId: string }) => {
     </div>
   );
 };
+

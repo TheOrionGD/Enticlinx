@@ -23,12 +23,12 @@ export const Table = <TData,>({
 
   return (
     <div className="w-full">
-      <table className="w-full bg-base-900 border border-base-800 rounded-lg overflow-hidden">
-        <thead className="bg-base-950">
+      <table className="w-full bg-white border border-silver-medium rounded-none overflow-hidden">
+        <thead className="bg-silver-medium/50 border-b border-silver-medium">
           {table.getHeaderGroups().map(headerGroup => (
             <tr key={headerGroup.id}>
               {headerGroup.headers.map(header => (
-                <th key={header.id} className="px-6 py-4 text-left text-xs font-bold text-base-500 uppercase tracking-wider">
+                <th key={header.id} className="px-6 py-4 text-left text-[10px] font-bold text-gold-dark uppercase tracking-wider">
                   {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
                 </th>
               ))}
@@ -37,9 +37,9 @@ export const Table = <TData,>({
         </thead>
         <tbody>
           {table.getRowModel().rows.map(row => (
-            <tr key={row.id} className="border-b border-base-800 hover:bg-base-900">
+            <tr key={row.id} className="border-b border-silver-light hover:bg-gold-light/20 transition-colors">
               {row.getVisibleCells().map(cell => (
-                <td key={cell.id} className="px-6 py-4">
+                <td key={cell.id} className="px-6 py-4 text-sm text-text-primary">
                   {flexRender(cell.column.columnDef.cell, cell.getContext())}
                 </td>
               ))}
@@ -50,4 +50,5 @@ export const Table = <TData,>({
     </div>
   );
 };
+
 

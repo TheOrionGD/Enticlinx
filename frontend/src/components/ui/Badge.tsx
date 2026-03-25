@@ -5,26 +5,27 @@ import { ROLES } from '../../config/constants';
 
 interface BadgeProps {
   children: React.ReactNode;
-  variant?: EntityType | 'admin' | 'clinician' | 'auditor' | 'pending' | 'processed' | 'error' | 'default' | 'success' | 'processing';
+  variant?: EntityType | 'admin' | 'clinician' | 'auditor' | 'pending' | 'processed' | 'error' | 'default' | 'success' | 'processing' | 'outline';
   className?: string;
 }
 
 export const Badge = ({ children, variant = 'default', className }: BadgeProps) => {
   const variants: Record<string, string> = {
-    PROBLEM: 'bg-clinical-rose/10 text-clinical-rose border-clinical-rose/20',
-    SYMPTOM: 'bg-clinical-amber/10 text-clinical-amber border-clinical-amber/20',
-    MEDICATION: 'bg-clinical-slate/10 text-clinical-slate border-clinical-slate/20',
-    PROCEDURE: 'bg-clinical-teal/10 text-clinical-teal border-clinical-teal/20',
-    ANATOMY: 'bg-clinical-violet/10 text-clinical-violet border-clinical-violet/20',
-    [ROLES.ADMIN]: 'bg-clinical-accent text-ivory border-transparent font-bold',
-    [ROLES.CLINICIAN]: 'bg-base-800 text-clinical-accent border-clinical-accent/30',
-    [ROLES.AUDITOR]: 'bg-base-700 text-ivory border-base-600',
-    pending: 'bg-base-800 text-warm-gray border-base-700',
-    processed: 'bg-clinical-accent/10 text-clinical-accent border-clinical-accent/30',
-    success: 'bg-clinical-teal/10 text-clinical-teal border-clinical-teal/20',
-    error: 'bg-clinical-rose/10 text-clinical-rose border-clinical-rose/20',
-    processing: 'bg-clinical-amber/10 text-clinical-amber border-clinical-amber/20',
-    default: 'bg-base-800 text-warm-gray border-base-700',
+    PROBLEM: 'bg-red-500/5 text-red-600 border-red-500/20',
+    SYMPTOM: 'bg-gold-medium/10 text-gold-dark border-gold-medium/20',
+    MEDICATION: 'bg-silver-medium/10 text-text-secondary border-silver-medium/30',
+    PROCEDURE: 'bg-gold-light text-gold-dark border-gold-medium/20',
+    ANATOMY: 'bg-silver-dark/5 text-text-secondary border-silver-dark/20',
+    [ROLES.ADMIN]: 'bg-gold-medium text-silver-dark border-gold-dark/30 font-bold',
+    [ROLES.CLINICIAN]: 'bg-gold-light text-gold-dark border-gold-medium/30',
+    [ROLES.AUDITOR]: 'bg-silver-medium text-gold-dark border-silver-dark/30',
+    pending: 'bg-silver-light text-text-secondary border-silver-medium',
+    processed: 'bg-gold-medium/10 text-gold-dark border-gold-medium/30',
+    success: 'bg-gold-medium/20 text-gold-dark border-gold-medium/40',
+    error: 'bg-red-500/10 text-red-600 border-red-500/20',
+    processing: 'bg-gold-light animate-pulse text-gold-dark border-gold-medium/20',
+    outline: 'bg-transparent text-text-primary border-silver-medium',
+    default: 'bg-silver-light text-text-secondary border-silver-medium',
   };
 
   return (
@@ -39,3 +40,4 @@ export const Badge = ({ children, variant = 'default', className }: BadgeProps) 
     </span>
   );
 };
+

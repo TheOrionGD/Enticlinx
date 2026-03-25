@@ -110,4 +110,16 @@ export const auditApi = {
     const response = await apiClient.get('/audit/my-reviews');
     return response.data.data ?? [];
   },
+
+  async getReview(reviewId: string): Promise<AuditReview> {
+    const response = await apiClient.get(`/audit/review/${reviewId}`);
+    return response.data.data;
+  },
+
+  async exportLogs(): Promise<Blob> {
+    const response = await apiClient.get('/audit/export', {
+      responseType: 'blob'
+    });
+    return response.data;
+  },
 };

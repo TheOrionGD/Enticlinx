@@ -16,9 +16,10 @@ export const Spinner: React.FC<SpinnerProps> = ({ className, size = 'md' }) => {
   return (
     <div className={cn("flex items-center justify-center", className)}>
       <div className={cn(
-        "animate-spin rounded-full border-base-800 border-t-clinical-accent",
+        "animate-spin rounded-full border-silver-medium border-t-gold-medium",
         sizeClasses[size]
       )} />
     </div>
   );
 };
+

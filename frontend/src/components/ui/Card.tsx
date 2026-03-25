@@ -10,7 +10,7 @@ export const Card = ({ className, children, ...props }: CardProps) => {
   return (
     <div
       className={cn(
-        'bg-base-900 border border-base-800 rounded-panel shadow-[0_4px_20px_rgba(0,0,0,0.3)]',
+        'bg-silver-light border border-silver-medium rounded-panel shadow-[0_2px_12px_rgba(0,0,0,0.05)] border-t-2 border-t-gold-medium/30',
         className
       )}
       {...props}
@@ -19,3 +19,4 @@ export const Card = ({ className, children, ...props }: CardProps) => {
     </div>
   );
 };
+

@@ -40,19 +40,19 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         <div className="flex min-h-[40vh] items-center justify-center p-8">
           <div className="text-center space-y-6 max-w-md">
             <div className="flex items-center justify-center">
-              <div className="flex h-16 w-16 items-center justify-center bg-clinical-rose/10 border border-clinical-rose/20 rounded-none">
-                <AlertCircle className="h-8 w-8 text-clinical-rose" />
+              <div className="flex h-16 w-16 items-center justify-center bg-red-600/10 border border-red-600/20 rounded-none">
+                <AlertCircle className="h-8 w-8 text-red-600" />
               </div>
             </div>
             <div>
-              <h2 className="text-[11px] font-bold text-ivory uppercase tracking-[0.2em] mb-2">System Error</h2>
-              <p className="text-[10px] text-warm-gray uppercase tracking-wider leading-relaxed">
+              <h2 className="text-[11px] font-bold text-text-primary uppercase tracking-[0.2em] mb-2">System Error</h2>
+              <p className="text-[10px] text-text-secondary uppercase tracking-wider leading-relaxed">
                 An unexpected error occurred in this module. This has been logged for investigation.
               </p>
             </div>
             {this.state.error && (
-              <div className="bg-base-950 border border-base-800 p-4 rounded-none">
-                <p className="text-[9px] font-mono text-clinical-rose/70 break-all">
+              <div className="bg-silver-light border border-silver-medium p-4 rounded-none">
+                <p className="text-[9px] font-mono text-red-600/70 break-all">
                   {this.state.error.message}
                 </p>
               </div>
@@ -69,3 +69,4 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     return this.props.children;
   }
 }
+

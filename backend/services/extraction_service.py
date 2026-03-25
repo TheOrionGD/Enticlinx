@@ -354,5 +354,33 @@ async def trigger_extraction_async(
     }
 
 
+async def review_entity(extraction_id: str, entity_index: int, action: str, user_email: str) -> dict:
+    """Update review status for a specific entity within an extraction."""
+    db = get_db()
+    oid = _safe_object_id(extraction_id)
+    
+    review_entry = {
+        "index": entity_index,
+        "action": action,
+        "user": user_email,
+        "timestamp": datetime.now(timezone.utc)
+    }
+    
+    result = await db.extractions.update_one(
+        {"_id": oid},
+        {"$push": {"entity_reviews": review_entry}}
+    )
+    
+    if result.modified_count == 0:
+        return {"success": False, "error": "Extraction not found or not updated"}
+        
+    await log_audit_event("ENTITY_REVIEWED", user_email, {
+        "extraction_id": extraction_id,
+        "entity_index": entity_index,
+        "action": action
+    })
+    
+    return {"success": True, "message": f"Entity {entity_index} {action}ed"}
+
 # Import datetime for job updates
 from datetime import datetime, timezone

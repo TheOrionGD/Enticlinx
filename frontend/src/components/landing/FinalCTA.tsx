@@ -7,34 +7,34 @@ import { Link } from 'react-router-dom';
 
 export const FinalCTA: React.FC = () => {
   return (
-    <section className="py-32 relative overflow-hidden">
+    <section className="py-40 relative overflow-hidden bg-white">
       {/* Background */}
       <div className="absolute inset-0">
-        <div className="absolute inset-0 bg-gradient-to-b from-clinical-accent/5 via-transparent to-teal-500/5" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-clinical-accent/2 rounded-full blur-3xl animate-pulse" />
+        <div className="absolute inset-0 bg-gradient-to-b from-silver-light via-white to-silver-light/30" />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[1000px] h-[1000px] bg-gold-medium/5 rounded-none blur-[120px] animate-pulse" />
       </div>
 
-      <div className="relative z-10 max-w-4xl mx-auto px-6 lg:px-8 text-center">
+      <div className="relative z-10 max-w-5xl mx-auto px-6 lg:px-8 text-center">
         <motion.div 
           initial={{ scale: 0.9, opacity: 0 }}
           whileInView={{ scale: 1, opacity: 1 }}
           viewport={{ once: true }}
           className="animate-pulse"
         >
-          <div className="w-4 h-4 bg-clinical-accent rounded-full mx-auto mb-8 clinical-glow" style={{ boxShadow: '0 0 20px rgba(75,106,142,0.5)' }} />
+          <div className="w-6 h-6 bg-gold-medium rounded-none mx-auto mb-10 shadow-[0_0_30px_rgba(255,215,0,0.6)]" />
         </motion.div>
 
         <motion.h2 
           initial={{ opacity: 0, y: 30 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          className="text-6xl lg:text-8xl xl:text-9xl font-display font-black uppercase tracking-tight bg-gradient-to-r from-ivory via-white to-clinical-accent/80 bg-clip-text text-transparent mb-8"
+          className="text-6xl lg:text-8xl xl:text-10xl font-display font-black uppercase tracking-tighter bg-gradient-to-br from-gold-dark via-gold-medium to-gold-dark bg-clip-text text-transparent mb-10 leading-[0.85]"
         >
           Ready&nbsp; <br />
-          <span className="text-clinical-accent">To Transform</span>
+          <span className="text-silver-dark/40 italic">To Transform</span>
           <br />
           Your&nbsp; <br />
-          <span className="text-teal-400">Workflow?</span>
+          <span className="text-gold-medium">Workflow?</span>
         </motion.h2>
 
         <motion.p 
@@ -42,7 +42,7 @@ export const FinalCTA: React.FC = () => {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ delay: 0.2 }}
-          className="text-xl lg:text-2xl font-medium text-base-300/90 max-w-2xl mx-auto mb-12 leading-relaxed"
+          className="text-xl lg:text-3xl font-medium text-text-secondary max-w-3xl mx-auto mb-16 leading-relaxed"
         >
           Join leading healthcare organizations using EntityEase for structured clinical intelligence.
         </motion.p>
@@ -52,18 +52,18 @@ export const FinalCTA: React.FC = () => {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ delay: 0.4 }}
-          className="flex flex-col sm:flex-row gap-6 justify-center items-center mb-12"
+          className="flex flex-col sm:flex-row gap-8 justify-center items-center mb-24"
         >
-          <Button size="lg" className="px-12 py-8 text-xl uppercase tracking-wider font-bold shadow-2xl clinical-glow hover:shadow-[0_0_40px_rgba(75,106,142,0.4)] transition-all duration-500 group">
-            <Link to="/login" className="flex items-center gap-3">
-              Initialize Free Trial
-              <ArrowRight className="h-5 w-5 group-hover:translate-x-2 transition-transform" />
+          <Button size="lg" className="px-16 py-10 text-2xl bg-gold-medium text-silver-dark hover:bg-gold-dark hover:text-white uppercase tracking-[0.2em] font-black shadow-2xl transition-all duration-500 group rounded-none">
+            <Link to="/login" className="flex items-center gap-4">
+              Initialize Trial
+              <ArrowRight className="h-6 w-6 group-hover:translate-x-3 transition-transform" />
             </Link>
           </Button>
-          <Button variant="ghost" size="lg" className="px-12 py-8 text-xl uppercase tracking-wider font-bold border-2 border-base-800/50 hover:bg-clinical-accent/5">
-            <a href="#live-preview" className="flex items-center gap-3">
+          <Button variant="outline" size="lg" className="px-16 py-10 text-2xl uppercase tracking-[0.2em] font-black border-4 border-silver-medium hover:border-gold-medium text-silver-dark transition-all rounded-none">
+            <a href="#live-preview" className="flex items-center gap-4">
               Watch Demo
-              <Play className="h-5 w-5" />
+              <Play className="h-6 w-6" />
             </a>
           </Button>
         </motion.div>
@@ -73,37 +73,37 @@ export const FinalCTA: React.FC = () => {
           initial={{ opacity: 0 }}
           whileInView={{ opacity: 1 }}
           viewport={{ once: true }}
-          className="grid grid-cols-2 md:grid-cols-4 gap-8 lg:gap-12 pt-16 border-t border-base-800/30"
+          className="grid grid-cols-2 md:grid-cols-4 gap-8 lg:gap-16 pt-24 border-t-2 border-silver-medium"
         >
           <div>
-            <div className="text-4xl lg:text-5xl font-black font-display uppercase tracking-tight text-clinical-accent mb-2">
+            <div className="text-4xl lg:text-6xl font-black font-display uppercase tracking-tighter text-gold-dark mb-2">
               2M
             </div>
-            <div className="text-sm uppercase tracking-[0.3em] font-bold text-base-500">
+            <div className="text-[10px] uppercase tracking-[0.4em] font-black text-text-secondary">
               Clinical Docs
             </div>
           </div>
           <div>
-            <div className="text-4xl lg:text-5xl font-black font-display uppercase tracking-tight text-teal-400 mb-2">
+            <div className="text-4xl lg:text-6xl font-black font-display uppercase tracking-tighter text-silver-dark mb-2">
               99.2%
             </div>
-            <div className="text-sm uppercase tracking-[0.3em] font-bold text-base-500">
+            <div className="text-[10px] uppercase tracking-[0.4em] font-black text-text-secondary">
               Accuracy
             </div>
           </div>
           <div>
-            <div className="text-4xl lg:text-5xl font-black font-display uppercase tracking-tight text-emerald-400 mb-2">
+            <div className="text-4xl lg:text-6xl font-black font-display uppercase tracking-tighter text-gold-medium mb-2">
               10K+
             </div>
-            <div className="text-sm uppercase tracking-[0.3em] font-bold text-base-500">
+            <div className="text-[10px] uppercase tracking-[0.4em] font-black text-text-secondary">
               Docs / Day
             </div>
           </div>
           <div>
-            <div className="text-4xl lg:text-5xl font-black font-display uppercase tracking-tight text-violet-400 mb-2">
+            <div className="text-4xl lg:text-6xl font-black font-display uppercase tracking-tighter text-gold-dark mb-2">
               Live
             </div>
-            <div className="text-sm uppercase tracking-[0.3em] font-bold text-base-500">
+            <div className="text-[10px] uppercase tracking-[0.4em] font-black text-text-secondary">
               Deployments
             </div>
           </div>
@@ -112,3 +112,4 @@ export const FinalCTA: React.FC = () => {
     </section>
   );
 };
+

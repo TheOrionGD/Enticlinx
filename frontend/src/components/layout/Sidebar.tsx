@@ -51,19 +51,21 @@ export const Sidebar = () => {
   const uniqueItems = filteredItems.filter((item, idx, arr) => arr.findIndex(a => a.path === item.path && a.roles.join() === item.roles.join()) === idx);
 
   return (
-    <aside className="fixed left-0 top-0 h-screen w-64 border-r border-base-800 bg-base-950 z-20 flex flex-col">
+    <aside className="fixed left-0 top-0 h-screen w-64 border-r-2 border-gold-dark/30 bg-gradient-to-b from-silver-medium to-silver-dark z-20 flex flex-col shadow-2xl">
       {/* Logo */}
-      <div className="flex items-center gap-3 px-8 py-10">
-        <div className="flex h-8 w-8 items-center justify-center bg-gold-500 shadow-[0_0_12px_rgba(184,151,60,0.2)]">
-          <Activity className="h-5 w-5 text-base-950" />
+      <div className="flex items-center gap-4 px-10 py-12">
+        <div className="flex h-10 w-10 items-center justify-center bg-gold-medium border-2 border-gold-dark shadow-[0_0_20px_rgba(255,215,0,0.4)]">
+          <Activity className="h-6 w-6 text-silver-dark" />
         </div>
-        <span className="text-lg font-display font-bold tracking-[0.2em] text-ivory uppercase">EntityEase</span>
+        <div className="flex flex-col">
+          <span className="text-xl font-display font-black tracking-[0.3em] text-white uppercase drop-shadow-md">ENTITY</span>
+          <span className="text-[10px] font-black tracking-[0.5em] text-gold-medium uppercase -mt-1">EASE GOLD</span>
+        </div>
       </div>
 
-      {/* Role badge */}
-      <div className="px-8 mb-4">
-        <span className="text-[9px] font-bold tracking-[0.25em] text-gold-600 uppercase bg-gold-500/5 border border-gold-600/20 px-3 py-1 rounded-none">
-          {user?.role} Access
+      <div className="px-10 mb-8">
+        <span className="text-[9px] font-black tracking-[0.4em] text-white uppercase bg-black/30 border border-gold-medium/30 px-4 py-2 rounded-none block text-center">
+          {user?.role.toUpperCase()} // AUTHORIZED
         </span>
       </div>
 
@@ -76,21 +78,21 @@ export const Sidebar = () => {
               key={`${item.path}-${item.label}`}
               to={item.path}
               className={cn(
-                'group relative flex items-center gap-4 px-4 py-3.5 text-[10px] font-bold tracking-[0.12em] transition-all duration-200 rounded-none',
+                'group relative flex items-center gap-5 px-8 py-4 text-[10px] font-black tracking-[0.2em] transition-all duration-300 rounded-none border-l-4',
                 isActive
-                  ? 'text-gold-400 bg-gold-500/5'
-                  : 'text-warm-gray hover:text-ivory hover:bg-base-900'
+                  ? 'text-gold-medium bg-black/20 border-gold-medium'
+                  : 'text-silver-light/60 border-transparent hover:text-white hover:bg-white/5 hover:border-silver-light/30'
               )}
             >
               {isActive && (
                 <motion.div
                   layoutId="sidebar-indicator"
-                  className="absolute left-0 top-1/4 h-1/2 w-0.5 bg-gold-500 shadow-[0_0_8px_rgba(184,151,60,0.4)]"
+                  className="absolute left-0 top-1/4 h-1/2 w-0.5 bg-gold-medium shadow-[0_0_12px_rgba(255,215,0,0.6)]"
                 />
               )}
               <item.icon className={cn(
-                'h-4 w-4 flex-shrink-0 transition-colors',
-                isActive ? 'text-gold-500' : 'text-base-700 group-hover:text-warm-gray'
+                'h-5 w-5 flex-shrink-0 transition-all group-hover:scale-110',
+                isActive ? 'text-gold-medium' : 'text-silver-medium group-hover:text-white'
               )} />
               <span className="uppercase">{item.label}</span>
             </Link>
@@ -98,21 +100,21 @@ export const Sidebar = () => {
         })}
       </nav>
 
-      {/* User info + logout */}
-      <div className="mt-auto p-6 border-t border-base-800 bg-base-900/20">
-        <div className="mb-5">
-          <p className="text-[9px] font-bold text-base-700 uppercase tracking-widest">Active Operator</p>
-          <p className="mt-1 text-[12px] font-bold text-ivory truncate uppercase tracking-tight">{user?.name}</p>
-          <p className="text-[9px] font-bold text-gold-600 uppercase tracking-widest mt-0.5">{user?.role}</p>
+      <div className="mt-auto p-8 border-t-2 border-gold-dark/30 bg-black/20">
+        <div className="mb-8">
+          <p className="text-[9px] font-black text-white/40 uppercase tracking-[0.4em] mb-2">Authenticated Operator</p>
+          <p className="text-[13px] font-black text-gold-medium truncate uppercase tracking-widest">{user?.name}</p>
+          <p className="text-[9px] font-black text-silver-light/60 uppercase tracking-[0.3em] mt-1">{user?.role} NODE // PROMETHEUS</p>
         </div>
         <button
           onClick={logout}
-          className="flex w-full items-center gap-3 text-[10px] font-bold tracking-widest text-warm-gray transition-all duration-200 hover:text-clinical-rose group"
+          className="flex w-full items-center justify-center gap-3 py-3 border-2 border-silver-medium/30 text-[10px] font-black tracking-[0.4em] text-silver-light/80 transition-all duration-300 hover:text-white hover:bg-red-600 hover:border-red-600 group uppercase"
         >
-          <LogOut className="h-4 w-4 group-hover:text-clinical-rose transition-colors" />
-          Terminate Session
+          <LogOut className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
+          Terminate
         </button>
       </div>
     </aside>
   );
 };
+

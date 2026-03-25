@@ -33,6 +33,8 @@ from typing import Optional, Tuple
 import structlog
 from fastapi import WebSocket
 
+from bson import ObjectId
+from database.mongodb import get_database
 from core.roles import Role, is_valid_role
 from utils.firebase_auth import (
     FirebaseAuthError,
@@ -310,6 +312,96 @@ async def authenticate_websocket(
     return user
 
 
+async def authenticate_with_user_id(
+    websocket: WebSocket,
+    user_id: Optional[str] = None,
+) -> dict:
+    """
+    Verify a MongoDB user_id for a WebSocket connection and return the user.
+
+    User ID extraction order:
+      1. ``user_id`` argument — pre-extracted from query by FastAPI
+      2. Query parameters: ``?user_id=``
+
+    Args:
+        websocket: FastAPI WebSocket instance.
+        user_id: Optional pre-extracted user_id string.
+
+    Returns:
+        Authenticated user document dict from MongoDB.
+
+    Raises:
+        WebSocketAuthError: On any authentication failure.
+    """
+    if not user_id:
+        user_id = websocket.query_params.get("user_id")
+
+    if not user_id:
+        logger.warning(
+            "WebSocket auth failed: no user_id supplied",
+            client=_client_host(websocket),
+            path=_ws_path(websocket),
+        )
+        raise WebSocketAuthError(
+            code=WebSocketCloseCode.AUTHENTICATION_REQUIRED,
+            message="User ID required. Connect with ?user_id=<mongodb_user_id>.",
+        )
+
+    # Validate ObjectId format
+    if not ObjectId.is_valid(user_id):
+        logger.warning(
+            "WebSocket auth failed: invalid user_id format",
+            client=_client_host(websocket),
+            user_id=user_id,
+        )
+        raise WebSocketAuthError(
+            code=WebSocketCloseCode.INVALID_TOKEN,
+            message=f"Invalid User ID format: {user_id}",
+        )
+
+    # Look up user in database
+    try:
+        db = await get_database()
+        user = await db.users.find_one({"_id": ObjectId(user_id)})
+        
+        if not user:
+            logger.warning("User not found in database", user_id=user_id)
+            raise WebSocketAuthError(
+                code=WebSocketCloseCode.INVALID_TOKEN,
+                message="User not found in system.",
+            )
+
+        if not user.get("is_active", True):
+            logger.warning("Inactive user attempted connection", user_id=user_id)
+            raise WebSocketAuthError(
+                code=WebSocketCloseCode.FORBIDDEN,
+                message="User account is inactive.",
+            )
+
+    except WebSocketAuthError:
+        raise
+    except Exception as exc:
+        logger.exception(
+            "WebSocket auth failed: database error",
+            error=str(exc),
+        )
+        raise WebSocketAuthError(
+            code=WebSocketCloseCode.INTERNAL_ERROR,
+            message="Authentication failed due to a database error.",
+            details=str(exc),
+        )
+
+    # Normalize role
+    role = user.get("role", "unknown")
+    logger.info(
+        "WebSocket authenticated via user_id",
+        user_id=user_id,
+        role=role,
+        path=_ws_path(websocket),
+    )
+    return user
+
+
 # ── Role-Based Authorization ──────────────────────────────────────────────────
 
 
@@ -405,6 +497,50 @@ async def authenticate_and_authorize_websocket(
         role=user_role,
         channel=required_role_norm,
     )
+    return user
+
+
+async def authenticate_and_authorize_user_id_websocket(
+    websocket: WebSocket,
+    required_role: str,
+    user_id: Optional[str] = None,
+) -> dict:
+    """
+    Authenticate a WebSocket connection via user_id and enforce RBAC.
+    """
+    required_role_norm = (required_role or "").strip().lower()
+
+    # Validate the channel/role name
+    if not is_valid_role(required_role_norm):
+        raise WebSocketAuthError(
+            code=WebSocketCloseCode.POLICY_VIOLATION,
+            message=f"Unknown channel '{required_role}'.",
+        )
+
+    # Authenticate via user_id
+    user = await authenticate_with_user_id(websocket, user_id=user_id)
+
+    # Validate user role
+    user_role = (user.get("role") or "").strip().lower()
+    
+    # Admin override
+    if user_role == Role.ADMIN.value:
+        logger.info("WebSocket authorized (admin override)", user_id=str(user["_id"]))
+        return user
+
+    # Exact match for others
+    if user_role != required_role_norm:
+        logger.warning(
+            "WebSocket authz denied: role mismatch",
+            user_id=str(user["_id"]),
+            user_role=user_role,
+            required_role=required_role_norm,
+        )
+        raise WebSocketAuthError(
+            code=WebSocketCloseCode.ROLE_MISMATCH,
+            message=f"Access denied. Channel requires {required_role_norm}, your role is {user_role}.",
+        )
+
     return user
 
 

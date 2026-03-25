@@ -177,7 +177,32 @@ export const extractionApi = {
     }
     
     throw new Error('Extraction polling timed out');
-  }
+  },
+
+  /**
+   * Perform a review action on a specific extraction or entity.
+   */
+  async performReview(extractionId: string, actionData: { action: 'approve' | 'reject' | 'edit'; entityIndex?: number; corrections?: Record<string, string> }) {
+    const response = await apiClient.post(`/extraction/${extractionId}/review`, actionData);
+    return response.data;
+  },
+
+  /**
+   * Upload a clinical document file.
+   */
+  async uploadFile(file: File): Promise<ApiResponse<any>> {
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    // axios handles multipart/form-data automatically when we pass FormData
+    const response = await apiClient.post<ApiResponse<any>>('/upload/file', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    
+    return response.data;
+  },
 };
 
 export default extractionApi;

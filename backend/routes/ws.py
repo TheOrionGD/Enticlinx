@@ -7,16 +7,16 @@ Production-Ready WebSocket Module
 - Proper error handling & 403 prevention
 """
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect  # type: ignore
 from typing import List, Dict, Optional
 from datetime import datetime, timezone
 import asyncio
 import json
-import structlog
+import structlog  # type: ignore
 
-from middleware.websocket_auth import (
+from middleware.websocket_auth import (  # type: ignore
     WebSocketAuthError,
-    authenticate_and_authorize_websocket
+    authenticate_and_authorize_user_id_websocket
 )
 
 logger = structlog.get_logger()
@@ -49,7 +49,7 @@ class ConnectionManager:
                     if ws in conns:
                         conns.remove(ws)
                         if not conns:
-                            del self.role_connections[role]
+                            self.role_connections.pop(role, None)
         logger.info("User disconnected", user_id=user_id)
 
     async def send_to_user(self, target_user_id: str, message: dict) -> bool:
@@ -78,20 +78,38 @@ class ConnectionManager:
                     if ws in conns:
                         conns.remove(ws)
                         if not conns:
-                            del self.role_connections[role]
+                            self.role_connections.pop(role, None)
                 if ws in self.active_connections:
                     self.active_connections.remove(ws)
                 for uid, u_ws in list(self.user_connections.items()):
                     if u_ws == ws:
-                        del self.user_connections[uid]
+                        self.user_connections.pop(uid, None)
 
     async def get_connected_users(self, role: Optional[str] = None) -> List[str]:
+        result: List[str] = []
         async with self._lock:
             if role:
-                return [uid for uid, ws in self.user_connections.items() if ws in self.role_connections.get(role, [])]
-            return list(self.user_connections.keys())
+                conns = self.role_connections.get(role, [])
+                result = [uid for uid, ws in self.user_connections.items() if ws in conns]
+            else:
+                result = list(self.user_connections.keys())
+        return result
 
 manager = ConnectionManager()
+
+async def broadcast_audit_update(extraction_id: str, action: str):
+    """Broadcast an audit update to all connected admins and auditors."""
+    message = {
+        "type": "audit_update",
+        "extraction_id": extraction_id,
+        "action": action,
+        "timestamp": datetime.now(timezone.utc).isoformat()
+    }
+    # Broadcast to auditors
+    await manager.broadcast(message, role_filter="auditor")
+    # Also broadcast to admins
+    await manager.broadcast(message, role_filter="admin")
+
 router = APIRouter(prefix="/ws", tags=["WebSocket"])
 
 # ── Generic Multi-Role WebSocket Endpoint ─────────────────────────────────────
@@ -103,35 +121,35 @@ async def websocket_endpoint(websocket: WebSocket, role: str, token: Optional[st
     Connect via: ws://host:port/ws/admin or ws://host:port/ws/clinician
     """
     client_host = websocket.client.host if websocket.client else "unknown"
+    logger.info("WebSocket connection attempt", role=role, client=client_host, has_token=bool(token))
+    
     await websocket.accept()  # Accept first to prevent 403
     user_id = None
     user = None
 
     try:
-        # Explicitly extract token from query params for WebSocket connections
-        # (FastAPI doesn't auto-extract query params for WebSocket like it does for HTTP)
-        if token is None:
-            token = websocket.query_params.get("token")
-            if token is None:
-                token = websocket.query_params.get("id_token")
-            if token is None:
-                token = websocket.query_params.get("access_token")
+        # Extract user_id from query params
+        user_id = websocket.query_params.get("user_id")
+        
+        logger.info("Auth extraction result", role=role, user_id_present=bool(user_id))
 
-        # Authenticate & authorize
-        user = await authenticate_and_authorize_websocket(websocket, required_role=role, token=token)
-        user_id = user.get("uid")
-        await manager.connect_user(websocket, user_id, role)
+        # Authenticate & authorize via MongoDB user_id
+        user = await authenticate_and_authorize_user_id_websocket(websocket, required_role=role, user_id=user_id)
+        
+        # Use MongoDB _id as the primary reference
+        mongodb_id = str(user.get("_id"))
+        await manager.connect_user(websocket, mongodb_id, role)
 
         # Send welcome message
         await websocket.send_text(json.dumps({
             "type": "connected",
             "status": "success",
             "role": role,
-            "user_id": user_id,
+            "user_id": mongodb_id,
             "email": user.get("email"),
-            "display_name": user.get("display_name"),
+            "display_name": user.get("name"),
             "timestamp": datetime.now(timezone.utc).isoformat(),
-            "message": f"Connected to {role} realtime channel"
+            "message": f"Connected to {role} realtime channel via MongoDB Auth"
         }))
 
     except WebSocketAuthError as e:
@@ -158,8 +176,6 @@ async def websocket_endpoint(websocket: WebSocket, role: str, token: Optional[st
             msg_type = msg.get("type")
             if msg_type == "ping":
                 await websocket.send_text(json.dumps({"type": "pong", "timestamp": datetime.now(timezone.utc).isoformat()}))
-            elif msg_type == "chat_message":
-                await _handle_chat_message(websocket, msg, user, manager)
             elif msg_type == "ai_chat":
                 await _handle_ai_chat(websocket, msg, user, manager)
             else:
@@ -168,27 +184,41 @@ async def websocket_endpoint(websocket: WebSocket, role: str, token: Optional[st
     except WebSocketDisconnect:
         logger.info("Client disconnected", user_id=user_id)
     finally:
-        if user_id:
+        if user_id and isinstance(user_id, str):
             await manager.disconnect_user(user_id)
 
 # ── Chat Handlers ────────────────────────────────────────────────────────────
 
+async def _handle_typing_indicator(websocket: WebSocket, msg: dict, user: dict, ws_manager: ConnectionManager):
+    target_user_id = msg.get("target_user_id")
+    if not target_user_id or not isinstance(target_user_id, str):
+        return
+    
+    typing_msg = {
+        "type": "typing",
+        "from_user_id": str(user.get("_id")),
+        "from_username": user.get("name", user.get("email", "Unknown")),
+        "target_user_id": target_user_id,
+        "timestamp": datetime.now(timezone.utc).isoformat()
+    }
+    await ws_manager.send_to_user(target_user_id, typing_msg)  # type: ignore
+
 async def _handle_chat_message(websocket: WebSocket, msg: dict, user: dict, ws_manager: ConnectionManager):
     target_user_id = msg.get("target_user_id")
     content = msg.get("content")
-    if not target_user_id or not content:
-        await websocket.send_text(json.dumps({"type": "error", "code": 4000, "message": "Missing fields"}))
+    if not target_user_id or not content or not isinstance(target_user_id, str):
+        await websocket.send_text(json.dumps({"type": "error", "code": 4000, "message": "Missing or invalid fields"}))
         return
     chat_msg = {
         "type": "chat_message",
-        "from_user_id": user.get("uid"),
-        "from_username": user.get("display_name", user.get("email", "Unknown")),
+        "from_user_id": str(user.get("_id")),
+        "from_username": user.get("name", user.get("email", "Unknown")),
         "from_role": user.get("role"),
         "target_user_id": target_user_id,
         "content": content,
         "timestamp": datetime.now(timezone.utc).isoformat()
     }
-    delivered = await ws_manager.send_to_user(target_user_id, chat_msg)
+    delivered = await ws_manager.send_to_user(target_user_id, chat_msg)  # type: ignore
     await websocket.send_text(json.dumps({"type": "message_sent", "target_user_id": target_user_id, "delivered": delivered, "timestamp": datetime.now(timezone.utc).isoformat()}))
 
 async def _handle_ai_chat(websocket: WebSocket, msg: dict, user: dict, ws_manager: ConnectionManager):
@@ -196,10 +226,10 @@ async def _handle_ai_chat(websocket: WebSocket, msg: dict, user: dict, ws_manage
     if not content:
         await websocket.send_text(json.dumps({"type": "error", "code": 4000, "message": "Content required"}))
         return
-    from services.ai_chat_service import ai_chat_service, ValidationError, AIChatServiceError
+    from services.ai_chat_service import ai_chat_service, ValidationError, AIChatServiceError  # type: ignore
     await websocket.send_text(json.dumps({"type": "ai_processing", "status": "processing", "timestamp": datetime.now(timezone.utc).isoformat()}))
     try:
-        response = await ai_chat_service.process_chat(message=content, user_id=user.get("uid"))
+        response = await ai_chat_service.process_chat(message=content, user_id=str(user.get("_id")))
         await websocket.send_text(json.dumps({
             "type": "ai_response",
             "reply": response.get("reply", ""),

@@ -3,13 +3,13 @@ Chat Routes for EntityEase
 REST endpoint for conversational AI chat.
 """
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, HTTPException  # type: ignore
+from pydantic import BaseModel, Field  # type: ignore
 from typing import Optional, Dict, Any
-from core.response import SuccessResponse
-from middleware.auth_middleware import get_current_user
-import structlog
-from services.ai_chat_service import ai_chat_service, ValidationError, AIChatServiceError
+from core.response import SuccessResponse  # type: ignore
+from middleware.auth_middleware import get_current_user  # type: ignore
+import structlog  # type: ignore
+from services.ai_chat_service import ai_chat_service, ValidationError, AIChatServiceError  # type: ignore
 
 logger = structlog.get_logger()
 router = APIRouter(tags=["Chat"])
@@ -29,6 +29,7 @@ class ChatResponse(BaseModel):
     reply: str
     icd_suggestions: list
     conversation_id: str
+    usage: Dict[str, bool] = Field(default_factory=dict)
     metadata: Dict[str, Any]
 
 
@@ -53,7 +54,8 @@ async def chat(request: ChatRequest, user: dict = Depends(get_current_user)):
     Returns:
         AI response with suggestions and metadata
     """
-    user_id = user.get("uid", "anonymous")
+    # Use MongoDB _id for consistent conversation history across REST and WS
+    user_id = str(user.get("_id", "anonymous"))
     
     try:
         logger.info(

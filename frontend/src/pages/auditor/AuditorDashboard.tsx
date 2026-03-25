@@ -1,61 +1,112 @@
-import { ShieldAlert, CheckCircle, Clock } from 'lucide-react';
+import { useEffect, useState, useCallback } from 'react';
+import { ShieldAlert, CheckCircle, Clock, RefreshCw } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
+import { dashboardApi, RoleDashboardStats } from '../../api/dashboardApi';
+import { auditApi } from '../../api/auditApi';
+import { ROLES } from '../../config/constants';
+import { Spinner } from '../../components/ui/Spinner';
 
 export const AuditorDashboard = () => {
   const { user } = useAuthStore();
+  const [stats, setStats] = useState<RoleDashboardStats | null>(null);
+  const [recentActivity, setRecentActivity] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+
+  const fetchData = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const [dashboardStats, reviews] = await Promise.all([
+        dashboardApi.getStats(ROLES.AUDITOR),
+        auditApi.getMyReviews()
+      ]);
+      setStats(dashboardStats);
+      setRecentActivity(reviews.slice(0, 5));
+    } catch (error) {
+      console.error('Failed to fetch auditor dashboard data:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+  if (isLoading && !stats) {
+    return (
+      <div className="flex h-[60vh] items-center justify-center">
+        <Spinner size="lg" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-display font-medium text-ivory tracking-wide">Auditor Dashboard</h1>
-        <p className="text-warm-gray mt-1 font-medium">Quality assurance and AI validation center</p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-display font-medium text-text-primary tracking-wide">Auditor Dashboard</h1>
+          <p className="text-text-secondary mt-1 font-medium">Quality assurance and AI validation center</p>
+        </div>
+        <button 
+          onClick={fetchData}
+          className="p-2 text-base-500 hover:text-text-primary transition-colors"
+          title="Refresh Dashboard"
+        >
+          <RefreshCw className={isLoading ? "h-5 w-5 animate-spin" : "h-5 w-5"} />
+        </button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-base-900 border border-base-800 p-6 flex flex-col items-center justify-center text-center">
-          <div className="h-16 w-16 mb-4 rounded-full border border-gold-500/20 bg-gold-500/10 text-gold-500 flex items-center justify-center">
+        <div className="bg-white border border-silver-medium p-8 flex flex-col items-center justify-center text-center shadow-sm border-t-2 border-t-gold-medium/30 transition-all hover:shadow-md">
+          <div className="h-16 w-16 mb-4 rounded-full border border-gold-medium/20 bg-gold-light text-gold-dark flex items-center justify-center shadow-inner">
             <Clock className="h-8 w-8" />
           </div>
-          <h3 className="text-4xl font-display font-bold text-ivory">42</h3>
-          <p className="text-sm font-bold tracking-widest text-base-500 uppercase mt-2">Notes in Queue</p>
+          <h3 className="text-4xl font-display font-bold text-text-primary">{stats?.pending_reviews || 0}</h3>
+          <p className="text-sm font-bold tracking-widest text-text-secondary uppercase mt-2">Notes in Queue</p>
         </div>
 
-        <div className="bg-base-900 border border-base-800 p-6 flex flex-col items-center justify-center text-center">
-          <div className="h-16 w-16 mb-4 rounded-full border border-clinical-rose/20 bg-clinical-rose/10 text-clinical-rose flex items-center justify-center">
+        <div className="bg-white border border-silver-medium p-8 flex flex-col items-center justify-center text-center shadow-sm border-t-2 border-t-gold-medium/30 transition-all hover:shadow-md">
+          <div className="h-16 w-16 mb-4 rounded-full border border-red-200 bg-red-50 text-red-600 flex items-center justify-center shadow-inner">
             <ShieldAlert className="h-8 w-8" />
           </div>
-          <h3 className="text-4xl font-display font-bold text-ivory">7</h3>
-          <p className="text-sm font-bold tracking-widest text-base-500 uppercase mt-2">Flagged Cases</p>
+          <h3 className="text-4xl font-display font-bold text-text-primary">{stats?.rejected || 0}</h3>
+          <p className="text-sm font-bold tracking-widest text-text-secondary uppercase mt-2">Flagged Cases</p>
         </div>
 
-        <div className="bg-base-900 border border-base-800 p-6 flex flex-col items-center justify-center text-center">
-          <div className="h-16 w-16 mb-4 rounded-full border border-clinical-teal/20 bg-clinical-teal/10 text-clinical-teal flex items-center justify-center">
+        <div className="bg-white border border-silver-medium p-8 flex flex-col items-center justify-center text-center shadow-sm border-t-2 border-t-gold-medium/30 transition-all hover:shadow-md">
+          <div className="h-16 w-16 mb-4 rounded-full border border-gold-medium/30 bg-gold-medium text-silver-dark flex items-center justify-center shadow-[0_0_15px_rgba(255,215,0,0.2)]">
             <CheckCircle className="h-8 w-8" />
           </div>
-          <h3 className="text-4xl font-display font-bold text-ivory">1,402</h3>
-          <p className="text-sm font-bold tracking-widest text-base-500 uppercase mt-2">Validated This Month</p>
+          <h3 className="text-4xl font-display font-bold text-text-primary">{stats?.approved || 0}</h3>
+          <p className="text-sm font-bold tracking-widest text-text-secondary uppercase mt-2">Validated Overall</p>
         </div>
       </div>
 
-      <div className="bg-base-900 border border-base-800 p-6">
-        <h2 className="text-sm font-bold tracking-widest text-base-500 uppercase pb-4 border-b border-base-800 mb-6">Recent Activity</h2>
+      <div className="bg-white border border-silver-medium p-6 shadow-sm">
+        <h2 className="text-sm font-bold tracking-widest text-gold-dark uppercase pb-4 border-b border-silver-medium mb-6">Recent Activity</h2>
         <div className="space-y-4">
-          {[
-            { action: 'Approved Note NT-9932', time: '10 mins ago' },
-            { action: 'Flagged Entity in Note NT-8841', time: '45 mins ago' },
-            { action: 'Corrected ICD Code on Note NT-8810', time: '2 hours ago' },
-            { action: 'Approved Note NT-7740', time: '3 hours ago' },
-          ].map((activity, i) => (
-            <div key={i} className="flex justify-between items-center py-2 border-b border-base-800/50 hover:bg-base-950/20 px-2 transition-colors">
-              <div className="flex items-center gap-3">
-                <span className="h-1.5 w-1.5 rounded-full bg-clinical-teal animate-pulse"></span>
-                <span className="text-sm text-ivory">{activity.action}</span>
+          {recentActivity.length > 0 ? (
+            recentActivity.map((activity, i) => (
+              <div key={i} className="flex justify-between items-center py-2 border-b border-silver-light hover:bg-gold-light/20 px-4 transition-colors">
+                <div className="flex items-center gap-3">
+                  <span className={`h-1.5 w-1.5 rounded-full ${activity.action === 'approve' ? 'bg-gold-medium shadow-[0_0_8px_rgba(255,215,0,0.5)]' : 'bg-red-500'}`}></span>
+                  <span className="text-sm text-text-primary">
+                    {activity.action === 'approve' ? 'Approved' : 'Flagged'} Note {activity.note_id?.slice(0, 8).toUpperCase() || 'N/A'}
+                  </span>
+                </div>
+                <span className="text-xs font-mono text-text-secondary tracking-tighter">
+                  {new Date(activity.created_at || Date.now()).toLocaleTimeString()}
+                </span>
               </div>
-              <span className="text-xs font-mono text-base-500">{activity.time}</span>
+            ))
+          ) : (
+            <div className="py-10 text-center text-sm text-text-secondary italic border border-dashed border-silver-medium rounded-none">
+              No recent audit activity found.
             </div>
-          ))}
+          )}
         </div>
       </div>
     </div>
   );
 };
+

@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { User, AuthState, UserRole } from '../types';
 import { auth } from '../config/firebase';
-import { signInWithEmailAndPassword, signOut, onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
+import { signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile, updatePassword, User as FirebaseUser } from 'firebase/auth';
 import { authApi } from '../api/authApi';
 import { ROLES } from '../config/constants';
 
@@ -11,6 +11,8 @@ interface AuthActions {
   logout: () => Promise<void>;
   setLoading: (isLoading: boolean) => void;
   initializeAuth: () => void;
+  updateUserProfile: (displayName: string) => Promise<void>;
+  updateUserPassword: (password: string) => Promise<void>;
 }
 
 /** Map a role string to a redirect path */
@@ -146,6 +148,35 @@ export const useAuthStore = create<AuthState & AuthActions>()(
             });
           }
         });
+      },
+
+      updateUserProfile: async (displayName: string) => {
+        set({ isLoading: true });
+        try {
+          if (auth.currentUser) {
+            await updateProfile(auth.currentUser, { displayName });
+            const currentUser = get().user;
+            if (currentUser) {
+              set({ user: { ...currentUser, name: displayName }, isLoading: false });
+            }
+          }
+        } catch (error) {
+          set({ isLoading: false });
+          throw error;
+        }
+      },
+
+      updateUserPassword: async (password: string) => {
+        set({ isLoading: true });
+        try {
+          if (auth.currentUser) {
+            await updatePassword(auth.currentUser, password);
+            set({ isLoading: false });
+          }
+        } catch (error) {
+          set({ isLoading: false });
+          throw error;
+        }
       },
     }),
     {

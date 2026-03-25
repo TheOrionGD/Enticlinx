@@ -109,7 +109,8 @@ prometheus.yml
 *.csv
 *.txt
 *.pdf
-
+.txt
+*.json
 # ===============================
 # CLAUDE / Agent artifacts
 # ===============================

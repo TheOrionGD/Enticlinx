@@ -282,3 +282,27 @@ async def get_audit_log_stats(
         "by_action": [{"action": a["_id"], "count": a["count"]} for a in action_stats],
         "daily_trend": [{"date": d["_id"], "count": d["count"]} for d in daily_stats]
     }
+async def generate_audit_export() -> str:
+    """Generate a CSV export of all audit logs."""
+    import csv
+    import io
+    import json
+    db = get_db()
+    cursor = db.audit_logs.find().sort("timestamp", -1)
+    logs = await cursor.to_list(length=10000)
+    
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["Timestamp", "User", "Role", "Action", "Resource", "Details"])
+    
+    for log in logs:
+        writer.writerow([
+            log.get("timestamp").isoformat() if isinstance(log.get("timestamp"), datetime) else log.get("timestamp"),
+            log.get("user"),
+            log.get("role"),
+            log.get("action"),
+            log.get("resource"),
+            json.dumps(log.get("details", {}))
+        ])
+    
+    return output.getvalue()

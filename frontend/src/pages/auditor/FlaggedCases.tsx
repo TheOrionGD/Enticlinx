@@ -1,77 +1,121 @@
+import React, { useEffect, useState } from 'react';
 import { ShieldAlert, AlertTriangle, ArrowRight } from 'lucide-react';
+import { auditApi, AuditReview } from '../../api/auditApi';
+import { Spinner } from '../../components/ui/Spinner';
+import { Link } from 'react-router-dom';
+import { EmptyState } from '../../components/ui/EmptyState';
 
 export const FlaggedCases = () => {
+  const [cases, setCases] = useState<AuditReview[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchCases = async () => {
+      try {
+        const data = await auditApi.getPendingReviews();
+        setCases(data);
+      } catch (error) {
+        console.error('Failed to fetch pending reviews', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchCases();
+  }, []);
+
+  const getRiskLevel = (confidence: number) => {
+    if (confidence < 0.5) return 'Critical';
+    if (confidence < 0.8) return 'High';
+    return 'Medium';
+  };
+
+  const criticalCount = cases.filter(c => getRiskLevel(c.average_confidence) === 'Critical').length;
+  const highCount = cases.filter(c => getRiskLevel(c.average_confidence) === 'High').length;
+  const mediumCount = cases.filter(c => getRiskLevel(c.average_confidence) === 'Medium').length;
+
   return (
     <div className="space-y-6">
       <div className="flex items-end justify-between">
         <div>
-          <h1 className="text-2xl font-display font-medium text-ivory tracking-wide">Flagged Cases</h1>
-          <p className="text-warm-gray mt-1 font-medium">Review and resolve high-risk or low-confidence medical notes</p>
+          <h1 className="text-2xl font-display font-medium text-text-primary tracking-wide">Flagged Cases</h1>
+          <p className="text-text-secondary mt-1 font-medium">Review and resolve high-risk or low-confidence medical notes</p>
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
          <div className="col-span-1 md:col-span-3 space-y-4">
-            {[
-              { id: 'NT-8824', clinician: 'Dr. Sarah Connor', reason: 'High-Risk Medication Mis-match', riskLevel: 'Critical', date: '21 Mar, 10:45' },
-              { id: 'NT-8812', clinician: 'Dr. Gregory House', reason: 'Low Confidence Entity Extraction (42%)', riskLevel: 'Medium', date: '20 Mar, 14:10' },
-              { id: 'NT-8790', clinician: 'Dr. John Watson', reason: 'ICD Code Conflict', riskLevel: 'High', date: '19 Mar, 11:25' },
-            ].map((caseItem, i) => (
-              <div key={i} className="bg-base-900 border border-base-800 p-5 hover:border-clinical-rose/50 transition-colors group flex items-start justify-between">
-                <div className="flex gap-6 items-start">
-                  <div className={`mt-1 h-10 w-10 flex items-center justify-center shrink-0 border ${
-                    caseItem.riskLevel === 'Critical' ? 'bg-clinical-rose/10 border-clinical-rose/30 text-clinical-rose' :
-                    caseItem.riskLevel === 'High' ? 'bg-clinical-amber/10 border-clinical-amber/30 text-clinical-amber' :
-                    'bg-gold-500/10 border-gold-500/30 text-gold-500'
-                  }`}>
-                    {caseItem.riskLevel === 'Critical' ? <ShieldAlert className="h-5 w-5" /> : <AlertTriangle className="h-5 w-5" />}
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-bold text-ivory mb-1">Note: {caseItem.id}</h3>
-                    <p className="text-sm text-clinical-rose font-bold mb-2">{caseItem.reason}</p>
-                    <div className="flex gap-4 text-xs font-bold tracking-widest text-base-500 uppercase">
-                      <span>Submitted by: <span className="text-ivory">{caseItem.clinician}</span></span>
-                      <span>•</span>
-                      <span>{caseItem.date}</span>
+            {isLoading ? (
+               <div className="flex justify-center p-12"><Spinner /></div>
+            ) : cases.length === 0 ? (
+               <EmptyState 
+                 icon={ShieldAlert}
+                 title="No Flagged Cases"
+                 description="Excellent work. There are currently no cases requiring manual review."
+               />
+            ) : (
+              cases.map((caseItem) => {
+                const riskLevel = getRiskLevel(caseItem.average_confidence);
+                const isCritical = riskLevel === 'Critical';
+                return (
+                  <div key={caseItem.id} className="bg-white border border-silver-medium p-5 hover:border-red-600/50 transition-colors group flex items-start justify-between">
+                    <div className="flex gap-6 items-start">
+                      <div className={`mt-1 h-10 w-10 flex items-center justify-center shrink-0 border ${
+                        isCritical ? 'bg-red-600/10 border-red-600/30 text-red-600' :
+                        riskLevel === 'High' ? 'bg-clinical-amber/10 border-clinical-amber/30 text-clinical-amber' :
+                        'bg-gold-500/10 border-gold-500/30 text-gold-500'
+                      }`}>
+                        {isCritical ? <ShieldAlert className="h-5 w-5" /> : <AlertTriangle className="h-5 w-5" />}
+                      </div>
+                      <div>
+                        <h3 className="text-lg font-bold text-text-primary mb-1">Note: {caseItem.note_id.substring(0, 8).toUpperCase()}</h3>
+                        <p className={`text-sm font-bold mb-2 ${isCritical ? 'text-red-600' : 'text-clinical-amber'}`}>
+                          {`Low Confidence Entity Extraction (${Math.round(caseItem.average_confidence * 100)}%)`}
+                        </p>
+                        <div className="flex gap-4 text-xs font-bold tracking-widest text-base-500 uppercase">
+                          <span>Submitted by: <span className="text-text-primary">{caseItem.note.created_by}</span></span>
+                          <span>•</span>
+                          <span>{new Date(caseItem.created_at).toLocaleDateString()}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex flex-col items-end gap-3">
+                      <span className={`px-2.5 py-1 text-[10px] font-bold tracking-widest uppercase border ${
+                         isCritical ? 'text-red-600 border-red-600/50' :
+                         riskLevel === 'High' ? 'text-clinical-amber border-clinical-amber/50' :
+                         'text-gold-500 border-gold-500/50'
+                      }`}>
+                        {riskLevel} RISK
+                      </span>
+                      <Link to={`/auditor/review/${caseItem.id}`} className="flex items-center gap-2 border border-silver-medium bg-silver-light text-base-400 px-4 py-1.5 font-bold tracking-widest text-xs uppercase hover:text-gold-500 hover:border-gold-500 transition-colors">
+                        Resolve <ArrowRight className="h-4 w-4" />
+                      </Link>
                     </div>
                   </div>
-                </div>
-                <div className="flex flex-col items-end gap-3">
-                  <span className={`px-2.5 py-1 text-[10px] font-bold tracking-widest uppercase border ${
-                     caseItem.riskLevel === 'Critical' ? 'text-clinical-rose border-clinical-rose/50' :
-                     caseItem.riskLevel === 'High' ? 'text-clinical-amber border-clinical-amber/50' :
-                     'text-gold-500 border-gold-500/50'
-                  }`}>
-                    {caseItem.riskLevel} RISK
-                  </span>
-                  <button className="flex items-center gap-2 border border-base-800 bg-base-950 text-base-400 px-4 py-1.5 font-bold tracking-widest text-xs uppercase hover:text-gold-500 hover:border-gold-500 transition-colors">
-                    Resolve <ArrowRight className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
+                );
+              })
+            )}
          </div>
 
-         <div className="col-span-1 border border-base-800 bg-base-900 p-6 h-fit sticky top-28">
-            <h3 className="text-sm font-bold tracking-widest text-ivory uppercase mb-6 flex items-center gap-2">
-              <ShieldAlert className="h-4 w-4 text-clinical-rose" />
+         <div className="col-span-1 border border-silver-medium bg-white p-6 h-fit sticky top-28">
+            <h3 className="text-sm font-bold tracking-widest text-text-primary uppercase mb-6 flex items-center gap-2">
+              <ShieldAlert className="h-4 w-4 text-red-600" />
               Flag Summary
             </h3>
             <div className="space-y-4">
-              <div className="flex justify-between items-center py-2 border-b border-base-800">
+              <div className="flex justify-between items-center py-2 border-b border-silver-medium">
                 <span className="text-xs font-bold tracking-widest text-base-500 uppercase">Critical</span>
-                <span className="text-sm font-display font-bold text-clinical-rose">12</span>
+                <span className="text-sm font-display font-bold text-red-600">{criticalCount}</span>
               </div>
-              <div className="flex justify-between items-center py-2 border-b border-base-800">
+              <div className="flex justify-between items-center py-2 border-b border-silver-medium">
                 <span className="text-xs font-bold tracking-widest text-base-500 uppercase">High</span>
-                <span className="text-sm font-display font-bold text-clinical-amber">8</span>
+                <span className="text-sm font-display font-bold text-clinical-amber">{highCount}</span>
               </div>
-              <div className="flex justify-between items-center py-2 border-b border-base-800">
+              <div className="flex justify-between items-center py-2 border-b border-silver-medium">
                 <span className="text-xs font-bold tracking-widest text-base-500 uppercase">Medium</span>
-                <span className="text-sm font-display font-bold text-gold-500">24</span>
+                <span className="text-sm font-display font-bold text-gold-500">{mediumCount}</span>
               </div>
             </div>
-            <button className="w-full mt-6 bg-base-950 border border-base-800 text-ivory px-4 py-2.5 font-bold tracking-widest text-xs uppercase hover:border-gold-500 hover:text-gold-500 transition-colors">
+            <button className="w-full mt-6 bg-silver-light border border-silver-medium text-text-primary px-4 py-2.5 font-bold tracking-widest text-xs uppercase hover:border-gold-500 hover:text-gold-500 transition-colors">
               Filter By Priority
             </button>
          </div>
@@ -79,3 +123,4 @@ export const FlaggedCases = () => {
     </div>
   );
 };
+

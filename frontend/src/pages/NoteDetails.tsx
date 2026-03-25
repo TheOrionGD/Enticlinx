@@ -39,7 +39,7 @@ export const NoteDetails = () => {
         title="Record Retrieval Failure"
         description={error.message || "The requested clinical record could not be synchronized."}
         action={
-          <Button onClick={() => navigate('/dashboard')}>
+          <Button onClick={() => navigate('/')}>
             Return to Repository
           </Button>
         }
@@ -54,7 +54,7 @@ export const NoteDetails = () => {
         title="Record Not Found"
         description="The clinical sequence ID does not match any active records in the repository."
         action={
-          <Button onClick={() => navigate('/dashboard')}>
+          <Button onClick={() => navigate('/')}>
             Return to Repository
           </Button>
         }
@@ -64,27 +64,28 @@ export const NoteDetails = () => {
 
   return (
     <div className="space-y-12">
-      <div className="flex items-end justify-between border-b border-base-800 pb-10">
-        <div className="flex items-center gap-8">
-          <Button variant="ghost" size="sm" onClick={() => navigate('/dashboard')} className="px-0 hover:bg-transparent text-base-700 hover:text-clinical-accent">
-            <ArrowLeft className="h-5 w-5" />
+      <div className="flex items-end justify-between border-b-4 border-silver-medium pb-12">
+        <div className="flex items-center gap-10">
+          <Button variant="ghost" size="sm" onClick={() => navigate('/')} className="px-0 hover:bg-transparent text-silver-dark hover:text-gold-dark transition-all">
+            <ArrowLeft className="h-6 w-6" />
           </Button>
           <div>
-            <h1 className="text-5xl font-display font-bold tracking-tight text-ivory uppercase">Analysis Core</h1>
-            <p className="mt-3 text-[10px] font-bold tracking-[0.3em] text-clinical-accent uppercase">
-              Sequence ID: {currentNote.id.split('-')[0]} • {new Date(currentNote.created_at).toLocaleString().toUpperCase()}
+            <h1 className="text-6xl font-display font-black tracking-tight text-text-primary uppercase leading-tight">Neural Intelligence Node</h1>
+            <p className="mt-4 text-[10px] font-black tracking-[0.4em] text-gold-dark uppercase flex items-center gap-3">
+              <span className="h-1.5 w-1.5 bg-gold-medium animate-pulse rounded-none" />
+              Sequence ID: {currentNote.id.split('-')[0]} // Synchronized At: {new Date(currentNote.created_at).toLocaleString().toUpperCase()}
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-6">
+        <div className="flex items-center gap-8">
           {currentNote.status === 'pending' && (
-            <Button size="lg" onClick={() => processNote(currentNote.id)} isLoading={isLoading} className="gap-4 min-w-[220px]">
-              <Brain className="h-4 w-4" />
-              Execute Extraction
+            <Button size="lg" onClick={() => processNote(currentNote.id)} isLoading={isLoading} className="gap-4 min-w-[260px] bg-gold-medium text-silver-dark hover:bg-gold-dark hover:text-white rounded-none font-black tracking-widest text-[11px] uppercase h-14 shadow-lg">
+              <Brain className="h-5 w-5" />
+              Initialize Analysis
             </Button>
           )}
           {currentNote.status === 'processed' && currentNote.confidence && (
-            <div className="bg-base-900 border border-base-800 px-8 py-3 rounded-none min-w-[220px] shadow-inner">
+            <div className="bg-white border-2 border-silver-medium px-10 py-4 rounded-none min-w-[260px] shadow-sm flex items-center justify-center">
               <ConfidenceMeter value={currentNote.confidence} />
             </div>
           )}
@@ -95,29 +96,29 @@ export const NoteDetails = () => {
         <motion.div 
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="flex items-center gap-6 bg-clinical-rose/10 border border-clinical-rose/20 p-6 rounded-none"
+          className="flex items-center gap-8 bg-red-50 border-2 border-red-200 p-8 rounded-none shadow-sm"
         >
-          <AlertCircle className="h-6 w-6 text-clinical-rose" />
+          <AlertCircle className="h-8 w-8 text-red-600" />
           <div className="flex-1">
-            <p className="text-[10px] font-bold text-clinical-rose uppercase tracking-[0.2em]">Neural Engine Failure</p>
-            <p className="text-[12px] text-clinical-rose/80 font-medium mt-1 uppercase">{error.message}</p>
+            <p className="text-[10px] font-black text-red-700 uppercase tracking-[0.3em]">Core Intelligence Breach</p>
+            <p className="text-[13px] text-red-600 font-bold mt-2 uppercase tracking-wide">{error.message}</p>
           </div>
-          <button onClick={clearError} className="text-[10px] font-bold text-clinical-rose uppercase tracking-widest hover:underline">Dismiss</button>
+          <button onClick={clearError} className="px-6 py-3 border-2 border-red-300 text-[10px] font-black text-red-700 uppercase tracking-widest hover:bg-red-600 hover:text-white transition-all">Dismiss Warning</button>
         </motion.div>
       )}
 
       <div className="grid grid-cols-1 gap-12 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-10">
-          <Card className="p-12 shadow-2xl relative overflow-hidden panel-clinical">
-            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-clinical-accent/20 to-transparent" />
-            <div className="flex items-center justify-between mb-10">
-              <div className="flex items-center gap-3">
-                <div className="h-1.5 w-1.5 bg-clinical-accent clinical-glow neural-activity" />
-                <h3 className="text-[11px] font-bold text-base-700 uppercase tracking-[0.4em]">Clinical Narrative Stream</h3>
+          <Card className="p-16 border-2 border-silver-medium shadow-[0_32px_64px_-12px_rgba(0,0,0,0.1)] rounded-none relative overflow-hidden bg-white">
+            <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-gold-medium/0 via-gold-medium to-gold-medium/0" />
+            <div className="flex items-center justify-between mb-12">
+              <div className="flex items-center gap-4">
+                <div className="h-2 w-2 bg-gold-medium animate-pulse shadow-[0_0_12px_#ffd700]" />
+                <h3 className="text-[11px] font-black text-silver-dark uppercase tracking-[0.5em]">Patient Intelligence Stream</h3>
               </div>
-              <Badge variant={currentNote.status}>{currentNote.status.toUpperCase()}</Badge>
+              <Badge variant={currentNote.status} className="px-4 py-1.5 border-2 font-black tracking-widest text-[10px]">{currentNote.status.toUpperCase()}</Badge>
             </div>
-            <div className="text-2xl leading-[2] text-ivory font-light selection:bg-clinical-accent/20">
+            <div className="text-3xl leading-[2.2] text-text-primary font-medium selection:bg-gold-light/40">
               <EntityHighlighter 
                 text={currentNote.content} 
                 entities={currentEntities} 
@@ -128,7 +129,7 @@ export const NoteDetails = () => {
           </Card>
 
           {currentNote.status === 'processed' && currentEntities.length === 0 && (
-            <div className="p-16 text-center text-base-800 border-2 border-dashed border-base-800 rounded-none bg-base-900/20">
+            <div className="p-16 text-center text-silver-medium border-2 border-dashed border-silver-medium rounded-none bg-white/20">
               <Inbox className="h-10 w-10 mx-auto mb-6 opacity-10" />
               <p className="text-[11px] font-bold tracking-[0.3em] uppercase">Zero Clinical Entities Identified in Current Sequence</p>
             </div>
@@ -148,39 +149,39 @@ export const NoteDetails = () => {
                 <ExplainabilityPanel entity={selectedEntity} />
               </motion.div>
             ) : (
-              <div className="flex h-[500px] flex-col items-center justify-center p-12 text-center border-2 border-dashed border-base-800 rounded-none bg-base-900/10">
-                <Activity className="mb-8 h-12 w-12 text-base-800 opacity-10 neural-activity" />
-                <p className="text-[11px] font-bold tracking-[0.25em] text-base-700 uppercase leading-relaxed">
-                  Awaiting Entity Selection<br />
-                  <span className="text-[9px] opacity-50">Select highlighted text for neural analysis</span>
+              <div className="flex h-[550px] flex-col items-center justify-center p-16 text-center border-2 border-dashed border-silver-medium rounded-none bg-silver-light/20">
+                <Activity className="mb-10 h-16 w-16 text-silver-medium animate-pulse" />
+                <p className="text-[12px] font-black tracking-[0.3em] text-silver-dark uppercase leading-relaxed">
+                  Initializing Probe...<br />
+                  <span className="text-[10px] text-gold-dark mt-4 block">Select intelligence node for deep analysis</span>
                 </p>
               </div>
             )}
           </AnimatePresence>
 
           {currentNote.status === 'processed' && (
-            <Card className="p-8 border-base-800 bg-base-900/30 panel-clinical">
-              <div className="flex items-center gap-4 mb-6">
-                <div className="h-2 w-2 bg-clinical-accent clinical-glow" />
-                <p className="text-[10px] font-bold tracking-[0.3em] text-clinical-accent uppercase">Analysis Metadata</p>
+            <Card className="p-10 border-2 border-silver-medium bg-white rounded-none shadow-sm">
+              <div className="flex items-center gap-5 mb-8">
+                <div className="h-2.5 w-2.5 bg-gold-medium shadow-[0_0_10px_#ffd700]" />
+                <p className="text-[11px] font-black tracking-[0.4em] text-gold-dark uppercase">Node Metadata</p>
               </div>
-              <div className="space-y-5">
-                <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-[0.2em]">
-                  <span className="text-base-700">Model Version</span>
-                  <span className="text-ivory bg-base-800 px-2 py-0.5 rounded-none">v1-Neural-Engine</span>
+              <div className="space-y-6">
+                <div className="flex justify-between items-center text-[11px] font-black uppercase tracking-[0.2em]">
+                  <span className="text-silver-dark">Core Engine</span>
+                  <span className="text-text-primary bg-silver-light px-3 py-1 border border-silver-medium">v2.4-GOLD</span>
                 </div>
-                <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-[0.2em]">
-                  <span className="text-base-700">Processed At</span>
-                  <span className="text-warm-gray">{currentNote.processedAt ? new Date(currentNote.processedAt).toLocaleString().toUpperCase() : 'N/A'}</span>
+                <div className="flex justify-between items-center text-[10px] font-black uppercase tracking-[0.2em]">
+                  <span className="text-silver-dark">Processed</span>
+                  <span className="text-text-primary">{currentNote.processedAt ? new Date(currentNote.processedAt).toLocaleString().toUpperCase() : 'QUEUED'}</span>
                 </div>
-                <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-[0.2em]">
-                  <span className="text-base-700">Entity Count</span>
-                  <span className="text-clinical-accent">{currentEntities.length} Identified</span>
+                <div className="flex justify-between items-center text-[10px] font-black uppercase tracking-[0.2em]">
+                  <span className="text-silver-dark">Extraction Density</span>
+                  <span className="text-gold-dark">{currentEntities.length} Positive Matches</span>
                 </div>
-                <div className="pt-4 border-t border-base-800">
-                  <div className="flex justify-between items-center text-[9px] font-bold uppercase tracking-[0.2em] text-base-800">
-                    <span>Node ID</span>
-                    <span>842-AX-9-PRO</span>
+                <div className="pt-6 border-t-2 border-silver-light">
+                  <div className="flex justify-between items-center text-[9px] font-black uppercase tracking-[0.4em] text-silver-dark opacity-50">
+                    <span>Synchronicity Index</span>
+                    <span>842-AX-9-GOLD</span>
                   </div>
                 </div>
               </div>
@@ -191,3 +192,4 @@ export const NoteDetails = () => {
     </div>
   );
 };
+

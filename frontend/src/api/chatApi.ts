@@ -7,7 +7,7 @@ export const chatApi = {
    * Calls ML_core: HANService + BioBERTService + ICDEngine (logged in response.usage)
    */
   async sendMessage(message: string): Promise<ChatResponse> {
-    const response = await apiClient.post<ChatResponse>('/api/v1/chat', {
+    const response = await apiClient.post<ChatResponse>('/chat', {
       message
     } as ChatRequest);
     return response.data;

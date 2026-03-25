@@ -11,7 +11,7 @@ from middleware.error_handler import global_exception_handler
 from middleware.rate_limiter import RateLimiterMiddleware
 from core.exceptions import EntityEaseException
 
-from routes import audit, health, auth, notes, extraction, dashboard, admin, chat, jobs, ws, analytics, icd
+from routes import audit, health, auth, notes, extraction, dashboard, admin, chat, jobs, ws, analytics, icd, upload, settings as settings_router
 from utils.metrics import get_metrics_response
 
 logger = structlog.get_logger()
@@ -40,6 +40,11 @@ async def lifespan(app: FastAPI):
         # Initialize Gemini client for AI chat
         from services.gemini_service import ensure_gemini_initialized
         await ensure_gemini_initialized()
+        
+        # Initialize the clinical entity extraction pipeline
+        from services.ai_pipeline import ensure_pipeline_initialized
+        await ensure_pipeline_initialized()
+        
         logger.info("AI services initialized successfully")
     except Exception as e:
         logger.warning(
@@ -100,6 +105,8 @@ app.include_router(admin.router, prefix="/api/v1/admin", tags=["Admin"])
 app.include_router(audit.router, prefix="/api/v1/audit", tags=["Audit"])
 app.include_router(chat.router, prefix="/api/v1/chat", tags=["Chat"])
 app.include_router(icd.router, prefix="/api/v1/icd", tags=["ICD"])
+app.include_router(upload.router, prefix="/api/v1/upload", tags=["Upload"])
+app.include_router(settings_router.router, prefix="/api/v1/settings", tags=["Settings"])
 
 app.include_router(ws.router, prefix="/api/v1/ws", tags=["WebSocket"])
 app.include_router(analytics.router, prefix="/api/v1", tags=["Analytics"])

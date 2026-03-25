@@ -29,7 +29,8 @@ class ExtractionInDB(BaseModel):
     confidence_scores: List[float] = Field(default_factory=list)
     user_corrections: Optional[Dict[str, str]] = None  # code: corrected_code
     audit_status: str = Field(default="pending")  # pending, approved, rejected, edited
-    audit_history: List[Dict] = Field(default_factory=list)  # [{"user_id": str, "action": str, "timestamp": datetime, "corrections": dict}]
+    audit_history: List[Dict] = Field(default_factory=list)
+    entity_reviews: List[Dict] = Field(default_factory=list)  # [{"index": int, "action": str, "timestamp": datetime}]
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -43,6 +44,7 @@ class ExtractionResponse(BaseModel):
     requires_review: bool
     audit_status: str
     audit_history: List[Dict]
+    entity_reviews: List[Dict] = Field(default_factory=list)
     created_at: datetime
     
     # Dataset collection fields

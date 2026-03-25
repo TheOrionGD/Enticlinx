@@ -52,7 +52,9 @@ interface NoteState {
   fetchNotes: () => Promise<void>;
   fetchNote: (id: string) => Promise<void>;
   addNote: (title: string, content: string, patient_name?: string) => Promise<ClinicalNote>;
+  uploadNoteFile: (file: File) => Promise<void>;
   processNote: (id: string) => Promise<void>;
+  reviewEntity: (extractionId: string, entityIndex: number, action: 'approve' | 'reject') => Promise<void>;
   clearError: () => void;
 }
 
@@ -109,6 +111,55 @@ export const useNoteStore = create<NoteState>((set, get) => ({
       throw err;
     } finally {
       set({ isLoading: false });
+    }
+  },
+
+  uploadNoteFile: async (file: File) => {
+    set({ isLoading: true, error: null });
+    try {
+      const response = await extractionApi.uploadFile(file);
+      if (response.success && response.data) {
+        set({ notes: [response.data, ...get().notes] });
+        useToastStore.getState().addToast({
+          type: 'success',
+          title: 'File Uploaded',
+          message: `Case ${response.data.id} created from ${file.name}`,
+        });
+      }
+    } catch (err) {
+      const error = err as ApiError;
+      set({ error });
+      useToastStore.getState().addToast({
+        type: 'error',
+        title: 'Upload Failed',
+        message: error.message,
+      });
+    } finally {
+      set({ isLoading: false });
+    }
+  },
+
+  reviewEntity: async (extractionId: string, entityIndex: number, action: 'approve' | 'reject') => {
+    try {
+      await extractionApi.performReview(extractionId, { action, entityIndex });
+      
+      // Update local state if this is the current note's extraction
+      const currentNote = get().currentNote;
+      // Note: we might need a better way to link extractionId to currentNote if not already there
+      // For now, just show toast and let the user know it's saved.
+      
+      useToastStore.getState().addToast({
+        type: 'success',
+        title: action === 'approve' ? 'Suggestion Accepted' : 'Suggestion Rejected',
+        message: 'Your feedback has been saved.',
+      });
+    } catch (err) {
+      const error = err as ApiError;
+      useToastStore.getState().addToast({
+        type: 'error',
+        title: 'Review Failed',
+        message: error.message,
+      });
     }
   },
 

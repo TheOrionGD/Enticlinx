@@ -3,24 +3,24 @@ import { persist } from 'zustand/middleware';
 
 /**
  * QuickChat Store - Zustand store for Quick Chat module state management
- * Manages panel open/close state, active tab, and unread message counts
+ * Manages panel open/close state and AI chat state
  */
 interface QuickChatState {
   isOpen: boolean;
-  activeTab: 'ai' | 'user';
+  activeTab: 'ai';
   unreadCounts: {
     ai: number;
-    user: number;
   };
+  isAIReady: boolean;
 }
 
 interface QuickChatActions {
   toggle: () => void;
   open: () => void;
   close: () => void;
-  setActiveTab: (tab: 'ai' | 'user') => void;
-  incrementUnread: (tab: 'ai' | 'user') => void;
-  clearUnread: (tab: 'ai' | 'user') => void;
+  incrementUnread: () => void;
+  clearUnread: () => void;
+  setAIReady: (ready: boolean) => void;
   resetAll: () => void;
 }
 
@@ -30,7 +30,8 @@ export const useQuickChatStore = create<QuickChatState & QuickChatActions>()(
       // Initial state
       isOpen: false,
       activeTab: 'ai',
-      unreadCounts: { ai: 0, user: 0 },
+      unreadCounts: { ai: 0 },
+      isAIReady: false,
 
       // Actions
       toggle: () => set((state) => ({ 
@@ -41,41 +42,33 @@ export const useQuickChatStore = create<QuickChatState & QuickChatActions>()(
 
       close: () => set({ isOpen: false }),
 
-      setActiveTab: (tab) => set({ 
-        activeTab: tab,
-        // Clear unread for the tab being activated
-        unreadCounts: {
-          ...get().unreadCounts,
-          [tab]: 0
-        }
-      }),
-
-      incrementUnread: (tab) => set((state) => ({
+      incrementUnread: () => set((state) => ({
         unreadCounts: {
           ...state.unreadCounts,
-          [tab]: state.unreadCounts[tab] + 1
+          ai: state.unreadCounts.ai + 1
         }
       })),
 
-      clearUnread: (tab) => set((state) => ({
+      clearUnread: () => set((state) => ({
         unreadCounts: {
           ...state.unreadCounts,
-          [tab]: 0
+          ai: 0
         }
       })),
+      
+      setAIReady: (ready: boolean) => set({ isAIReady: ready }),
 
       resetAll: () => set({
         isOpen: false,
         activeTab: 'ai',
-        unreadCounts: { ai: 0, user: 0 }
+        unreadCounts: { ai: 0 },
+        isAIReady: false
       }),
     }),
     {
       name: 'quickchat-storage',
       partialize: (state) => ({ 
         isOpen: state.isOpen,
-        activeTab: state.activeTab,
-        // Note: unreadCounts intentionally NOT persisted - session-only
       }),
     }
   )

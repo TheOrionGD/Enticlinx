@@ -164,6 +164,14 @@ const router = createBrowserRouter([
         ),
       },
       {
+        path: '/auditor/review/:id',
+        element: (
+          <RoleGuard allowedRoles={[ROLES.AUDITOR]}>
+            <ExtractionReview />
+          </RoleGuard>
+        ),
+      },
+      {
         path: '/auditor/flagged',
         element: (
           <RoleGuard allowedRoles={[ROLES.AUDITOR]}>
@@ -220,3 +228,4 @@ const router = createBrowserRouter([
 export default function AppRouter() {
   return <RouterProvider router={router} />;
 }
+

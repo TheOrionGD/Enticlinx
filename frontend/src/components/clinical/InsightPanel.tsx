@@ -50,15 +50,15 @@ export const InsightPanel = ({ noteContent }: InsightPanelProps) => {
   }, [noteContent]);
 
   return (
-    <div className="col-span-1 border border-base-800 bg-base-900 flex flex-col h-full sticky top-28">
-      <div className="p-4 border-b border-base-800 flex items-center justify-between shrink-0">
-        <h3 className="text-sm font-bold tracking-widest text-ivory uppercase flex items-center gap-2">
+    <div className="col-span-1 border border-silver-medium bg-white flex flex-col h-full sticky top-28">
+      <div className="p-4 border-b border-silver-medium flex items-center justify-between shrink-0">
+        <h3 className="text-sm font-bold tracking-widest text-text-primary uppercase flex items-center gap-2">
           <Brain className="h-4 w-4 text-gold-500" />
           Predictive Insights
         </h3>
         <span className="flex h-2 w-2 relative">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-clinical-teal opacity-75"></span>
-          <span className="relative inline-flex rounded-full h-2 w-2 bg-clinical-teal"></span>
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-gold-dark opacity-75"></span>
+          <span className="relative inline-flex rounded-full h-2 w-2 bg-gold-dark"></span>
         </span>
       </div>
 
@@ -78,27 +78,27 @@ export const InsightPanel = ({ noteContent }: InsightPanelProps) => {
                 exit={{ opacity: 0, scale: 0.95 }}
                 key={insight.id}
                 className={`p-4 border ${
-                  insight.type === 'interaction' ? 'bg-clinical-rose/5 border-clinical-rose/30' :
+                  insight.type === 'interaction' ? 'bg-red-600/5 border-red-600/30' :
                   insight.type === 'gap' ? 'bg-clinical-amber/5 border-clinical-amber/30' :
-                  'bg-base-950 border-base-800'
+                  'bg-silver-light border-silver-medium'
                 }`}
               >
                 <div className="flex items-start gap-3">
-                  {insight.type === 'interaction' && <AlertTriangle className="h-4 w-4 mt-0.5 text-clinical-rose shrink-0" />}
+                  {insight.type === 'interaction' && <AlertTriangle className="h-4 w-4 mt-0.5 text-red-600 shrink-0" />}
                   {insight.type === 'gap' && <Info className="h-4 w-4 mt-0.5 text-clinical-amber shrink-0" />}
                   {insight.type === 'suggestion' && <Zap className="h-4 w-4 mt-0.5 text-gold-500 shrink-0" />}
                   <div>
                      <h4 className={`text-xs font-bold tracking-wide uppercase mb-1 ${
-                        insight.type === 'interaction' ? 'text-clinical-rose' :
+                        insight.type === 'interaction' ? 'text-red-600' :
                         insight.type === 'gap' ? 'text-clinical-amber' :
                         'text-gold-500'
                      }`}>
                        {insight.title}
                      </h4>
-                     <p className="text-xs leading-relaxed text-ivory">{insight.text}</p>
+                     <p className="text-xs leading-relaxed text-text-primary">{insight.text}</p>
                      
                      <div className="mt-3 flex gap-2">
-                        <button className="bg-base-900 border border-base-800 text-base-400 px-3 py-1 text-[10px] font-bold uppercase tracking-widest hover:text-ivory transition-colors">Dismiss</button>
+                        <button className="bg-white border border-silver-medium text-base-400 px-3 py-1 text-[10px] font-bold uppercase tracking-widest hover:text-text-primary transition-colors">Dismiss</button>
                         {insight.type === 'gap' && (
                           <button className="bg-clinical-amber/10 border border-clinical-amber/50 text-clinical-amber px-3 py-1 text-[10px] font-bold uppercase tracking-widest hover:bg-clinical-amber/20 transition-colors">Add to Plan</button>
                         )}
@@ -113,3 +113,4 @@ export const InsightPanel = ({ noteContent }: InsightPanelProps) => {
     </div>
   );
 };
+

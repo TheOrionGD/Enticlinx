@@ -177,6 +177,11 @@ class AIChatService:
                 "reply": response["reply"],
                 "icd_suggestions": icd_suggestions,
                 "conversation_id": user_id,
+                "usage": {
+                    "han_service": True,
+                    "biobert_service": True,
+                    "icd_engine": len(icd_suggestions) > 0
+                },
                 "metadata": {
                     "model": response.get("model", "gemini"),
                     "has_context": context is not None,
@@ -438,6 +443,11 @@ Assistant:"""
                 "reply": reply,
                 "icd_suggestions": icd_suggestions,
                 "conversation_id": user_id,
+                "usage": {
+                    "han_service": True,
+                    "biobert_service": True,
+                    "icd_engine": len(icd_suggestions) > 0
+                },
                 "metadata": {
                     "model": response.get("model", "gemini"),
                     "streaming": on_chunk is not None

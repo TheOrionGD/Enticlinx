@@ -2,97 +2,107 @@
 @import "tailwindcss";
 
 @theme {
-  /* EntityEase Proprietary Clinical Color System */
-  --color-base-950: #080809;
-  --color-base-900: #0E0E0F;
-  --color-base-800: #141416;
-  --color-base-700: #1C1C1E;
-  --color-base-600: #2C2C2E;
-  --color-base-500: #3A3A3C;
+  /* Silver & Gold Professional Palette */
+  --color-silver-light: #f5f5f5;
+  --color-silver-medium: #c0c0c0;
+  --color-silver-dark: #8c8c8c;
+  --color-gold-light: #fff8dc;
+  --color-gold-medium: #ffd700;
+  --color-gold-dark: #b8860b;
   
-  /* Semantic Accents - Muted & Systematic */
-  --color-clinical-rose: #8E4B52;     /* Problem */
-  --color-clinical-amber: #8E704B;    /* Symptom */
-  --color-clinical-slate: #5A6A7A;    /* Medication */
-  --color-clinical-teal: #4B8E85;     /* Procedure */
-  --color-clinical-violet: #6A5A8E;   /* Anatomy */
-  
-  --color-clinical-accent: #4B6A8E;   /* Primary Action / Focus */
-  
-  --color-ivory: #E5E5E0;
-  --color-warm-gray: #7C7C76;
+  --color-text-primary: #333333;
+  --color-text-secondary: #666666;
 
+  /* Semantic Mappings - Unified Architecture */
+  --color-base-950: var(--color-silver-light);
+  --color-base-900: #ffffff;
+  --color-base-800: var(--color-silver-medium);
+  --color-base-700: var(--color-silver-dark);
+  --color-base-600: var(--color-text-secondary);
+  --color-base-500: var(--color-text-primary);
+  
+  --color-ivory: var(--color-text-primary);
+  --color-warm-gray: var(--color-text-secondary);
+
+  /* Mapping legacy clinical tokens to the Gold Era */
+  --color-clinical-accent: var(--color-gold-medium);
+  --color-clinical-teal: var(--color-gold-dark);
+  --color-clinical-amber: var(--color-gold-light);
+  --color-clinical-rose: #dc2626; /* Strict error red for high-end professional feel */
+  --color-clinical-violet: var(--color-gold-dark);
+  --color-clinical-slate: var(--color-silver-dark);
+  
   /* Gold tones — used in sidebar/topbar active indicators */
-  --color-gold-400: #C9A84C;
-  --color-gold-500: #B8973C;
-  --color-gold-600: #9C7B28;
+  --color-gold-400: var(--color-gold-medium);
+  --color-gold-500: var(--color-gold-medium);
+  --color-gold-600: var(--color-gold-dark);
 
   /* Typography */
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Outfit", sans-serif;
 
-  /* Spacing & Radii - Strict 8px System */
-  --radius-panel: 2px;
-  --radius-element: 1px;
+  /* Spacing & Radii - Strict Professional System */
+  --radius-panel: 0px;   /* Shift to sharp edges for premium feel */
+  --radius-element: 0px;
 }
 
 @layer base {
   body {
-    @apply bg-base-950 text-ivory antialiased font-sans selection:bg-clinical-accent/20 overflow-x-hidden;
+    @apply bg-white text-text-primary antialiased font-sans selection:bg-gold-light overflow-x-hidden;
   }
   
   h1, h2, h3, h4, h5, h6 {
-    @apply font-display tracking-tight font-medium;
+    @apply font-display tracking-tight font-black uppercase;
   }
 
   /* Strict focus states */
   *:focus-visible {
-    @apply outline-none ring-1 ring-clinical-accent/50;
+    @apply outline-none ring-2 ring-gold-medium/50;
   }
 }
 
 @layer components {
   .panel-clinical {
-    @apply bg-base-900 border border-base-800 rounded-panel shadow-[0_4px_24px_rgba(0,0,0,0.4)];
+    @apply bg-white border-2 border-silver-medium rounded-none shadow-[0_32px_64px_-12px_rgba(0,0,0,0.1)];
   }
   
   .clinical-glow {
-    @apply shadow-[0_0_15px_rgba(75,106,142,0.05)];
+    @apply shadow-[0_0_20px_rgba(255,215,0,0.15)];
   }
 
   .neural-activity {
-    animation: neural-pulse 6s ease-in-out infinite;
+    animation: gold-pulse 4s ease-in-out infinite;
   }
 
-  @keyframes neural-pulse {
-    0%, 100% { opacity: 0.8; }
-    50% { opacity: 0.4; }
+  @keyframes gold-pulse {
+    0%, 100% { opacity: 1; filter: brightness(1); }
+    50% { opacity: 0.7; filter: brightness(1.2); }
   }
 }
 
-/* Custom Scrollbar - Hospital Grade Minimalist */
+/* Custom Scrollbar - High-End Professional */
 ::-webkit-scrollbar {
-  width: 4px;
-  height: 4px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  @apply bg-base-950;
+  @apply bg-silver-light;
 }
 
 ::-webkit-scrollbar-thumb {
-  @apply bg-base-700 rounded-none hover:bg-base-600 transition-colors;
+  @apply bg-silver-medium rounded-none hover:bg-gold-medium transition-colors;
 }
 
-/* Neural Scanline Effect - Extremely Subtle */
+/* Scanline Effect - Gold Hint */
 .scanline {
   width: 100%;
-  height: 2px;
+  height: 4px;
   z-index: 50;
-  background: rgba(75, 106, 142, 0.03);
+  background: linear-gradient(to bottom, transparent, rgba(255, 215, 0, 0.05), transparent);
   position: absolute;
   top: 0;
-  animation: scanline-move 12s linear infinite;
+  animation: scanline-move 15s linear infinite;
 }
 
 @keyframes scanline-move {

@@ -329,9 +329,9 @@ async def _create_notes_indexes(db: AsyncIOMotorDatabase) -> None:
     """Create indexes for notes collection."""
     logger.info("Creating indexes for 'notes' collection...")
     
-    # created_by (user reference)
-    await _ensure_index_safe(db.notes, [("created_by", 1)], background=True)
-    logger.info("Verified/Created: notes.created_by")
+    # user_id (user reference)
+    await _ensure_index_safe(db.notes, [("user_id", 1)], background=True)
+    logger.info("Verified/Created: notes.user_id")
     
     # extraction_status: Status-based queries
     await _ensure_index_safe(db.notes, [("extraction_status", 1)], background=True)

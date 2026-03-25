@@ -23,7 +23,7 @@ export interface ChatResponse {
  * WebSocket Message Types for User Chat
  */
 export interface WSMessage {
-  type: 'chat_message' | 'connected' | 'pong' | 'error' | 'audit_update' | 'extraction_complete';
+  type: 'chat_message' | 'connected' | 'pong' | 'error' | 'audit_update' | 'extraction_complete' | 'typing';
   from_user_id?: string;
   from_username?: string;
   target_user_id?: string;

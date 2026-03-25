@@ -17,7 +17,7 @@ async def get_analytics_data(role: str, days: int = 30, user_id: str = None) -> 
     base_match = {"created_at": {"$gte": start_date, "$lt": end_date}}
     
     if role == "admin":
-        return await _get_admin_analytics(db, start_date, end_date)
+        return await _get_admin_analytics(db, start_date, end_date, days)
     
     elif role == "auditor":
         return await _get_auditor_analytics(db, base_match, user_id)
@@ -27,7 +27,7 @@ async def get_analytics_data(role: str, days: int = 30, user_id: str = None) -> 
     
     raise ValueError(f"Unsupported role: {role}")
 
-async def _get_admin_analytics(db, start_date, end_date) -> Dict[str, Any]:
+async def _get_admin_analytics(db, start_date, end_date, days: int) -> Dict[str, Any]:
     # Notes per day
     notes_pipeline = [
         {"$match": {"created_at": {"$gte": start_date, "$lt": end_date}}},
@@ -51,13 +51,31 @@ async def _get_admin_analytics(db, start_date, end_date) -> Dict[str, Any]:
     rejection_rate = await db.extractions.count_documents({"audit_status": "rejected"})
     total_extractions = await db.extractions.count_documents({})
     
+    # Top clinicians (last 30 days)
+    clinician_pipeline = [
+        {"$match": {"created_at": {"$gte": start_date, "$lt": end_date}}},
+        {"$group": {"_id": "$created_by", "count": {"$sum": 1}}},
+        {"$sort": {"count": -1}},
+        {"$limit": 5}
+    ]
+    top_clinicians_raw = await db.notes.aggregate(clinician_pipeline).to_list(length=5)
+    
+    top_clinicians = []
+    for item in top_clinicians_raw:
+        user = await db.users.find_one({"uid": item["_id"]} if item["_id"] else {"uid": ""}, {"name": 1, "email": 1})
+        top_clinicians.append({
+            "name": user["name"] if user and user.get("name") else (user["email"] if user else item["_id"] or "System"),
+            "count": item["count"]
+        })
+
     return {
         "notes_per_day": notes_per_day,
         "api_usage": api_usage,
         "total_users": total_users,
         "total_extractions": total_extractions,
         "rejection_rate": rejection_rate,
-        "avg_daily_notes": sum(d["count"] for d in notes_per_day) / len(notes_per_day) if notes_per_day else 0
+        "avg_daily_notes": sum(d["count"] for d in notes_per_day) / len(notes_per_day) if notes_per_day else 0,
+        "top_clinicians": top_clinicians
     }
 
 async def _get_auditor_analytics(db, base_match: Dict, user_id: str = None) -> Dict[str, Any]:

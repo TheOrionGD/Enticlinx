@@ -41,7 +41,7 @@ export const DepartmentBottleneckMap = () => {
 
   if (loading) {
     return (
-      <div className="bg-base-900 border border-base-800 p-6 h-[400px] flex items-center justify-center">
+      <div className="bg-white border border-silver-medium p-6 h-[400px] flex items-center justify-center">
         <div className="text-base-500 animate-pulse">Loading live data...</div>
       </div>
     );
@@ -49,8 +49,8 @@ export const DepartmentBottleneckMap = () => {
 
   if (error) {
     return (
-      <div className="bg-base-900 border border-base-800 p-6 h-[400px] flex items-center justify-center">
-        <div className="text-clinical-rose text-sm">{error}</div>
+      <div className="bg-white border border-silver-medium p-6 h-[400px] flex items-center justify-center">
+        <div className="text-red-600 text-sm">{error}</div>
       </div>
     );
   }
@@ -64,16 +64,16 @@ export const DepartmentBottleneckMap = () => {
   ));
 
   return (
-    <div className="bg-base-900 border border-base-800 p-6 h-[400px]">
+    <div className="bg-white border border-silver-medium p-6 h-[400px]">
       <div className="mb-6 flex justify-between items-start">
          <div>
-            <h3 className="text-sm font-bold tracking-widest text-ivory uppercase">Validation Queue Density</h3>
+            <h3 className="text-sm font-bold tracking-widest text-text-primary uppercase">Validation Queue Density</h3>
             <p className="text-[10px] text-base-500 font-bold uppercase tracking-widest mt-1">
               Live from Backend - {departments.length} Departments
             </p>
          </div>
-         <span className="text-[10px] font-bold tracking-widest text-clinical-rose uppercase border border-clinical-rose/30 bg-clinical-rose/10 px-2 py-1 flex items-center gap-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-clinical-rose animate-pulse"></span>
+         <span className="text-[10px] font-bold tracking-widest text-red-600 uppercase border border-red-600/30 bg-red-600/10 px-2 py-1 flex items-center gap-2">
+            <span className="h-1.5 w-1.5 rounded-full bg-red-600 animate-pulse"></span>
             Live Backend Data
          </span>
       </div>
@@ -108,3 +108,4 @@ export const DepartmentBottleneckMap = () => {
     </div>
   );
 };
+

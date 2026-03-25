@@ -7,31 +7,31 @@ const securityFeatures = [
     title: 'Firebase JWT Auth',
     description: 'Industry-standard token-based authentication with automatic refresh',
     icon: Lock,
-    gradient: 'from-indigo-500 to-blue-500',
+    gradient: 'from-gold-medium to-gold-dark',
   },
   {
     title: 'Granular RBAC',
     description: 'Role-based access control with clinician, admin, auditor permissions',
     icon: Shield,
-    gradient: 'from-emerald-500 to-teal-500',
+    gradient: 'from-silver-medium to-silver-dark',
   },
   {
     title: 'Redis Rate Limiting',
     description: 'Distributed rate limiting prevents abuse and ensures fair usage',
     icon: Activity,
-    gradient: 'from-amber-500 to-orange-500',
+    gradient: 'from-gold-dark to-gold-medium',
   },
   {
     title: 'Structured Audit',
     description: 'Complete audit trail of all document processing and access events',
     icon: Database,
-    gradient: 'from-purple-500 to-violet-500',
+    gradient: 'from-silver-dark to-gold-dark',
   },
 ];
 
 export const SecuritySection: React.FC = () => {
   return (
-    <section id="security" className="py-32 bg-base-950 relative">
+    <section id="security" className="py-32 bg-silver-light relative border-b border-silver-medium">
       <div className="max-w-6xl mx-auto px-6 lg:px-8">
         <motion.div 
           initial={{ opacity: 0, y: 30 }}
@@ -39,10 +39,10 @@ export const SecuritySection: React.FC = () => {
           viewport={{ once: true }}
           className="text-center mb-24"
         >
-          <h2 className="text-5xl lg:text-7xl font-display font-black uppercase tracking-tight bg-gradient-to-r from-slate-300 to-ivory bg-clip-text text-transparent mb-6">
+          <h2 className="text-5xl lg:text-7xl font-display font-black uppercase tracking-tighter bg-gradient-to-br from-gold-dark via-gold-medium to-gold-dark bg-clip-text text-transparent mb-6">
             Enterprise Security
           </h2>
-          <p className="text-xl font-medium text-base-300/80 max-w-3xl mx-auto">
+          <p className="text-xl font-medium text-text-secondary max-w-3xl mx-auto leading-relaxed">
             Built for healthcare compliance from the foundation up.
           </p>
         </motion.div>
@@ -57,24 +57,24 @@ export const SecuritySection: React.FC = () => {
               viewport={{ once: true }}
               className="group relative"
             >
-              <div className="panel-clinical rounded-3xl p-10 lg:p-12 hover:shadow-2xl hover:shadow-clinical-accent/10 transition-all duration-500 border border-base-800 hover:border-slate-500/50">
-                <div className="flex items-start gap-6 lg:gap-8">
+              <div className="bg-white rounded-none p-10 lg:p-14 hover:shadow-2xl transition-all duration-500 border border-silver-medium hover:border-gold-medium shadow-sm border-t-2 border-t-gold-medium/10">
+                <div className="flex items-start gap-6 lg:gap-10">
                   <div className="flex-shrink-0 pt-2">
-                    <div className={`w-20 h-20 rounded-2xl bg-gradient-to-br ${feature.gradient} flex items-center justify-center shadow-2xl group-hover:rotate-3 transition-all duration-500 group-hover:scale-110`}>
-                      <feature.icon className="h-8 w-8 text-ivory drop-shadow-lg" />
+                    <div className={`w-16 h-16 lg:w-20 lg:h-20 rounded-none bg-gradient-to-br ${feature.gradient} flex items-center justify-center shadow-xl group-hover:rotate-6 transition-all duration-500 group-hover:scale-110 border border-white/20`}>
+                      <feature.icon className="h-8 w-8 text-white drop-shadow-lg" />
                     </div>
                   </div>
 
                   <div className="flex-1">
-                    <h3 className="text-2xl lg:text-3xl font-display font-black uppercase tracking-tight text-ivory mb-4">
+                    <h3 className="text-2xl lg:text-3xl font-display font-black uppercase tracking-tight text-text-primary mb-4 leading-[0.9]">
                       {feature.title}
                     </h3>
-                    <p className="text-lg font-medium text-base-300 leading-relaxed mb-8">
+                    <p className="text-lg font-medium text-text-secondary leading-relaxed mb-8">
                       {feature.description}
                     </p>
-                    <div className="flex items-center gap-3 text-sm font-bold uppercase tracking-wider text-slate-400 group-hover:text-slate-200 transition-colors">
+                    <div className="flex items-center gap-4 text-xs font-black uppercase tracking-widest text-gold-dark group-hover:text-gold-medium transition-colors">
+                      <div className="w-12 h-[2px] bg-gold-medium" />
                       Healthcare Ready
-                      <div className="w-20 h-px bg-gradient-to-r from-slate-500/50 to-transparent" />
                     </div>
                   </div>
                 </div>
@@ -97,37 +97,37 @@ export const SecuritySection: React.FC = () => {
           initial={{ opacity: 0, y: 30 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          className="grid md:grid-cols-4 gap-8 mt-24 pt-24 border-t border-base-800/50"
+          className="grid md:grid-cols-4 gap-8 mt-24 pt-24 border-t border-silver-medium"
         >
           <div className="text-center">
-            <div className="text-4xl lg:text-5xl font-black font-display uppercase tracking-tight text-clinical-accent mb-2">
+            <div className="text-4xl lg:text-6xl font-black font-display uppercase tracking-tight text-gold-dark mb-2">
               2M+
             </div>
-            <div className="text-sm uppercase tracking-[0.3em] font-bold text-base-500">
+            <div className="text-[10px] uppercase tracking-[0.4em] font-black text-text-secondary">
               Clinical Docs Trained
             </div>
           </div>
           <div className="text-center">
-            <div className="text-4xl lg:text-5xl font-black font-display uppercase tracking-tight text-teal-400 mb-2">
+            <div className="text-4xl lg:text-6xl font-black font-display uppercase tracking-tight text-silver-dark mb-2">
               99.2%
             </div>
-            <div className="text-sm uppercase tracking-[0.3em] font-bold text-base-500">
+            <div className="text-[10px] uppercase tracking-[0.4em] font-black text-text-secondary">
               Entity F1 Score
             </div>
           </div>
           <div className="text-center">
-            <div className="text-4xl lg:text-5xl font-black font-display uppercase tracking-tight text-emerald-400 mb-2">
+            <div className="text-4xl lg:text-6xl font-black font-display uppercase tracking-tight text-gold-medium mb-2">
               10K+
             </div>
-            <div className="text-sm uppercase tracking-[0.3em] font-bold text-base-500">
+            <div className="text-[10px] uppercase tracking-[0.4em] font-black text-text-secondary">
               Docs/Day Capacity
             </div>
           </div>
           <div className="text-center">
-            <div className="text-4xl lg:text-5xl font-black font-display uppercase tracking-tight text-violet-400 mb-2">
+            <div className="text-4xl lg:text-6xl font-black font-display uppercase tracking-tight text-gold-dark mb-2">
               SOC2
             </div>
-            <div className="text-sm uppercase tracking-[0.3em] font-bold text-base-500">
+            <div className="text-[10px] uppercase tracking-[0.4em] font-black text-text-secondary">
               Compliance Ready
             </div>
           </div>
@@ -136,3 +136,4 @@ export const SecuritySection: React.FC = () => {
     </section>
   );
 };
+

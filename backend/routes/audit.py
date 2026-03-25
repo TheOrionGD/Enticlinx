@@ -160,3 +160,23 @@ async def get_review_history(
     """Get the full review history for a specific extraction."""
     history = await get_extraction_reviews(extraction_id)
     return SuccessResponse(data=history, message="Review history retrieved")
+@router.get("/export")
+async def export_system_audit_logs(
+    _user: dict = Depends(require_admin()),
+):
+    """
+    Export all system audit logs as a CSV file.
+    Admin only.
+    """
+    from fastapi.responses import Response
+    from services.audit_service import generate_audit_export
+    
+    csv_data = await generate_audit_export()
+    
+    return Response(
+        content=csv_data,
+        media_type="text/csv",
+        headers={
+            "Content-Disposition": f"attachment; filename=audit_logs_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+        }
+    )

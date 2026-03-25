@@ -19,10 +19,23 @@ export const WebSocketProvider = ({ children }: { children: ReactNode }) => {
   const connectWebSocket = useCallback(() => {
     if (!user?.role) return;
 
-    const token = localStorage.getItem('token');
-    const protocol = import.meta.env.VITE_API_URL?.startsWith('https') ? 'wss' : 'ws';
-    const url = `${protocol}://${import.meta.env.VITE_API_URL?.replace('http', '').replace('https', '').split('/')[2] || 'localhost:8000'}/api/v1/ws/${user.role}`;
+    const token = localStorage.getItem('auth_token');
+    if (!token) {
+      console.warn('No auth_token found in localStorage');
+      return;
+    }
+
+    // Build WebSocket URL from the API URL
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
+    const wsProtocol = apiUrl.startsWith('https') ? 'wss' : 'ws';
     
+    // Extract host and base path from API URL
+    const urlMatch = apiUrl.match(/https?:\/\/([^\/]+)(\/[^\/]*)?/);
+    const host = urlMatch ? urlMatch[1] : 'localhost:8000';
+    
+    const url = `${wsProtocol}://${host}/api/v1/ws/${user.role}?token=${encodeURIComponent(token)}`;
+    
+    console.log('Connecting to WebSocket:', url.replace(token, '[TOKEN_REDACTED]'));
     ws.current = new WebSocket(url);
 
     ws.current.onopen = () => {
@@ -38,8 +51,14 @@ export const WebSocketProvider = ({ children }: { children: ReactNode }) => {
       }
     };
 
-    ws.current.onclose = () => setIsConnected(false);
-    ws.current.onerror = () => setIsConnected(false);
+    ws.current.onclose = (event) => {
+      console.log('WS closed', event.code, event.reason);
+      setIsConnected(false);
+    };
+    ws.current.onerror = (event) => {
+      console.error('WS error', event);
+      setIsConnected(false);
+    };
   }, [user?.role, fetchPendingReviews]);
 
   useEffect(() => {
@@ -70,4 +89,5 @@ export const useWebSocket = () => {
   }
   return context;
 };
+
 

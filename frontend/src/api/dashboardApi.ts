@@ -18,6 +18,7 @@ export interface RoleDashboardStats {
   edited?: number;
   // Common
   notes_today?: number;
+  avg_latency?: number;
 }
 
 export interface Constant {

@@ -3,6 +3,7 @@ import { chatApi } from '../../api';
 import { ChatMessage } from '../../types';
 import { cn } from '../../lib/utils';
 import { useAuthStore } from '../../store/authStore';
+import { useQuickChatStore } from '../../store/quickChatStore';
 
 /**
  * AI Chat Panel - Fully functional
@@ -16,6 +17,20 @@ export default function AIChatPanel() {
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { user } = useAuthStore();
+  const { setAIReady } = useQuickChatStore();
+
+  useEffect(() => {
+    // Basic health check to see if AI service is responding
+    const checkAI = async () => {
+      try {
+        await chatApi.sendMessage("healthcheck");
+        setAIReady(true);
+      } catch (e) {
+        setAIReady(false);
+      }
+    };
+    checkAI();
+  }, [setAIReady]);
 
   const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -195,3 +210,4 @@ export default function AIChatPanel() {
     </div>
   );
 }
+

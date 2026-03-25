@@ -180,6 +180,8 @@ async def get_user_from_firebase_token(token: str) -> dict:
     if not uid:
         raise TokenMissingClaimError("uid/sub")
     
+    logger.info("Token verified successfully, looking up user in database", uid=uid[:20] if len(uid) > 20 else uid)
+    
     # Database lookup
     from database.mongodb import get_db
     
@@ -197,6 +199,8 @@ async def get_user_from_firebase_token(token: str) -> dict:
             reason="User not found",
             details=f"No user record found for uid: {uid[:20]}..."
         )
+    
+    logger.info("User found in database", uid=uid[:20] if len(uid) > 20 else uid, user_role=user.get("role"))
     
     # Validate user role
     user_role = user.get("role")
