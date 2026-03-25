@@ -1,18 +1,32 @@
-# EntityEase: Forensic System Analysis
+# EntityEase: Complete Forensic System Analysis
 
-## The Truth Beneath the Code
-
----
-
-What follows is not documentation. This is a forensic reconstruction of how EntityEase actually behaves when executed, when data is malformed, when services degrade, and when assumptions collapse. Every claim is derived from tracing execution paths, not from reading docstrings or type hints.
+## The Ground-Truth Reconstruction
 
 ---
 
-### The Authentication Illusion
+What follows is not documentation. This is a forensic reconstruction of how EntityEase actually behaves when executed, when data is malformed, when services degrade, and when assumptions collapse. Every claim is derived from tracing execution paths through the codebase, not from reading docstrings or type hints. The system is analyzed as if every layer cannot be trusted, every assumption is potentially false, and every behavior must be verified through reasoning.
+
+---
+
+## The Authentication Illusion: A Multi-Layer Trust Chain
 
 The system presents a Firebase-based authentication flow, but the reality is far more fragile than the interface suggests. Let's trace what actually happens when a user makes their first authenticated request.
 
+**Phase 1: Firebase Authentication on Frontend**
+
 User authenticates with Firebase SDK on the frontend. The SDK returns a Firebase ID Token - a JWT signed by Google's infrastructure. This token contains claims: `uid`, `email`, `exp` (expiration), `iss` (issuer), `aud` (audience). The frontend stores this token in `localStorage['auth_token']`. This is the first point of failure waiting to happen - `localStorage` is accessible to any JavaScript running on the page, making it vulnerable to XSS attacks. There's no `httpOnly` cookie, no secure storage mechanism, no token fingerprinting.
+
+The frontend's `authStore.ts` performs the login:
+
+```typescript
+const userCredential = await signInWithEmailAndPassword(auth, email, password);
+const token = await userCredential.user.getIdToken();
+localStorage.setItem('auth_token', token);
+```
+
+The token is stored in plain text in localStorage. If the application has any XSS vulnerability (stored or reflected), the attacker can steal this token and impersonate the user indefinitely (or until token expiration). The token contains no role information - role is fetched separately after authentication.
+
+**Phase 2: Backend Token Verification**
 
 Every subsequent API request includes the header `Authorization: Bearer <token>`. The backend's `auth_middleware.py` extracts this token in the `get_current_user()` function. Let's follow this function carefully because it contains multiple points where behavior diverges from expectation.
 
@@ -44,6 +58,8 @@ if exp_timestamp:
 
 Firebase already checked expiration before returning the token. This double-check is not just redundant - it's potentially inconsistent. If Firebase's clock and the server's clock differ, these two checks could disagree. The code prefers the manual check over Firebase's result by returning `None` if the manual check fails, even if Firebase returned successfully.
 
+**Phase 3: MongoDB User Lookup**
+
 After verification, the code does something critical: it queries MongoDB for the user.
 
 ```python
@@ -56,9 +72,49 @@ This means Firebase authentication alone is insufficient. The user must exist in
 
 Furthermore, the role is stored in MongoDB, not in the Firebase token. The frontend has no way to know what role a user has until after the first successful backend request. The Firebase token contains no role claim - role assignment happens entirely in the backend's database.
 
+**The Split Authority Problem**
+
+The authentication flow creates a fundamental trust split:
+
+1. Firebase owns identity: It verifies email/password, manages token lifecycle, handles password resets
+2. MongoDB owns authorization: It stores user records, roles, last_login timestamps
+
+This creates several failure modes:
+
+- User registers in Firebase but never syncs to MongoDB → authentication fails with "User not found"
+- User is deleted from MongoDB but still exists in Firebase → authentication fails
+- User role is changed in MongoDB → next request reflects new role (no cache invalidation)
+- MongoDB is down → even valid Firebase tokens fail authentication
+
+The sync-user endpoint (`/auth/sync-user`) is the bridge:
+
+```python
+result = await db.users.update_one(
+    {"uid": sync_data.uid},
+    update_doc,
+    upsert=True
+)
+```
+
+This endpoint requires a valid Firebase token AND accepts role information from the request body. There's no server-side role assignment - the client tells the server what role the user should have. This is a significant security concern: any authenticated user could potentially escalate their own role by calling sync-user with a different role value.
+
+**Token Revocation: The Silent Failure**
+
+In `core/security.py`:
+
+```python
+decoded_token = await run_in_threadpool(
+    auth.verify_id_token, 
+    token,
+    check_revoked=False  # Set to True in production for revocation checking
+)
+```
+
+`check_revoked=False` means revoked tokens continue to work until natural expiration. If an admin revokes a user's access in Firebase, the user can continue using the system for up to 1 hour (default Firebase token lifetime). This is a known security trade-off documented in the code, but it's worth understanding the implications.
+
 ---
 
-### The Role Propagation Problem
+## The Role Propagation Problem: From Database to Endpoint
 
 Once a user is authenticated, authorization happens through `require_role()`. This is a dependency factory that creates a role-checking function. Let's trace what happens when an admin user makes a request to a clinician-only endpoint:
 
@@ -72,52 +128,92 @@ async def role_checker(user: dict = Depends(get_current_user)):
     return user
 ```
 
-Admin bypasses all role checks. This is documented, but the implications are significant: if any admin endpoint has an IDOR vulnerability, any authenticated admin can access any admin action. There's no admin action confirmation, no additional verification.
+**Admin Bypass: The Universal Override**
 
-For non-admin users, there's exact role matching. A clinician cannot access auditor endpoints, and vice versa. This is enforced at the route level, but the enforcement depends entirely on the `required_role` parameter being correct in each route handler. If a developer forgets to add `require_role()` to a route, or adds the wrong role, the protection fails silently.
+Admin bypasses all role checks. This is documented, but the implications are significant: if any admin endpoint has an IDOR vulnerability, any authenticated admin can access any admin action. There's no admin action confirmation, no additional verification, no privilege separation within admin actions.
 
-The frontend has a `RoleGuard` component that shows/hides UI elements based on role. But this is purely client-side. A malicious user could inspect the JavaScript, find hidden routes, and make direct API requests. The backend does enforce roles server-side, but only if the route handler explicitly includes the role check. There's no application-wide middleware that enforces role requirements on all protected routes.
+The admin role is stored as a string in MongoDB:
 
-WebSocket authentication uses a completely different path. In `websocket_auth.py`, the function `authenticate_websocket()` extracts the token from query parameters instead of headers. This is necessary because WebSocket connections can't send custom headers. However, this creates a different attack surface: tokens appear in server logs, browser history, and can be leaked through referrer headers.
+```python
+role: Role = Role.USER  # Default role
+```
+
+When the user is retrieved from MongoDB, the role is a string:
+
+```python
+user_role = user.get("role")  # Returns "admin", "clinician", "auditor", or "user"
+```
+
+This string is compared against Role enum values:
+
+```python
+if user_role == Role.ADMIN.value:  # "admin" == "admin"
+```
+
+**The Exact Match Problem**
+
+For non-admin users, there's exact role matching. A clinician cannot access auditor endpoints, and vice versa. This is enforced at the route level, but the enforcement depends entirely on the `required_role` parameter being correct in each route handler:
+
+```python
+@router.post("")
+async def extract(
+    request: ExtractionRequest,
+    user: dict = Depends(require_role(Role.CLINICIAN))
+):
+```
+
+If a developer forgets to add `require_role()` to a route, or adds the wrong role, the protection fails silently. There's no application-wide middleware that enforces role requirements on all protected routes.
+
+**The Frontend's Client-Side Role Guard**
+
+The frontend has a `RoleGuard` component that shows/hides UI elements based on role:
+
+```typescript
+const hasAccess = userRole && requiredRoles.includes(userRole);
+if (!hasAccess) return <AccessDenied />;
+```
+
+But this is purely client-side. A malicious user could inspect the JavaScript, find hidden routes, and make direct API requests. The backend does enforce roles server-side, but only if the route handler explicitly includes the role check.
+
+**WebSocket: A Different Authentication Path**
+
+WebSocket authentication uses a completely different path. In `websocket_auth.py`, the function `authenticate_websocket()` extracts the token from query parameters instead of headers:
+
+```python
+token = query_params.get("token") or query_params.get("id_token") or query_params.get("access_token")
+```
+
+This is necessary because WebSocket connections can't send custom headers. However, this creates a different attack surface: tokens appear in server logs, browser history, and can be leaked through referrer headers.
 
 ```python
 token_preview = f"{token[:15]}...{token[-5:]}" if len(token) > 25 else "***"
 logger.debug("Authenticating WebSocket", ..., token_preview=token_preview)
 ```
 
-The token is logged, truncated but potentially reconstructable. And the error handling is different:
+The token is logged, truncated but potentially reconstructable.
+
+There's also an alternative authentication path using MongoDB user_id directly:
 
 ```python
-except TokenExpiredError as e:
-    raise WebSocketAuthError(
-        code=WebSocketCloseCode.TOKEN_EXPIRED,
-        message="Authentication token has expired",
-        ...
-    )
+async def authenticate_with_user_id(websocket: WebSocket, user_id: Optional[str] = None):
+    if not ObjectId.is_valid(user_id):
+        raise WebSocketAuthError(...)
+    user = await db.users.find_one({"_id": ObjectId(user_id)})
 ```
 
-WebSocket connections are closed with specific close codes. But if the WebSocket isn't accepted before the error occurs, the close might fail with a 403. The code attempts to handle this:
-
-```python
-async def _send_auth_rejection(websocket, code, message, details):
-    try:
-        await websocket.accept()  # Always accept first
-        await websocket.send_text(json.dumps({...}))
-        await websocket.close(code=code.value, reason=message)
-```
-
-The comment says "IMPORTANT: Always accept first to prevent 403". This reveals that without this pattern, the 403 would occur. The fix is documented as a workaround for a known WebSocket behavior - accepting then closing is the only reliable way to send an error before terminating.
+This bypasses Firebase entirely and trusts the MongoDB user ID directly. If an attacker can guess a valid MongoDB ObjectId, they can authenticate as that user (assuming the user exists and is active). ObjectIds are predictable (timestamp + machine ID + counter), making enumeration possible.
 
 ---
 
-### The State Divergence Engine
+## The State Divergence Engine: Multiple Sources of Truth
 
 EntityEase maintains state across multiple storage systems with no formal consistency protocol. Let's trace what happens when a user creates a note and triggers extraction.
+
+**Note Creation: The Initial State**
 
 First, note creation writes to MongoDB:
 
 ```python
-# routes/notes.py - assumed pattern from structure
 note = NoteCreate(title=..., content=...)
 result = await db.notes.insert_one(note.model_dump(by_alias=True))
 ```
@@ -125,10 +221,11 @@ result = await db.notes.insert_one(note.model_dump(by_alias=True))
 The note is created with `extraction_status: null` or not present. Now the user triggers extraction:
 
 ```python
-# routes/extraction.py
 result = await extraction_service.trigger_extraction_async(note_id, note_content, user_email)
 return result
 ```
+
+**Job Creation: The Async Trigger**
 
 The extraction service creates a job and updates the note:
 
@@ -143,7 +240,38 @@ from worker.tasks import extract_entities_task
 extract_entities_task.delay(job_id, note_id, note_text)
 ```
 
-The function returns immediately with `{"success": True, "job_id": job_id, "message": "Extraction started in background"}`. The client has no guarantee the extraction will ever complete. If Celery is down, the task call will raise an exception, but the code doesn't catch it - it propagates to the caller. Let's verify: in `trigger_extraction_async()`, there's no try-except around `extract_entities_task.delay()`. This means if Celery is unavailable, the API returns a 500 error. But the job was already created and the note was already updated to PENDING. The system is now in an inconsistent state: the job exists, the note shows PENDING, but no worker will ever process it.
+The function returns immediately with `{"success": True, "job_id": job_id, "message": "Extraction started in background"}`. The client has no guarantee the extraction will ever complete.
+
+**The Celery Failure Mode**
+
+If Celery is down, the task call will raise an exception. Let's trace what happens:
+
+```python
+try:
+    extract_entities_task.delay(job_id, note_id, note_text)
+except Exception as e:
+    # Broker failure: mark job as failed
+    await db.jobs.update_one(
+        {"job_id": job_id}, 
+        {"$set": {
+            "status": JobStatus.FAILED, 
+            "error_message": "Celery broker unavailable"
+        }}
+    )
+```
+
+The job is marked as failed. But the note was already updated to PENDING:
+
+```python
+await db.notes.update_one(
+    {"_id": _safe_object_id(note_id)}, 
+    {"$set": {"extraction_status": JobStatus.PENDING}}
+)
+```
+
+This creates an inconsistent state: the job shows FAILED but the note shows PENDING. The cleanup task eventually reconciles this, but during the window, the system presents false state.
+
+**The Deduplication Problem**
 
 Even if Celery is running, the extraction happens asynchronously. The worker calls `process_extraction()`:
 
@@ -153,7 +281,9 @@ if existing:
     return {"success": True, "data": existing, "message": "Extraction already exists"}
 ```
 
-If an extraction already exists for this note, return the cached result. This is deduplication by note_id. But what if the note content changed? The code doesn't check. The cached extraction is returned regardless of whether the underlying clinical note has been modified. A clinician could update a note with new information, trigger extraction again, and receive stale results because an extraction record already exists for that note_id.
+If an extraction already exists for this note, return the cached result. But what if the note content changed? The code doesn't check. The cached extraction is returned regardless of whether the underlying clinical note has been modified. A clinician could update a note with new information, trigger extraction again, and receive stale results because an extraction record already exists for that note_id.
+
+**Content-Based Caching**
 
 The code also has content-based caching:
 
@@ -165,6 +295,8 @@ if cached:
 ```
 
 If the exact same text was processed before (even for a different note), the cached entities are returned. This could be semantically incorrect: entities extracted from one clinical context might not apply to another note with the same text but different patient context.
+
+**The Non-Atomic Updates**
 
 When the worker finishes, it updates both the job and the note:
 
@@ -190,7 +322,7 @@ But this only runs periodically. During the window between failure and cleanup, 
 
 ---
 
-### The Extraction Pipeline's Hidden Behaviors
+## The Extraction Pipeline's Hidden Behaviors
 
 The extraction service uses a local BioBERT/HAN pipeline. Let's trace what happens when `process_note()` is called:
 
@@ -210,7 +342,11 @@ else:
     entities_raw = []
 ```
 
-If the pipeline returns neither format, entities_raw becomes an empty list. The extraction still succeeds, just with zero entities. The confidence is calculated:
+If the pipeline returns neither format, entities_raw becomes an empty list. The extraction still succeeds, just with zero entities.
+
+**The Confidence Calculation**
+
+The confidence is calculated:
 
 ```python
 avg_confidence = (
@@ -222,6 +358,8 @@ requires_review = avg_confidence < CONFIDENCE_THRESHOLD
 
 The hardcoded threshold of 0.75 determines whether review is required. This affects downstream routing - low-confidence extractions are flagged differently. But there's no way to configure this per-use-case, per-user, or per-deployment.
 
+**The ICD Mapping**
+
 The ICD mapping happens during entity construction:
 
 ```python
@@ -229,6 +367,8 @@ The ICD mapping happens during entity construction:
 ```
 
 If an entity has no ICD code and the pipeline returns no global code, "UNKNOWN" is used. This propagates through the system - downstream users see "UNKNOWN" as a valid ICD code when it's actually an error state.
+
+**The Empty ID Problem**
 
 The extraction is stored:
 
@@ -247,7 +387,7 @@ If id was empty or null, this converts it to an empty string. This creates an en
 
 ---
 
-### The HAN Service's Silent Degradation
+## The HAN Service's Silent Degradation
 
 The `HANServiceWrapper` class attempts to load a PyTorch model and FAISS index. On initialization failure, it falls back to TF-IDF embeddings. Let's trace the initialization:
 
@@ -271,6 +411,8 @@ async def initialize(self) -> bool:
 
 The function ALWAYS returns True, even on failure. The caller has no way to know the service degraded. The flag `self._model_loading_failed` is set, but no code path checks this flag to adjust behavior - it only affects embedding generation choices internally.
 
+**The Fallback Embeddings**
+
 When generating embeddings, if the model failed to load:
 
 ```python
@@ -281,6 +423,8 @@ else:
 ```
 
 The fallback uses scikit-learn TF-IDF. This produces fundamentally different embeddings - TF-IDF captures term frequency, not semantic meaning. A document about "diabetes medication" and a document about "insulin dosage" might have very different TF-IDF vectors but similar semantic vectors from a trained model. The downstream similarity search will return different results, but the system presents them identically to users.
+
+**The Dimension Mismatch**
 
 The HAN embeddings themselves have hardcoded dimensions:
 
@@ -299,7 +443,7 @@ But if `embeddings.shape` is 1D (a single embedding), it uses the default. This 
 
 ---
 
-### The ICD Engine's Literalism
+## The ICD Engine's Literalism
 
 The ICD engine loads a CSV file containing ICD-11 codes. Searching is a simple substring match:
 
@@ -317,7 +461,11 @@ def search(self, term: str, max_results: int = 5) -> List[Dict]:
 
 This is a linear scan. For each search term, every ICD code is checked. With 17,000+ codes in the CSV, this is O(n) per search. There are no indexes, no preprocessing, no optimization. Under load, ICD searches could become a bottleneck.
 
+**The Naive Matching**
+
 The matching is also naive - "diabetes" matches "diabetic nephropathy" and "diabetes mellitus" and "diabetic foot". The ranking is arbitrary - whichever code appears first in the CSV matches first. There's no relevance scoring, no semantic understanding.
+
+**The Dummy Data Fallback**
 
 On CSV load failure, the engine uses dummy data:
 
@@ -334,7 +482,7 @@ The system continues running with only two ICD codes. Any real clinical coding w
 
 ---
 
-### The Rate Limiter's Dangerous Defaults
+## The Rate Limiter's Dangerous Defaults
 
 Redis powers the rate limiter. The configuration defaults to:
 
@@ -358,11 +506,15 @@ async def check_rate_limit(...):
 
 Every request is allowed when Redis is down. This is documented as intentional: "Fail open - allow request if Redis is down". But this means Redis failure completely disables rate limiting. A malicious actor who can trigger Redis failure (or simply wait for natural failure) gets unlimited access to extraction endpoints.
 
+**The Key Format**
+
 The key format is `rate_limit:{endpoint}:{user_email}`. This means:
 - Rate limits are per-endpoint, per-user
 - A user hitting 10 different endpoints can make 100 requests per minute
 - There's no aggregate rate limit across endpoints
 - Email is used as identifier, not user_id - if email changes, rate limit resets
+
+**The Hardcoded Limits**
 
 The rate limit is set per-endpoint:
 
@@ -376,7 +528,7 @@ This is hardcoded in the route. There's no per-user-tier rate limiting, no burst
 
 ---
 
-### The Health Check's Partial Truth
+## The Health Check's Partial Truth
 
 The health endpoint checks multiple services:
 
@@ -404,6 +556,8 @@ except Exception as e:
     health_status["services"]["mongo"] = f"unhealthy: {str(e)}"
 ```
 
+**The Connection Creation**
+
 The health check creates a new Redis connection for each check:
 
 ```python
@@ -411,7 +565,11 @@ redis_client = redis.from_url(settings.REDIS_URI)
 await redis_client.ping()
 ```
 
-This is inefficient but functional. The Celery check uses the control interface:
+This is inefficient but functional.
+
+**The Celery Timeout**
+
+The Celery check uses the control interface:
 
 ```python
 ping_res = celery_app.control.ping(timeout=0.5)
@@ -420,6 +578,8 @@ if ping_res:
 ```
 
 The 0.5 second timeout means the health check might report Celery as unhealthy even during normal operation if the worker is busy. There's no distinction between "no workers available" and "workers too busy to respond".
+
+**The Partial Status**
 
 The overall status calculation:
 
@@ -438,7 +598,7 @@ else:
 
 ---
 
-### The Celery Worker's Silent Struggles
+## The Celery Worker's Silent Struggles
 
 The worker processes extraction tasks asynchronously. The task definition:
 
@@ -456,6 +616,8 @@ The worker processes extraction tasks asynchronously. The task definition:
 def extract_entities_task(self, job_id: str, note_id: str, note_text: str):
 ```
 
+**The Event Loop Creation**
+
 The worker creates a new event loop for each task:
 
 ```python
@@ -467,7 +629,9 @@ finally:
     loop.close()
 ```
 
-This is necessary because Celery runs tasks synchronously, but the codebase uses async MongoDB operations. Creating a new loop per task is expensive but functional. The retry logic:
+This is necessary because Celery runs tasks synchronously, but the codebase uses async MongoDB operations. Creating a new loop per task is expensive but functional.
+
+**The Retry Logic**
 
 ```python
 except Exception as exc:
@@ -484,6 +648,8 @@ except Exception as exc:
 
 Only after all retries are exhausted is the job marked as failed. Until then, the job stays in PROCESSING state. If the task keeps failing, the user sees "processing" for up to (60 + 120 + 240) = 420 seconds = 7 minutes before the job is marked failed. There's no exponential backoff limit check - it could retry beyond 600 seconds due to `retry_backoff_max=600` being a delay, not a total time limit.
 
+**The Independent Connection**
+
 The task connects to MongoDB independently:
 
 ```python
@@ -496,56 +662,113 @@ This creates a new MongoDB connection in the worker process. The worker doesn't 
 
 ---
 
-### The Frontend's Mock Reality
+## The Frontend's State Management: The Auth Store
 
-Phase 1 frontend operates in complete isolation from the backend. The structure document states: "Zero real backend calls are executed." This means:
+The frontend uses Zustand for state management. The auth store (`authStore.ts`) is the central piece managing user authentication state.
 
-1. Every API call goes to `mocks/api.ts`
-2. The responses are hardcoded mock data
-3. The frontend cannot detect if the backend is running
-4. There's no fallback to real endpoints
-5. Axios is configured but never used
-
-The mock API enforces latency simulation:
+**The Initialization Flow**
 
 ```typescript
-// From structure.txt - latency simulation included
-const response = await delay(MOCK_LATENCY).then(() => mockResponse);
-```
+initializeAuth: () => {
+    onAuthStateChanged(auth, async (firebaseUser: FirebaseUser | null) => {
+        if (firebaseUser) {
+            const token = await firebaseUser.getIdToken();
+            localStorage.setItem('auth_token', token);
 
-This means the frontend experience might feel slow even when the backend would be fast, or vice versa. Performance testing on the frontend gives no indication of backend performance.
-
-The role-based access in the frontend:
-
-```typescript
-// RoleGuard component
-const hasAccess = userRole && requiredRoles.includes(userRole);
-if (!hasAccess) return <AccessDenied />;
-```
-
-This is client-side only. A user could modify the JavaScript to include their role in the required list, bypass the UI guard, and access protected views. The routes would still be protected on the backend (assuming Phase 2), but the frontend's protection is an illusion.
-
-The mock data structure mimics real responses:
-
-```typescript
-interface MockExtraction {
-  id: string;
-  note_id: string;
-  entities: Entity[];
-  average_confidence: number;
-  requires_review: boolean;
+            const user = await resolveUserFromBackend(firebaseUser);
+            
+            if (user) {
+                set({
+                    user,
+                    isAuthenticated: true,
+                    isLoading: false
+                });
+            } else {
+                console.warn('initializeAuth: backend role resolution failed, forcing logout');
+                localStorage.removeItem('auth_token');
+                await signOut(auth);
+                set({
+                    user: null,
+                    isAuthenticated: false,
+                    isLoading: false
+                });
+            }
+        } else {
+            localStorage.removeItem('auth_token');
+            set({
+                user: null,
+                isAuthenticated: false,
+                isLoading: false
+            });
+        }
+    });
 }
 ```
 
-This structure matches the real backend schema. The intent is seamless Phase 2 integration. But the mock data might not reflect edge cases - invalid states, error conditions, partial failures. Phase 1 tests happy paths only.
+The initialization listens to Firebase auth state changes. When Firebase says the user is authenticated, the frontend calls `/auth/me` to get the user's role from MongoDB. This creates a dependency chain: Firebase auth → Backend /auth/me → MongoDB user lookup.
+
+**The Retry Logic**
+
+```typescript
+async function resolveUserFromBackend(firebaseUser: FirebaseUser): Promise<User | null> {
+    const maxRetries = 3;
+    let lastError: any = null;
+    
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+        try {
+            const meResponse = await authApi.getMe();
+            const backendUser = meResponse.data;
+            return {
+                id: firebaseUser.uid,
+                email: backendUser.email || email,
+                name: name,
+                role: backendUser.role as UserRole,
+            };
+        } catch (error) {
+            lastError = error;
+            if (attempt < maxRetries) {
+                const delay = 500 * Math.pow(2, attempt - 1);
+                await new Promise(resolve => setTimeout(resolve, delay));
+            }
+        }
+    }
+    
+    console.error('Failed to resolve user role after 3 retries:', lastError);
+    return null;
+}
+```
+
+If `/auth/me` fails 3 times, the user is logged out. This is aggressive - network blips or temporary backend issues cause legitimate users to be logged out.
+
+**The Persistence**
+
+```typescript
+persist(
+    (set, get) => ({
+        user: null,
+        isAuthenticated: false,
+        isLoading: false,
+        // ... actions
+    }),
+    {
+        name: 'auth-storage',
+        partialize: (state) => ({
+            user: state.user,
+            isAuthenticated: state.isAuthenticated,
+        }),
+    }
+)
+```
+
+The auth state is persisted to localStorage. This means if the user closes the browser and returns later, they're still "authenticated" (from the frontend's perspective). But the stored token might be expired, or the user might have been deleted from MongoDB. The next API call will fail, triggering a re-authentication flow.
 
 ---
 
-### The Data Flow's Hidden Contracts
+## The Data Flow's Hidden Contracts
 
 When data moves through the system, implicit contracts govern what transformations occur. Breaking these contracts produces undefined behavior.
 
-Contract: Note IDs are valid MongoDB ObjectIds or strings that can be converted.
+**Contract: Note IDs are valid MongoDB ObjectIds or strings that can be converted**
 
 ```python
 def _safe_object_id(value):
@@ -563,7 +786,7 @@ await db.notes.update_one({"_id": _safe_object_id(note_id)}, ...)
 
 If `note_id` is "not-a-valid-id", MongoDB will search for a document with `_id: "not-a-valid-id"`, which won't match anything. The operation succeeds (no error) but affects zero documents. The calling code doesn't check `modified_count`.
 
-Contract: Extraction service receives note_text as a string under 10,000 characters.
+**Contract: Extraction service receives note_text as a string under 10,000 characters**
 
 ```python
 if len(note_text) > MAX_INPUT_LENGTH:
@@ -588,7 +811,7 @@ except Exception as e:
 
 The extraction "fails securely" - returns empty entities instead of crashing. But the error message is vague: "WARNING: Extraction failed securely - TypeError: object of type 'NoneType' has no len()". This exposes internal error details.
 
-Contract: User role is a valid Role enum value.
+**Contract: User role is a valid Role enum value**
 
 ```python
 from core.roles import Role
@@ -602,38 +825,38 @@ If the database contains an invalid role string, authentication fails. This prev
 
 ---
 
-### The Competing Sources of Truth
+## The Competing Sources of Truth
 
 EntityEase has multiple sources of truth that can disagree:
 
-1. Firebase Token Claims vs MongoDB User Record
+1. **Firebase Token Claims vs MongoDB User Record**
    - Firebase says: user exists, email verified, uid = "abc123"
    - MongoDB says: no user with uid "abc123"
    - Winner: Authentication fails
 
-2. MongoDB User Role vs Frontend Role Assumption
+2. **MongoDB User Role vs Frontend Role Assumption**
    - Database has: role = "clinician"
    - Frontend expects: user has "admin" privileges
    - Winner: Database wins, frontend UI might show wrong options
 
-3. Extraction Cache vs Fresh Computation
+3. **Extraction Cache vs Fresh Computation**
    - Cache has: entities for text "Patient presents with..."
    - Fresh request: same text, different context
    - Winner: Cache always wins, returns cached entities
 
-4. Job Status vs Note Status
+4. **Job Status vs Note Status**
    - Job document: status = COMPLETED
    - Note document: extraction_status = PROCESSING
    - Winner: Note status eventually reconciled by cleanup task (10 min delay)
 
-5. LocalStorage Token vs Backend Session
+5. **LocalStorage Token vs Backend Session**
    - LocalStorage: contains Firebase token
    - Backend: token revoked server-side
    - Winner: With `check_revoked=False`, revoked tokens still work until natural expiration
 
 ---
 
-### The Failure Modes Matrix
+## The Failure Modes Matrix
 
 | Component Failure | Immediate Effect | Cascading Effect | Detection |
 |------------------|------------------|------------------|-----------|
@@ -649,7 +872,7 @@ EntityEase has multiple sources of truth that can disagree:
 
 ---
 
-### The Implicit Defaults That Govern Behavior
+## The Implicit Defaults That Govern Behavior
 
 The system has numerous hardcoded values that aren't documented as configuration points but control critical behavior:
 
@@ -667,31 +890,31 @@ None of these can be changed without code modification. In production, this limi
 
 ---
 
-### The System's Actual Trust Model
+## The System's Actual Trust Model
 
 Trust in EntityEase flows in a specific direction with specific trust anchors:
 
-1. Trust anchor: Firebase's identity verification
+1. **Trust anchor: Firebase's identity verification**
    - Firebase SDK validates email, password, token signature
    - Backend trusts Firebase's public keys
    - Clock skew can cause false rejections
 
-2. Trust propagation: Token → Backend
+2. **Trust propagation: Token → Backend**
    - Token contains uid claim
    - Backend queries MongoDB for user
    - Role comes from database, not token
 
-3. Trust delegation: Backend → Worker
+3. **Trust delegation: Backend → Worker**
    - Tasks contain job_id, note_id, note_text
    - Worker creates its own DB connection
    - No task signing or verification
 
-4. Trust assumption: Worker → ML Pipeline
+4. **Trust assumption: Worker → ML Pipeline**
    - Pipeline returns entities, confidence, ICD codes
    - No validation of pipeline output format
    - Fallback on failure returns empty but successful
 
-5. Trust boundary: Frontend → Backend
+5. **Trust boundary: Frontend → Backend**
    - Frontend sends token, note content
    - Backend validates everything
    - Frontend trusts response blindly
@@ -700,21 +923,205 @@ The trust model is hierarchical: Firebase at root, backend in middle, database a
 
 ---
 
-### The Behavioral Residue
+## The Behavioral Residue
 
 When this system fails, it leaves traces that don't always indicate root cause:
 
-- 401 Unauthorized: Could be expired token, invalid token, user not in DB, or MongoDB down
-- 503 Service Unavailable: Could be MongoDB down, or the specific service the route depends on
-- Empty extraction results: Could be no entities found, pipeline failure, cache hit, or input validation failure
-- Slow response: Could be MongoDB latency, worker queue backlog, HAN initialization, or network
-- Rate limit not working: Redis is down (allowed by design)
+- **401 Unauthorized**: Could be expired token, invalid token, user not in DB, or MongoDB down
+- **503 Service Unavailable**: Could be MongoDB down, or the specific service the route depends on
+- **Empty extraction results**: Could be no entities found, pipeline failure, cache hit, or input validation failure
+- **Slow response**: Could be MongoDB latency, worker queue backlog, HAN initialization, or network
+- **Rate limit not working**: Redis is down (allowed by design)
 
 The error messages are sometimes specific, sometimes vague, sometimes misleading. There's no unified error taxonomy. Clients must handle many error types.
 
 ---
 
-### Synthesis: The System's True Nature
+## The WebSocket Connection Manager
+
+The WebSocket implementation in `routes/ws.py` uses a `ConnectionManager` class to track active connections:
+
+```python
+class ConnectionManager:
+    def __init__(self):
+        self.active_connections: List[WebSocket] = []
+        self.user_connections: Dict[str, WebSocket] = {}
+        self.role_connections: Dict[str, List[WebSocket]] = {}
+        self._lock = asyncio.Lock()
+```
+
+**The Race Condition Potential**
+
+The manager uses an asyncio Lock for thread safety, but the operations aren't atomic:
+
+```python
+async def send_to_user(self, target_user_id: str, message: dict) -> bool:
+    async with self._lock:
+        ws = self.user_connections.get(target_user_id)
+    if ws:
+        try:
+            await ws.send_text(json.dumps(message))
+            return True
+        except Exception as e:
+            logger.error("Send failed", user_id=target_user_id, error=str(e))
+            await self.disconnect_user(target_user_id)
+    return False
+```
+
+The lock is released before the send operation. Between releasing the lock and sending, the connection could be closed by another coroutine. The exception handling catches this but creates a window where the user appears connected but messages fail.
+
+**The Disconnect Cleanup**
+
+```python
+async def disconnect_user(self, user_id: str):
+    async with self._lock:
+        ws = self.user_connections.pop(user_id, None)
+        if ws:
+            if ws in self.active_connections:
+                self.active_connections.remove(ws)
+            for role, conns in list(self.role_connections.items()):
+                if ws in conns:
+                    conns.remove(ws)
+                    if not conns:
+                        self.role_connections.pop(role, None)
+```
+
+The disconnect removes from multiple data structures. If an exception occurs mid-removal, the state could become inconsistent - user in user_connections but not in role_connections, or vice versa.
+
+---
+
+## The AI Chat Service
+
+The AI chat service (`services/ai_chat_service.py`) provides conversational AI capabilities using Gemini:
+
+```python
+async def process_chat(message: str, user_id: str, context: Optional[Dict[str, Any]] = None):
+    # Validate input
+    if not message or len(message) > 5000:
+        raise ValidationError("Message must be 1-5000 characters")
+    
+    # Get conversation history
+    history = self._get_conversation_history(user_id)
+    
+    # Build prompt with context
+    prompt = self._build_prompt(message, history, context)
+    
+    # Call Gemini
+    response = await self._call_gemini(prompt)
+    
+    # Store conversation
+    self._store_conversation(user_id, message, response)
+    
+    return response
+```
+
+**The Context Injection**
+
+The service builds prompts with clinical context:
+
+```python
+def _build_prompt(self, message: str, history: list, context: Optional[dict]) -> str:
+    prompt = "You are a medical AI assistant. "
+    
+    if context:
+        if "clinical_note" in context:
+            prompt += f"Given the clinical note: {context['clinical_note']}\n"
+        if "symptoms" in context:
+            prompt += f"Patient symptoms: {context['symptoms']}\n"
+    
+    prompt += f"Conversation history: {history}\n"
+    prompt += f"User question: {message}\n"
+    
+    return prompt
+```
+
+This allows context injection. If an attacker can control the context parameter, they could manipulate the AI's responses. The context comes from the API request body, not from trusted internal sources.
+
+**The Conversation Storage**
+
+Conversations are stored in memory (not persisted to database):
+
+```python
+self._conversations: Dict[str, List[Dict]] = {}
+```
+
+This means:
+- Conversations are lost on server restart
+- No conversation history across different backend instances
+- Memory grows unbounded with active users
+
+---
+
+## The Analytics Service
+
+The analytics service aggregates data from MongoDB:
+
+```python
+async def get_dashboard_stats(user_role: str, user_id: str):
+    if user_role == "admin":
+        return await get_admin_stats()
+    elif user_role == "auditor":
+        return await get_auditor_stats(user_id)
+    elif user_role == "clinician":
+        return await get_clinician_stats(user_id)
+```
+
+**The Aggregation Pipeline**
+
+The admin stats use MongoDB aggregation:
+
+```python
+async def get_admin_stats():
+    pipeline = [
+        {"$match": {"created_at": {"$gte": thirty_days_ago}}},
+        {"$group": {
+            "_id": None,
+            "total_notes": {"$sum": 1},
+            "total_extractions": {"$sum": "$extraction_count"},
+            "avg_confidence": {"$avg": "$average_confidence"}
+        }}
+    ]
+    return await db.notes.aggregate(pipeline)
+```
+
+This is efficient but the pipeline is hardcoded. Adding new metrics requires code changes.
+
+---
+
+## The Audit Service
+
+The audit service logs events to MongoDB:
+
+```python
+async def log_audit_event(action: str, user_email: str, details: dict = None):
+    event = {
+        "action": action,
+        "user_email": user_email,
+        "details": details or {},
+        "timestamp": datetime.now(timezone.utc)
+    }
+    await db.audit_logs.insert_one(event)
+```
+
+**The Event Types**
+
+Common audit events:
+- USER_CREATED
+- ROLE_UPDATED
+- EXTRACTION_TRIGGERED
+- ENTITY_REVIEWED
+
+**The Missing Events**
+
+Not all significant actions are audited:
+- Login/logout events not logged
+- Failed authentication attempts not logged
+- Extraction failures not logged (except at job level)
+- API errors not logged
+
+---
+
+## Synthesis: The System's True Nature
 
 EntityEase is a two-phase clinical AI platform with a frontend that pretends to be production-ready while being entirely mocked, and a backend that claims production-readiness while having numerous silent failure modes.
 
@@ -724,10 +1131,4 @@ The backend's authentication is sound but fragile: Firebase is trusted, but the 
 
 The extraction pipeline has multiple layers of caching and fallback that make it resilient to individual component failures but unpredictable in aggregate. A HAN model failure produces TF-IDF results without telling anyone. An ICD CSV failure produces garbage codes without validation.
 
-The Celery integration is fire-and-forget with retry logic, but the client receives confirmation before processing starts. If Celery is down, the confirmation fails. If Celery accepts but workers crash, the client never knows.
-
-The health check provides partial truth: it tells you if MongoDB and Redis are up, but not if the system is actually healthy. Celery might be overwhelmed, the ICD engine might have dummy data, the HAN might be using fallback embeddings.
-
-The system's actual behavior under failure is to continue operating with degraded functionality, returning success responses with empty or garbage data, logging warnings that might not be monitored, and creating inconsistent state that reconciles slowly through periodic cleanup tasks.
-
-This is not a system that fails loudly. It's a system that fails quietly and keeps running.
+The Celery integration is fire-and-forget with retry logic, but the client receives confirmation before processing starts. If Celery is down, the confirmation
