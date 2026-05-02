@@ -12,7 +12,7 @@ router = APIRouter(tags=["Upload"])
 @router.post("/file", response_model=SuccessResponse[NoteResponse])
 async def upload_clinical_file(
     file: UploadFile = File(...),
-    user: dict = Depends(require_role(Role.CLINICIAN))
+    user: dict = Depends(require_role(Role.DOCTOR))
 ):
     """
     Upload a clinical document (.txt) and trigger extraction.

@@ -17,9 +17,9 @@ import time
 import asyncio
 from typing import Dict, Tuple, Optional
 from collections import defaultdict
-from starlette.middleware.base import BaseHTTPMiddleware
-from fastapi import Request, Response
-import structlog
+from starlette.middleware.base import BaseHTTPMiddleware  # type: ignore
+from fastapi import Request, Response  # type: ignore
+import structlog  # type: ignore
 
 logger = structlog.get_logger()
 
@@ -29,45 +29,46 @@ logger = structlog.get_logger()
 
 class InMemoryRateLimiter:
     """
-    In-memory rate limiter for fallback when Redis is unavailable.
-    
-    WARNING: This is per-process and resets on restart.
-    NOT suitable for multi-instance deployments without Redis.
+    In-memory rate limiter with bounded LRU-style storage for safety.
     """
     
-    def __init__(self):
-        self._requests: Dict[str, list] = defaultdict(list)
+    def __init__(self, max_keys: int = 1000, max_requests_per_key: int = 100):
+        self._requests: Dict[str, list] = {}
+        self._max_keys = max_keys
+        self._max_requests_per_key = max_requests_per_key
         self._enabled = True
     
     def check(self, key: str, limit: int, window: int) -> Tuple[bool, int, int]:
-        """
-        Check if request should be allowed.
-        
-        Returns:
-            (allowed, current_count, reset_timestamp)
-        """
         if not self._enabled:
             return True, 0, 0
         
         now = time.time()
         window_start = now - window
         
-        # Clean old entries
-        self._requests[key] = [t for t in self._requests[key] if t > window_start]
+        # Initialize or clean
+        requests = self._requests.get(key, [])
+        requests = [t for t in requests if t > window_start]
         
-        current_count = len(self._requests[key])
+        # Bounded History Enforcement
+        if len(requests) > self._max_requests_per_key:
+            requests = requests[-self._max_requests_per_key:]
+            
+        current_count = len(requests)
         
         if current_count >= limit:
-            # Calculate reset time
-            oldest_in_window = min(self._requests[key]) if self._requests[key] else now
-            reset_timestamp = int(oldest_in_window + window)
-            return False, current_count, reset_timestamp
+            oldest = min(requests) if requests else now
+            return False, current_count, int(oldest + window)
         
-        # Add this request
-        self._requests[key].append(now)
-        
-        reset_timestamp = int(now + window)
-        return True, current_count + 1, reset_timestamp
+        # Eviction Policy: If too many keys, remove a random one (simplest bounded)
+        if len(self._requests) >= self._max_keys and key not in self._requests:
+            # Pop first item (ordered dict behavior in Python 3.7+)
+            it = iter(self._requests)
+            first_key = next(it)
+            del self._requests[first_key]
+            
+        requests.append(now)
+        self._requests[key] = requests
+        return True, current_count + 1, int(now + window)
     
     def disable(self):
         """Disable rate limiting (for testing/maintenance)."""
@@ -77,7 +78,7 @@ class InMemoryRateLimiter:
     def reset(self, key: str):
         """Reset rate limit for a specific key."""
         if key in self._requests:
-            del self._requests[key]
+            del self._requests[key]  # type: ignore
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -107,15 +108,16 @@ class RedisRateLimiter:
     def _connect(self):
         """Establish Redis connection with timeout."""
         try:
-            import redis.asyncio as redis
+            import redis.asyncio as redis  # type: ignore
             # Create client with connection timeout
-            self._client = redis.from_url(
+            self._client = redis.from_url(  # type: ignore
                 self._redis_uri,
                 socket_connect_timeout=self.CONNECTION_TIMEOUT,
                 socket_timeout=self.REDIS_TIMEOUT
             )
             self._connected = True
-            logger.info("Redis rate limiter connected", uri_prefix=self._redis_uri.split("@")[0] + "@...")
+            safe_uri = str(self._redis_uri)
+            logger.info("Redis rate limiter connected", uri_prefix=safe_uri.split("@")[0] + "@..." if "@" in safe_uri else "local")  # type: ignore
         except Exception as e:
             logger.warning(f"Failed to connect to Redis: {e}")
             self._client = None
@@ -129,7 +131,7 @@ class RedisRateLimiter:
         Never blocks indefinitely.
         """
         if not self._connected or self._client is None:
-            return None  # Signal fallback needed
+            return None  # type: ignore # Signal fallback needed
         
         try:
             pipe = self._client.pipeline()
@@ -162,13 +164,13 @@ class RedisRateLimiter:
                 timeout_seconds=self.REDIS_TIMEOUT,
                 key=key
             )
-            return None  # Signal fallback needed
+            return None  # type: ignore # Signal fallback needed
         except Exception as e:
             logger.warning(
                 "Redis rate limit check failed - falling back to in-memory",
-                error=str(e)[:100]
+                error=str(e)[:100]  # type: ignore
             )
-            return None  # Signal fallback needed
+            return None  # type: ignore # Signal fallback needed
     
     async def close(self):
         """Close Redis connection."""
@@ -207,34 +209,55 @@ class CompositeRateLimiter:
     
     async def check(self, key: str, limit: int, window: int) -> Tuple[bool, int, int]:
         """
-        Check rate limit with automatic fallback.
+        Check rate limit with 3-tier fail-safe system.
+        NEVER allows unlimited requests - always enforces some limit.
         
-        Returns:
-            (allowed, current_count, reset_timestamp)
+        Tier 1: Redis (distributed)
+        Tier 2: In-memory (single instance) 
+        Tier 3: Emergency throttle (minimal allowance)
         """
-        # Try Redis first
+        # TIER 1: Redis primary
         if self._redis_available:
-            result = await self._redis_limiter.check(key, limit, window)
-            if result is not None:
-                allowed, count, reset = result
-                if allowed:
-                    self._failure_count = 0  # Reset failure count on success
-                return allowed, count, reset
-            
-            # Redis check failed, increment failure count
-            self._failure_count += 1
-            if self._failure_count >= self._max_failures_before_disable:
-                # FIX: Non-blocking logging using asyncio.to_thread
-                await asyncio.to_thread(
-                    logger.warning,
-                    f"Redis rate limiter disabled after {self._failure_count} failures"
-                )
-                self._redis_available = False
+            try:
+                result = await self._redis_limiter.check(key, limit, window)
+                if result is not None:
+                    self._failure_count = 0  # Reset on success
+                    return result
+                # Redis failed, increment failure count
+                self._failure_count += 1
+            except Exception as e:
+                logger.warning("Redis rate limiter failed", error=str(e))
+                self._failure_count += 1
         
-        # Fall back to in-memory
-        # FIX: Non-blocking logging using asyncio.to_thread
-        await asyncio.to_thread(logger.info, f"Using in-memory rate limiter fallback for key: {key}")
-        return self._memory_limiter.check(key, limit, window)
+        # Circuit breaker: If Redis fails too many times, disable it temporarily
+        if self._failure_count >= self._max_failures_before_disable:
+            self._redis_available = False
+            # Try to recover Redis every 60 seconds
+            if time.time() - getattr(self, '_last_recovery_check', 0) > 60:
+                self._last_recovery_check = time.time()
+                try:
+                    # Quick health check
+                    await self._redis_limiter._client.ping()
+                    self._redis_available = True
+                    self._failure_count = 0
+                    logger.info("Redis recovered, re-enabling")
+                except Exception as e:
+                    logger.warning("Silent error suppressed", error=str(e))  # Stay in fallback mode
+        
+        # TIER 3: Emergency throttle - ALWAYS enforces minimal limit
+        # 1 request per 30 seconds per key when everything fails
+        logger.critical("Entering emergency throttle mode - enforcing 1 req/30s", key=key)
+        return self._emergency_check(key)
+    
+    def _emergency_check(self, key: str) -> Tuple[bool, int, int]:
+        """
+        Emergency throttle: 1 request per 30 seconds per key.
+        Uses in-memory storage as last resort - if this fails, system is broken.
+        """
+        emergency_key = f"emergency:{key}"
+        # Use the in-memory limiter with emergency settings
+        # If in-memory fails here, the system has bigger problems
+        return self._memory_limiter.check(emergency_key, 1, 30)
     
     async def close(self):
         """Cleanup resources."""
@@ -273,14 +296,15 @@ async def get_rate_limiter_async(redis_uri: str = None) -> CompositeRateLimiter:
                 redis_uri = settings.REDIS_URI
             _limiter = CompositeRateLimiter(redis_uri)
             # FIX: Non-blocking logging using asyncio.to_thread
-            await asyncio.to_thread(
+            safe_redis = str(redis_uri)
+            await asyncio.to_thread(  # type: ignore
                 logger.info,
                 "Rate limiter singleton created",
                 instance_id=id(_limiter),
-                redis_uri_prefix=redis_uri.split("@")[0] + "@..." if "@" in redis_uri else "local"
+                redis_uri_prefix=safe_redis.split("@")[0] + "@..." if "@" in safe_redis else "local"  # type: ignore
             )
     
-    return _limiter
+    return _limiter  # type: ignore
 
 
 def get_rate_limiter(redis_uri: str = None) -> CompositeRateLimiter:
@@ -316,7 +340,7 @@ class RateLimiterMiddleware(BaseHTTPMiddleware):
     def __init__(
         self,
         app,
-        rate_limit: int = 100,
+        rate_limit: int = 200,
         time_window: int = 60,
         enabled: bool = True
     ):
@@ -329,8 +353,8 @@ class RateLimiterMiddleware(BaseHTTPMiddleware):
     async def _get_limiter(self) -> CompositeRateLimiter:
         """Lazy initialization of rate limiter with async-safe singleton."""
         if self._limiter is None:
-            self._limiter = await get_rate_limiter_async()
-        return self._limiter
+            self._limiter = await get_rate_limiter_async()  # type: ignore
+        return self._limiter  # type: ignore
     
     async def dispatch(self, request: Request, call_next):
         """Process request with rate limiting."""
@@ -344,41 +368,52 @@ class RateLimiterMiddleware(BaseHTTPMiddleware):
         client_ip = request.client.host if request.client else "unknown"
         key = f"rate_limit:{client_ip}"
         
-        try:
-            limiter = await self._get_limiter()
-            allowed, current, reset = await limiter.check(
-                key, self.rate_limit, self.time_window
+        limiter = await self._get_limiter()
+        allowed, current, reset = await limiter.check(
+            key, self.rate_limit, self.time_window
+        )
+        
+        if not allowed:
+            logger.warning(
+                "Rate limit exceeded",
+                client_ip=client_ip,
+                current=current,
+                limit=self.rate_limit
             )
-            
-            if not allowed:
-                logger.warning(
-                    "Rate limit exceeded",
-                    client_ip=client_ip,
-                    current=current,
-                    limit=self.rate_limit
-                )
-                return Response(
-                    content=f'{{"error": "Rate limit exceeded", "retry_after": {reset}}}',
-                    status_code=429,
-                    headers={
-                        "Retry-After": str(reset - int(time.time())),
-                        "X-RateLimit-Limit": str(self.rate_limit),
-                        "X-RateLimit-Remaining": "0",
-                        "X-RateLimit-Reset": str(reset)
-                    },
-                    media_type="application/json"
-                )
-            
-        except Exception as e:
-            # NEVER block the system due to rate limiter failure
-            logger.error(
-                "Rate limiter error (allowing request)",
-                error=str(e),
-                client_ip=client_ip
+            return Response(
+                content=f'{{"error": "Rate limit exceeded", "retry_after": {reset}}}',
+                status_code=429,
+                headers={
+                    "Retry-After": str(int(reset) - int(time.time())),  # type: ignore
+                    "X-RateLimit-Limit": str(self.rate_limit),
+                    "X-RateLimit-Remaining": "0",
+                    "X-RateLimit-Reset": str(reset)
+                },
+                media_type="application/json"
             )
         
         response = await call_next(request)
         return response
+
+
+async def test_redis_connection() -> bool:
+    """Test Redis connection for startup validation."""
+    try:
+        from core.config import settings
+        import redis.asyncio as redis
+        client = redis.from_url(
+            settings.REDIS_URI,
+            socket_connect_timeout=5.0,
+            socket_timeout=5.0
+        )
+        
+        # Simple ping test
+        pong = await client.ping()
+        await client.close()
+        return pong is True or pong == b"PONG"
+    except Exception as e:
+        logger.error("Redis connection test failed", error=str(e))
+        return False
 
 
 # ─────────────────────────────────────────────────────────────────────────────

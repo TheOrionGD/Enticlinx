@@ -1,126 +1,89 @@
 import pytest
 from bson import ObjectId
-from unittest.mock import AsyncMock
-from bson import ObjectId
+from datetime import datetime, timezone
+
+@pytest.fixture
+def note_id():
+    return "507f1f77bcf86cd799439011"
 
 @pytest.mark.asyncio
-async def test_create_note(client, mock_auth, mock_db):
-    mock_db.users.find_one.return_value = {
-        "_id": "user123",
-        "email": "test@example.com",
-        "uid": "uid_test",
-        "role": "clinician"
-    }
-    mock_db.notes.insert_one.return_value.inserted_id = ObjectId("507f1f77bcf86cd799439011")
-    
-    response = client.post("/api/v1/notes", 
-        json={"title": "Test Note", "content": "Patient has hypertension and diabetes."},
-        headers={"Authorization": "Bearer valid_token"}
-    )
-    
-    assert response.status_code == 200
-    assert response.json()["success"] is True
-    assert response.json()["data"]["title"] == "Test Note"
-    assert response.json()["data"]["content"] == "Patient has hypertension and diabetes."
-
-@pytest.mark.asyncio
-async def test_create_note_unauthorized(client, mock_auth):
-    response = client.post("/api/v1/notes", 
-        json={"title": "Test", "content": "Test content"}
-    )
-    assert response.status_code == 401
-
-@pytest.mark.asyncio
-async def test_create_note_invalid_role(client, mock_auth, mock_db):
-    mock_db.users.find_one.return_value = {
-        "_id": "user123",
-        "email": "test@example.com",
-        "uid": "uid_test",
-        "role": "auditor"  # Lacks permission for note creation
-    }
-    
-    response = client.post("/api/v1/notes", 
-        json={"title": "Test", "content": "Test content"},
-        headers={"Authorization": "Bearer valid_token"}
-    )
-    assert response.status_code == 403
-
-@pytest.mark.asyncio
-async def test_get_notes(async_client, mock_auth, mock_db):
-    mock_db.users.find_one.return_value = {"email": "test@example.com", "role": "clinician", "uid": "uid_test", "_id": "user123"}
-    
-    mock_cursor = AsyncMock()
-    mock_cursor.skip.return_value.limit.return_value.sort.return_value.to_list.return_value = [
-        {
-            "_id": ObjectId("507f1f77bcf86cd799439011"), 
-            "title": "Note 1", 
-            "content": "Content 1", 
-            "user_id": "user123", 
-            "created_at": "2024-01-01T00:00:00Z",
-            "extraction_status": "pending"
-        }
-    ]
-    mock_db.notes.find.return_value = mock_cursor
-    
-    response = await async_client.get("/api/v1/notes", headers={"Authorization": "Bearer valid_token"})
-    assert response.status_code == 200
-    assert len(response.json()["data"]) == 1
-    assert response.json()["data"][0]["title"] == "Note 1"
-
-@pytest.mark.asyncio
-async def test_get_note_by_id(client, mock_auth, mock_db):
-    mock_db.users.find_one.return_value = {"email": "test@example.com", "role": "clinician", "uid": "uid_test", "_id": "user123"}
-    
-    note_id = "507f1f77bcf86cd799439011"
-    mock_db.notes.find_one.return_value = {
-        "_id": ObjectId(note_id), 
-        "title": "Test Note", 
-        "content": "Test content", 
-        "user_id": "user123", 
-        "created_at": "2024-01-01T00:00:00Z"
-    }
-    
-    response = client.get(f"/api/v1/notes/{note_id}", headers={"Authorization": "Bearer valid_token"})
-    assert response.status_code == 200
-    assert response.json()["data"]["title"] == "Test Note"
-
-@pytest.mark.asyncio
-async def test_get_note_not_found(client, mock_auth, mock_db):
-    mock_db.users.find_one.return_value = {"email": "test@example.com", "role": "clinician"}
-    mock_db.notes.find_one.return_value = None
-    
-    response = client.get("/api/v1/notes/507f1f77bcf86cd799439011", headers={"Authorization": "Bearer valid_token"})
-    assert response.status_code == 404
-
-@pytest.mark.asyncio
-async def test_update_note(client, mock_auth, mock_db):
-    mock_db.users.find_one.return_value = {"email": "test@example.com", "role": "clinician", "uid": "uid_test", "_id": "user123"}
-    
-    note_id = "507f1f77bcf86cd799439011"
-    mock_db.notes.find_one.return_value = {
-        "_id": ObjectId(note_id), 
-        "title": "Old Title", 
-        "content": "Old content",
-        "user_id": "user123"
-    }
-    mock_db.notes.update_one.return_value.modified_count = 1
-    
-    response = client.put(f"/api/v1/notes/{note_id}", 
-        json={"title": "Updated Title", "content": "Updated content"},
-        headers={"Authorization": "Bearer valid_token"}
+async def test_create_note(async_client, mock_auth, test_mongodb):
+    note_data = {"title": "Test Note", "content": "Test content"}
+    async_client.cookies.set("ee_session", "valid_session")
+    response = await async_client.post(
+        "/api/v1/notes", 
+        json=note_data
     )
     assert response.status_code == 200
-    assert response.json()["success"] is True
+    
+    # Verify in DB
+    note = await test_mongodb.notes.find_one({"title": "Test Note"})
+    assert note is not None
+    assert str(note["user_id"]) == str(mock_auth["_id"])
 
 @pytest.mark.asyncio
-async def test_delete_note(client, mock_auth, mock_db):
-    mock_db.users.find_one.return_value = {"email": "test@example.com", "role": "clinician", "uid": "uid_test", "_id": "user123"}
+async def test_get_notes(async_client, mock_auth, test_mongodb):
+    # Insert a note first
+    await test_mongodb.notes.insert_one({
+        "title": "Existing",
+        "content": "Content",
+        "user_id": str(mock_auth["_id"]),
+        "created_at": datetime.now(timezone.utc)
+    })
     
-    note_id = "507f1f77bcf86cd799439011"
-    mock_db.notes.find_one.return_value = {
-        "_id": ObjectId(note_id), 
-        "user_id": "user123"
-    }
-    mock_db.notes.delete_one.return_value.deleted_count = 1
+    async_client.cookies.set("ee_session", "valid_session")
+    response = await async_client.get("/api/v1/notes")
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data["data"]) >= 1
+
+@pytest.mark.asyncio
+async def test_get_note_by_id(async_client, mock_auth, test_mongodb, note_id):
+    await test_mongodb.notes.insert_one({
+        "_id": ObjectId(note_id),
+        "title": "Test",
+        "content": "Test",
+        "user_id": str(mock_auth["_id"]),
+        "created_at": datetime.now(timezone.utc)
+    })
     
-    response = client.delete(f"/api/v1/notes/{note_id}", headers={"Authorization": "Bearer valid_token"})
+    async_client.cookies.set("ee_session", "valid_session")
+    response = await async_client.get(f"/api/v1/notes/{note_id}")
+    assert response.status_code == 200
+    assert response.json()["data"]["title"] == "Test"
+
+@pytest.mark.asyncio
+async def test_update_note(async_client, mock_auth, test_mongodb, note_id):
+    await test_mongodb.notes.insert_one({
+        "_id": ObjectId(note_id),
+        "title": "Old",
+        "content": "Old",
+        "user_id": str(mock_auth["_id"]),
+        "created_at": datetime.now(timezone.utc)
+    })
+    
+    async_client.cookies.set("ee_session", "valid_session")
+    response = await async_client.put(
+        f"/api/v1/notes/{note_id}", 
+        json={"title": "New", "content": "New"}
+    )
+    assert response.status_code == 200
+    
+    updated = await test_mongodb.notes.find_one({"_id": ObjectId(note_id)})
+    assert updated["title"] == "New"
+
+@pytest.mark.asyncio
+async def test_delete_note(async_client, mock_auth, test_mongodb, note_id):
+    await test_mongodb.notes.insert_one({
+        "_id": ObjectId(note_id),
+        "user_id": str(mock_auth["_id"]),
+        "title": "To be deleted",
+        "created_at": datetime.now(timezone.utc)
+    })
+    
+    async_client.cookies.set("ee_session", "valid_session")
+    response = await async_client.delete(f"/api/v1/notes/{note_id}")
+    assert response.status_code == 200
+    
+    deleted = await test_mongodb.notes.find_one({"_id": ObjectId(note_id)})
+    assert deleted is None

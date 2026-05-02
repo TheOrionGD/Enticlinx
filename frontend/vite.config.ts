@@ -14,8 +14,18 @@ export default defineConfig(() => {
       },
     },
     server: {
+      port: 4567,
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       hmr: process.env.DISABLE_HMR !== 'true',
+      // Proxy /api calls to the backend so cookies work on the same origin.
+      // Without this, browsers block cross-origin cookies (port 4567 → 8888).
+      proxy: {
+        '/api': {
+          target: 'http://127.0.0.1:8888',
+          changeOrigin: true,
+          secure: false,
+        },
+      },
     },
   };
 });

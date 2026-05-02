@@ -133,12 +133,15 @@ export const AdminDashboard = () => {
     };
   }, [notes.length, adminStats]);
 
-  const filteredLogs = logs.filter(log => {
-    const matchesSearch = log.user.toLowerCase().includes(filter.toLowerCase()) || 
-                         log.action.toLowerCase().includes(filter.toLowerCase());
-    const matchesRole = roleFilter === 'all' || log.role === roleFilter;
-    return matchesSearch && matchesRole;
-  });
+  const filteredLogs = useMemo(() => {
+    return logs.filter(log => {
+      const userMatch = (log.user || '').toLowerCase().includes(filter.toLowerCase());
+      const actionMatch = (log.action || '').toLowerCase().includes(filter.toLowerCase());
+      const matchesSearch = userMatch || actionMatch;
+      const matchesRole = roleFilter === 'all' || (log.role || '').toLowerCase() === roleFilter.toLowerCase();
+      return matchesSearch && matchesRole;
+    });
+  }, [logs, filter, roleFilter]);
 
   return (
     <div className="space-y-6">
@@ -274,11 +277,11 @@ export const AdminDashboard = () => {
                       <span className="text-[10px] font-bold text-gold-dark uppercase tracking-widest">{log.role}</span>
                     </td>
                     <td className="px-6 py-4 text-xs text-text-secondary">
-                      {log.action.replace('_', ' ').toUpperCase()}
+                      {(log.action || '').replace('_', ' ').toUpperCase()}
                     </td>
                     <td className="px-6 py-4">
-                      <Badge variant={log.status === 'success' ? 'processed' : 'error'}>
-                        {log.status.toUpperCase()}
+                      <Badge variant={(log.status || 'failure') === 'success' ? 'processed' : 'error'}>
+                        {(log.status || 'UNKNOWN').toUpperCase()}
                       </Badge>
                     </td>
                   </tr>

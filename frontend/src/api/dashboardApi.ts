@@ -11,6 +11,13 @@ export interface RoleDashboardStats {
   patients_handled?: number;
   notes_created?: number;
   pending_notes?: number;
+  recent_suggestions?: Array<{
+    id: number;
+    text: string;
+    code: string;
+    confidence: number;
+    status: 'pending' | 'accepted' | 'rejected';
+  }>;
   // Auditor
   pending_reviews?: number;
   approved?: number;
@@ -64,29 +71,28 @@ export const dashboardApi = {
   // NEW STATIC DATA ENDPOINTS
   async getConstants(): Promise<Constant[]> {
     const response = await apiClient.get('/dashboard/constants');
-    return response.data;
+    return response.data.data;
   },
 
   async getConstant(key: string): Promise<Constant> {
     const response = await apiClient.get(`/dashboard/constants/${key}`);
-    return response.data;
+    return response.data.data;
   },
 
   async getDepartments(): Promise<Department[]> {
     const response = await apiClient.get('/dashboard/departments');
-    return response.data;
+    return response.data.data;
   },
 
   async searchIcdCodes(query: string, limit: number = 50): Promise<ICDCode[]> {
     const response = await apiClient.get('/dashboard/icd-codes/search', {
       params: { q: query, limit }
     });
-    return response.data;
+    return response.data.data;
   },
 
   async getIcdCode(code: string): Promise<ICDCode> {
     const response = await apiClient.get(`/dashboard/icd-codes/${code}`);
-    return response.data;
+    return response.data.data;
   }
 };
-

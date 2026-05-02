@@ -4,17 +4,22 @@ Clinical entity extraction with job tracking and result linking.
 """
 
 import hashlib
-import structlog
+import structlog  # type: ignore
 import uuid
 import time
-from bson import ObjectId
-from database.mongodb import get_db
-from models.extraction import ExtractionInDB
-from models.job import JobInDB, JobStatus
-from services import ai_pipeline as _ai_pipeline_module
-from services.audit_service import log_audit_event
-from utils.metrics import EXTRACTION_COUNT, EXTRACTION_FAILURE_COUNT
-from core.config import settings
+from datetime import datetime, timezone
+from typing import Optional
+from bson import ObjectId  # type: ignore
+from database.mongodb import get_async_db, get_database, get_client  # type: ignore
+from models.extraction import ExtractionInDB  # type: ignore
+from models.job import JobInDB, JobStatus  # type: ignore
+from services import ai_pipeline as _ai_pipeline_module  # type: ignore
+from services.audit_service import log_audit_event  # type: ignore
+from utils.metrics import EXTRACTION_COUNT, EXTRACTION_FAILURE_COUNT  # type: ignore
+from core.config import settings  # type: ignore
+from core.response import success_response  # type: ignore
+import fastapi  # type: ignore
+from fastapi import HTTPException  # type: ignore
 
 logger = structlog.get_logger()
 
@@ -32,6 +37,15 @@ if _max_input_length is None:
 MAX_INPUT_LENGTH = _max_input_length
 
 
+def compute_content_hash(text: str, version: str) -> str:
+    """
+    Compute a deterministic SHA-256 hash of input text and model version.
+    Ensures 'Same input + Same model = Same output'.
+    """
+    payload = f"{version}:{text}".encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
 def _safe_object_id(value):
     """Return ObjectId if valid, otherwise raise ValueError."""
     try:
@@ -45,7 +59,7 @@ def _safe_object_id(value):
 async def process_extraction(
     note_id: str, 
     note_text: str, 
-    job_id: str = None,
+    job_id: Optional[str] = None,
     model_version: str = "spacy-han-icd-v1.0", 
     user_id: str = "system"
 ) -> dict:
@@ -59,7 +73,7 @@ async def process_extraction(
     4. Stores and returns results
     5. Updates the linked job with the extraction result
     """
-    db = get_db()
+    db = await get_async_db()
 
     # --- Input validation ---
     from fastapi import HTTPException
@@ -69,62 +83,66 @@ async def process_extraction(
             detail=f"Input text too long: {len(note_text)} chars (max {MAX_INPUT_LENGTH})"
         )
 
-    # --- Deduplication check ---
-    existing = await db.extractions.find_one({"note_id": note_id, "note_text": note_text})
+    # ── Idempotency Check (Content-Aware) ──────────────────────────────
+    content_hash = compute_content_hash(note_text, model_version)
+    
+    # Check if this exact extraction already exists in truth store
+    existing = await db.extractions.find_one({"content_hash": content_hash})
     if existing:
-        extraction_id = str(existing.get("_id", ""))
+        extraction_id = str(existing["_id"])
+        safe_hash = str(content_hash)
+        logger.info("Deterministic match found in Extractions", hash=safe_hash[:8])  # type: ignore
         
-        # Update job if provided
         if job_id:
-            await db.jobs.update_one(
-                {"job_id": job_id},
-                {"$set": {
-                    "extraction_id": extraction_id,
-                    "status": JobStatus.COMPLETED,
-                    "updated_at": datetime.now(timezone.utc)
-                }}
+            from services.job_service import atomic_transition
+            await atomic_transition(
+                job_id=job_id,
+                from_status=JobStatus.PENDING, # Or QUEUED if it was already moved
+                to_status=JobStatus.COMPLETED,
+                extra_fields={"extraction_id": extraction_id}
             )
         
         existing["id"] = extraction_id
-        return {"success": True, "data": existing, "message": "Extraction already exists"}
+        if "_id" in existing:
+            del existing["_id"]
+        return {"success": True, "data": existing, "message": "Idempotent match (Extractions)"}
 
-    # --- Caching by content hash ---
-    note_hash = hashlib.sha256(note_text.encode()).hexdigest()
-    cached = await db.llm_cache.find_one({"note_hash": note_hash})
+    # Check dedicated cache (Best-effort performance layer)
+    cached = await db.llm_cache.find_one({"content_hash": content_hash})
     if cached:
+        safe_hash = str(content_hash)
+        logger.info("Deterministic match found in Cache", hash=safe_hash[:8])
         entities_data = cached.get("entities", [])
         avg_confidence = cached.get("average_confidence", 0.0)
         
-        result = {
-            "success": True,
-            "data": {
-                "entities": entities_data, 
-                "average_confidence": avg_confidence,
-                "cached": True
-            },
-            "message": "Cached result"
+        result_data = {
+            "entities": entities_data, 
+            "average_confidence": avg_confidence,
+            "model_version": model_version,
+            "cached": True
         }
         
-        # Update job if provided
         if job_id:
-            await db.jobs.update_one(
-                {"job_id": job_id},
-                {"$set": {
-                    "result": result.get("data"),
-                    "status": JobStatus.COMPLETED,
-                    "updated_at": datetime.now(timezone.utc)
-                }}
+            from services.job_service import atomic_transition
+            await atomic_transition(
+                job_id=job_id,
+                from_status=JobStatus.PENDING,
+                to_status=JobStatus.COMPLETED,
+                extra_fields={"result": result_data}
             )
         
-        return result
+        return {"success": True, "data": result_data, "message": "Idempotent match (Cache)"}
 
     logger.info("Starting entity extraction for note", note_id=note_id, job_id=job_id)
     start_time = time.time()
 
     try:
         # --- Run ML Pipeline ---
-        pipeline = _ai_pipeline_module.pipeline
+        logger.info("Accessing AI pipeline", note_id=note_id)
+        pipeline = _ai_pipeline_module.pipeline or await _ai_pipeline_module.get_pipeline_async()
+        logger.info("Running pipeline.process_note", note_id=note_id)
         pipeline_result = await pipeline.process_note(note_text)
+        logger.info("Pipeline result received", note_id=note_id)
         latency = time.time() - start_time
 
         # --- Extract entities from pipeline result ---
@@ -137,14 +155,19 @@ async def process_extraction(
 
         entities_data = []
         for e in entities_raw:
-            # Standardize entity format - use icd11_code as the canonical field
-            icd_code_value = e.get("icd_code") or e.get("icd11_code") or "UNKNOWN"
+            # Enforce canonical field and block UNKNOWN
+            icd_code_value = e.get("icd_code") or e.get("icd11_code")
+            if not icd_code_value or icd_code_value in ["UNKNOWN", "MAPPING_FAILED"]:
+                logger.error("System contract violation: entity missing ICD code", entity=e.get("text"))
+                # Flag as failed mapping instead of silent pseudo-success
+                icd_code_value = "ERROR_MAPPING_FAILED"
+                
             entities_data.append({
                 "text": e.get("text", ""),
                 "type": e.get("type", "Unknown"),
                 "confidence": e.get("confidence", 0.0),
                 "icd11_code": icd_code_value,
-                "icd_code": icd_code_value,  # Keep for backward compatibility
+                "icd_code": icd_code_value,
                 "icd_confidence": e.get("icd_confidence", 0.0)
             })
 
@@ -168,47 +191,66 @@ async def process_extraction(
             confidence_scores=[e.get("confidence", 0.0) for e in entities_data]
         )
 
-        result = await db.extractions.insert_one(extraction.model_dump(by_alias=True))
-        extraction_id = str(result.inserted_id)
-        extraction.id = result.inserted_id
+        extraction_data = extraction.model_dump(by_alias=True)
+        extraction_data["content_hash"] = content_hash  # Link to truth
+        
+        client = get_client()
+        if not client:
+            # Fallback if client is not available (should not happen in prod)
+            db = await get_async_db()
+            result = await db.extractions.insert_one(extraction_data)
+            extraction_id = str(result.inserted_id)
+        else:
+            async with await client.start_session() as session:
+                async with session.start_transaction():
+                    db = client[settings.DATABASE_NAME]
+                    
+                    # Insert extraction
+                    result = await db.extractions.insert_one(extraction_data, session=session)
+                    extraction_id = str(result.inserted_id)
+                    extraction.id = result.inserted_id
 
-        # --- Store in cache ---
+                    # Update job if present (using atomic_transition)
+                    if job_id:
+                        from services.job_service import atomic_transition
+                        job_result = {
+                            "extraction_id": extraction_id,
+                            "note_id": note_id,
+                            "entities": entities_data,
+                            "average_confidence": avg_confidence,
+                            "latency_ms": latency * 1000,
+                            "model_version": model_version
+                        }
+                        await atomic_transition(
+                            job_id=job_id,
+                            from_status=JobStatus.PROCESSING,
+                            to_status=JobStatus.COMPLETED,
+                            extra_fields={"extraction_id": extraction_id, "result": job_result}
+                        )
+                    
+                    # NOTE: Redundant write to notes collection REMOVED.
+                    # Job document is now the SINGLE SOURCE OF TRUTH.
+
+        # --- Store in cache (Best-effort performance layer, outside transaction) ---
+        db = await get_async_db()
         try:
             await db.llm_cache.insert_one({
-                "note_hash": note_hash,
+                "content_hash": content_hash,
+                "note_hash": hashlib.sha256(note_text.encode("utf-8")).hexdigest(),
                 "entities": entities_data,
                 "average_confidence": avg_confidence,
-                "note_id": note_id
+                "model_version": model_version,
+                "note_id": note_id,
+                "processed_at": datetime.now(timezone.utc)
             })
-        except Exception:
-            pass  # caching is best-effort
+        except Exception as e:
+            logger.warning("Cache update failed - non-critical", error=str(e))
 
         EXTRACTION_COUNT.inc()
 
         # --- Prepare response ---
         data_out = extraction.model_dump(by_alias=False)
         data_out["id"] = extraction_id
-
-        # --- Update job with extraction result ---
-        if job_id:
-            job_result = {
-                "extraction_id": extraction_id,
-                "note_id": note_id,
-                "entities": entities_data,
-                "average_confidence": avg_confidence,
-                "latency_ms": latency * 1000,
-                "model_version": model_version
-            }
-            
-            await db.jobs.update_one(
-                {"job_id": job_id},
-                {"$set": {
-                    "extraction_id": extraction_id,
-                    "result": job_result,
-                    "status": JobStatus.COMPLETED,
-                    "updated_at": datetime.now(timezone.utc)
-                }}
-            )
 
         return {
             "success": True,
@@ -221,15 +263,14 @@ async def process_extraction(
         logger.error("Extraction failed", error=str(e), job_id=job_id)
         EXTRACTION_FAILURE_COUNT.inc()
         
-        # Update job with failure
+        # Update job with failure (using atomic_transition)
         if job_id:
-            await db.jobs.update_one(
-                {"job_id": job_id},
-                {"$set": {
-                    "status": JobStatus.FAILED,
-                    "error_message": str(e),
-                    "updated_at": datetime.now(timezone.utc)
-                }}
+            from services.job_service import atomic_transition
+            await atomic_transition(
+                job_id=job_id,
+                from_status=JobStatus.PROCESSING, # Likely failing during processing
+                to_status=JobStatus.FAILED,
+                extra_fields={"error_message": str(e)}
             )
         
         return {
@@ -240,7 +281,7 @@ async def process_extraction(
 
 async def get_extraction_by_id(ext_id: str) -> dict | None:
     """Get extraction by MongoDB ObjectId."""
-    db = get_db()
+    db = await get_async_db()
     if not ObjectId.is_valid(ext_id):
         return None
     extraction = await db.extractions.find_one({"_id": ObjectId(ext_id)})
@@ -255,7 +296,7 @@ async def get_extraction_by_job_id(job_id: str) -> dict | None:
     
     Links job to extraction result for frontend polling.
     """
-    db = get_db()
+    db = await get_async_db()
     
     # First find the job
     job = await db.jobs.find_one({"job_id": job_id})
@@ -294,75 +335,86 @@ async def trigger_extraction_async(
     user_email: str
 ) -> dict:
     """
-    Trigger extraction as an async job.
-    
-    Creates a job, queues it for processing, and returns job_id.
+    Trigger extraction as an async job with strict determinism.
+    Ordering: DB INSERT -> TASK ENQUEUE -> MARK QUEUED.
     """
-    db = get_db()
-    job_id = str(uuid.uuid4())
-
-    # Create Job
-    job = JobInDB(
-        job_id=job_id, 
-        note_id=note_id, 
-        user_id=user_email, 
-        status=JobStatus.PENDING
-    )
-    await db.jobs.insert_one(job.model_dump(by_alias=True))
-
-    # Update Note
+    from services.job_service import JobService
+    
+    # Step 1: PERSIST Job (PENDING)
+    # This ensures the job exists in truth store before any async activity.
     try:
-        note_oid = _safe_object_id(note_id)
-        await db.notes.update_one(
-            {"_id": note_oid},
-            {"$set": {"extraction_status": JobStatus.PENDING}}
-        )
-    except ValueError:
-        pass  # Note might not exist yet
+        job = await JobService.create_job(note_id=note_id, user_id=user_email)
+        job_id = job.job_id
+    except Exception as e:
+        logger.error("Step 1 Failed: DB Persistence Error", error=str(e), note_id=note_id)
+        return {
+            "success": False,
+            "error": f"Internal state error: failed to persist job - {str(e)}"
+        }
 
-    # Queue Celery task
-    from worker.tasks import extract_entities_task
+    # Step 2: DISPATCH to Celery
     try:
+        from worker.tasks import extract_entities_task  # type: ignore
+        # Confirm write availability before sending task
         extract_entities_task.delay(job_id, note_id, note_text)
     except Exception as e:
-        # Broker failure: mark job as failed
+        logger.error("Step 2 Failed: Celery Dispatch Error", error=str(e), job_id=job_id)
+        # Attempt recovery: mark job as failed immediately
         try:
+            from services.job_service import JobStatus
+            db = await get_async_db()
             await db.jobs.update_one(
                 {"job_id": job_id}, 
                 {"$set": {
                     "status": JobStatus.FAILED, 
-                    "error_message": "Celery broker unavailable"
+                    "error_message": f"Celery broker failure: {str(e)}"
                 }}
             )
-            await db.notes.update_one(
-                {"_id": _safe_object_id(note_id)}, 
-                {"$set": {"extraction_status": JobStatus.FAILED}}
-            )
-        except Exception:
-            pass
+        except Exception: pass
+        
         return {
             "success": False,
-            "error": "Service Unavailable: Celery broker offline"
+            "error": "Service Unavailable: Extraction queue offline"
         }
+
+    # Step 3: Confirm Dispatch (MARK QUEUED)
+    # Transition from PENDING to QUEUED signifies that the job is safely in the broker.
+    try:
+        await JobService.mark_as_queued(job_id)
+        logger.info("Pipeline successful: Job queued and dispatched", job_id=job_id)
+    except Exception as e:
+        # Non-fatal for dispatch, but indicates state lag
+        logger.warning("Step 3 Lag: Failed to mark job as QUEUED", job_id=job_id, error=str(e))
 
     await log_audit_event("EXTRACTION_TRIGGERED", user_email, {"note_id": note_id, "job_id": job_id})
 
-    return {
-        "success": True,
-        "job_id": job_id,
-        "message": "Extraction started in background"
-    }
+    response = success_response(
+        data={"job_id": job_id},
+        message="Extraction job successfully persisted and dispatched",
+        system_mode="deterministic"
+    )
+    response["job_id"] = job_id # Compatibility
+    return response
 
 
-async def review_entity(extraction_id: str, entity_index: int, action: str, user_email: str) -> dict:
-    """Update review status for a specific entity within an extraction."""
-    db = get_db()
+
+
+async def review_entity(extraction_id: str, entity_index: int, action: str, user: dict) -> dict:
+    """
+    Update review status for a specific entity within an extraction.
+    Only users with 'entity.review' permission (CSER/ADMIN) can perform this.
+    """
+    from core.roles import has_permission
+    if not has_permission(user.get("role", ""), "entity.review"):
+        return {"success": False, "error": "Insufficient permissions for entity review"}
+
+    db = await get_async_db()
     oid = _safe_object_id(extraction_id)
     
     review_entry = {
         "index": entity_index,
         "action": action,
-        "user": user_email,
+        "user": user.get("email"),
         "timestamp": datetime.now(timezone.utc)
     }
     
@@ -374,7 +426,7 @@ async def review_entity(extraction_id: str, entity_index: int, action: str, user
     if result.modified_count == 0:
         return {"success": False, "error": "Extraction not found or not updated"}
         
-    await log_audit_event("ENTITY_REVIEWED", user_email, {
+    await log_audit_event("ENTITY_REVIEWED", user.get("email"), {
         "extraction_id": extraction_id,
         "entity_index": entity_index,
         "action": action
@@ -382,5 +434,74 @@ async def review_entity(extraction_id: str, entity_index: int, action: str, user
     
     return {"success": True, "message": f"Entity {entity_index} {action}ed"}
 
-# Import datetime for job updates
-from datetime import datetime, timezone
+
+async def transition_workflow(extraction_id: str, next_status: str, user: dict) -> dict:
+    """
+    Transition extraction through the workflow with strict role ownership.
+    
+    Workflow Ownership:
+    SUBMITTED -> CLINICIAN (Owned state, ready for CSER)
+    IN_REVIEW -> CSER (Owned state, ready for AUDITOR)
+    AUDITED -> AUDITOR (Owned state, ready for ADMIN)
+    APPROVED -> ADMIN (Final state)
+    """
+    from models.extraction import WorkflowStatus
+    from core.roles import WORKFLOW_OWNERS
+    
+    db = await get_async_db()
+    oid = _safe_object_id(extraction_id)
+    
+    extraction = await db.extractions.find_one({"_id": oid})
+    if not extraction:
+        return {"success": False, "error": "Extraction not found"}
+    
+    current_status = extraction.get("audit_status", WorkflowStatus.SUBMITTED)
+    
+    # 1. Validate Transition
+    expected_next = WorkflowStatus.get_next(current_status)
+    if not expected_next or next_status != expected_next:
+        return {
+            "success": False, 
+            "error": f"Invalid transition: {current_status} -> {next_status}. Expected: {expected_next}"
+        }
+    
+    # 2. Validate Ownership/Permission
+    # To transition FROM a state, you must have the role that OWNS that state 
+    # OR be an ADMIN.
+    required_role = WORKFLOW_OWNERS.get(current_status)
+    user_role = user.get("role", "").upper()
+    
+    if user_role != "ADMIN" and user_role != required_role:
+        return {
+            "success": False, 
+            "error": f"Ownership violation: Only {required_role} can transition from {current_status}"
+        }
+    
+    # 3. Perform Transition
+    now = datetime.now(timezone.utc)
+    audit_entry = {
+        "from": current_status,
+        "to": next_status,
+        "user": user.get("email"),
+        "timestamp": now
+    }
+    
+    result = await db.extractions.update_one(
+        {"_id": oid},
+        {
+            "$set": {"audit_status": next_status, "updated_at": now},
+            "$push": {"audit_history": audit_entry}
+        }
+    )
+    
+    if result.modified_count == 0:
+        return {"success": False, "error": "Failed to update extraction status"}
+        
+    await log_audit_event("WORKFLOW_TRANSITION", user.get("email"), {
+        "extraction_id": extraction_id,
+        "from": current_status,
+        "to": next_status
+    })
+    
+    return {"success": True, "new_status": next_status}
+

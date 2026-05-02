@@ -4,27 +4,27 @@ import { Shield, Lock, Database, Activity } from 'lucide-react';
 
 const securityFeatures = [
   {
-    title: 'Firebase JWT Auth',
-    description: 'Industry-standard token-based authentication with automatic refresh',
+    title: 'Native Session Auth',
+    description: 'Server-side session management with MongoDB-native persistence and secure, HTTP-only cookies for maximum protection.',
     icon: Lock,
     gradient: 'from-gold-medium to-gold-dark',
   },
   {
-    title: 'Granular RBAC',
-    description: 'Role-based access control with clinician, admin, auditor permissions',
+    title: 'MongoDB RBAC',
+    description: 'Deep role-based access control (Admin, Doctor, Auditor) managed directly within your clinical database for absolute truth.',
     icon: Shield,
     gradient: 'from-silver-medium to-silver-dark',
   },
   {
-    title: 'Redis Rate Limiting',
-    description: 'Distributed rate limiting prevents abuse and ensures fair usage',
-    icon: Activity,
+    title: 'Encrypted Persistence',
+    description: 'All session state and clinical data are encrypted at rest and in transit, ensuring HIPAA-compliant document processing.',
+    icon: Database,
     gradient: 'from-gold-dark to-gold-medium',
   },
   {
-    title: 'Structured Audit',
-    description: 'Complete audit trail of all document processing and access events',
-    icon: Database,
+    title: 'Identity Verification',
+    description: 'Multi-layered identity validation on every request, backed by Redis-powered rate limiting and real-time security auditing.',
+    icon: Activity,
     gradient: 'from-silver-dark to-gold-dark',
   },
 ];
@@ -101,34 +101,34 @@ export const SecuritySection: React.FC = () => {
         >
           <div className="text-center">
             <div className="text-4xl lg:text-6xl font-black font-display uppercase tracking-tight text-gold-dark mb-2">
-              2M+
+              REDIS
             </div>
             <div className="text-[10px] uppercase tracking-[0.4em] font-black text-text-secondary">
-              Clinical Docs Trained
+              Rate Limiting Active
             </div>
           </div>
           <div className="text-center">
             <div className="text-4xl lg:text-6xl font-black font-display uppercase tracking-tight text-silver-dark mb-2">
-              99.2%
+              ZERO-JWT
             </div>
             <div className="text-[10px] uppercase tracking-[0.4em] font-black text-text-secondary">
-              Entity F1 Score
+              Session Isolation
             </div>
           </div>
           <div className="text-center">
             <div className="text-4xl lg:text-6xl font-black font-display uppercase tracking-tight text-gold-medium mb-2">
-              10K+
+              TLS 1.3
             </div>
             <div className="text-[10px] uppercase tracking-[0.4em] font-black text-text-secondary">
-              Docs/Day Capacity
+              Encrypted Transit
             </div>
           </div>
           <div className="text-center">
             <div className="text-4xl lg:text-6xl font-black font-display uppercase tracking-tight text-gold-dark mb-2">
-              SOC2
+              MONGO
             </div>
             <div className="text-[10px] uppercase tracking-[0.4em] font-black text-text-secondary">
-              Compliance Ready
+              Native Clinical RBAC
             </div>
           </div>
         </motion.div>

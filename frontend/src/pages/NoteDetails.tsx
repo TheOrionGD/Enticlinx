@@ -116,7 +116,7 @@ export const NoteDetails = () => {
                 <div className="h-2 w-2 bg-gold-medium animate-pulse shadow-[0_0_12px_#ffd700]" />
                 <h3 className="text-[11px] font-black text-silver-dark uppercase tracking-[0.5em]">Patient Intelligence Stream</h3>
               </div>
-              <Badge variant={currentNote.status} className="px-4 py-1.5 border-2 font-black tracking-widest text-[10px]">{currentNote.status.toUpperCase()}</Badge>
+              <Badge variant={currentNote.status || 'pending'} className="px-4 py-1.5 border-2 font-black tracking-widest text-[10px]">{(currentNote.status || 'pending').toUpperCase()}</Badge>
             </div>
             <div className="text-3xl leading-[2.2] text-text-primary font-medium selection:bg-gold-light/40">
               <EntityHighlighter 
@@ -137,6 +137,58 @@ export const NoteDetails = () => {
         </div>
 
         <div className="space-y-10">
+          {currentNote.status === 'processed' && (
+            <Card className="p-10 border-2 border-silver-medium bg-white rounded-none shadow-sm">
+              <div className="flex items-center gap-5 mb-8">
+                <div className="h-2.5 w-2.5 bg-gold-medium shadow-[0_0_10px_#ffd700]" />
+                <p className="text-[11px] font-black tracking-[0.4em] text-gold-dark uppercase">AI Analysis Summary</p>
+              </div>
+              <div className="grid gap-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="rounded-none border border-silver-light bg-silver-light/80 p-5">
+                    <p className="text-[9px] font-black uppercase tracking-[0.4em] text-silver-dark">Average Confidence</p>
+                    <p className="mt-4 text-3xl font-black text-text-primary">
+                      {currentNote.confidence !== null ? `${Math.round(currentNote.confidence * 100)}%` : 'N/A'}
+                    </p>
+                  </div>
+                  <div className="rounded-none border border-silver-light bg-silver-light/80 p-5">
+                    <p className="text-[9px] font-black uppercase tracking-[0.4em] text-silver-dark">Processing Latency</p>
+                    <p className="mt-4 text-3xl font-black text-text-primary">
+                      {currentNote.latencyMs !== null ? `${currentNote.latencyMs} ms` : 'Pending'}
+                    </p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="rounded-none border border-silver-light bg-silver-light/80 p-5">
+                    <p className="text-[9px] font-black uppercase tracking-[0.4em] text-silver-dark">Entity Matches</p>
+                    <p className="mt-4 text-3xl font-black text-text-primary">{currentEntities.length}</p>
+                  </div>
+                  <div className="rounded-none border border-silver-light bg-silver-light/80 p-5">
+                    <p className="text-[9px] font-black uppercase tracking-[0.4em] text-silver-dark">Model Version</p>
+                    <p className="mt-4 text-3xl font-black text-text-primary">{currentNote.modelVersion || 'Local-BioBERT'}</p>
+                  </div>
+                </div>
+                <div className="rounded-none border border-silver-light bg-silver-light/80 p-5">
+                  <p className="text-[9px] font-black uppercase tracking-[0.4em] text-silver-dark">Top Entities</p>
+                  <div className="mt-4 space-y-3">
+                    {currentEntities.slice(0, 3).map((entity) => (
+                      <div key={`${entity.text}-${entity.type}`} className="flex items-center justify-between gap-3">
+                        <div>
+                          <p className="text-sm font-semibold text-text-primary">{entity.text}</p>
+                          <p className="text-[10px] uppercase tracking-[0.3em] text-silver-dark">{entity.type}</p>
+                        </div>
+                        <span className="text-[11px] font-black uppercase text-gold-dark">{Math.round(entity.confidence * 100)}%</span>
+                      </div>
+                    ))}
+                    {currentEntities.length === 0 && (
+                      <p className="text-sm text-silver-dark">No entities were extracted from this record.</p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </Card>
+          )}
+
           <AnimatePresence mode="wait">
             {selectedEntity ? (
               <motion.div

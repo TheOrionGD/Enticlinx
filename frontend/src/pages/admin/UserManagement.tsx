@@ -198,7 +198,7 @@ export const UserManagement = () => {
                   <td className="px-8 py-6">
                     <div className="flex items-center gap-4">
                       <div className="h-10 w-10 bg-white flex items-center justify-center text-gold-dark font-black border border-silver-medium shadow-sm group-hover:border-gold-medium transition-colors">
-                        {(user.name || user.email)[0].toUpperCase()}
+                        {(user.name || user.email || 'U')[0].toUpperCase()}
                       </div>
                       <div>
                         <p className="text-sm font-black text-text-primary uppercase tracking-tight">{user.name || 'External User'}</p>

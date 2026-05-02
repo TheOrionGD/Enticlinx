@@ -77,34 +77,34 @@ export const FinalCTA: React.FC = () => {
         >
           <div>
             <div className="text-4xl lg:text-6xl font-black font-display uppercase tracking-tighter text-gold-dark mb-2">
-              2M
+              ZERO-JWT
             </div>
             <div className="text-[10px] uppercase tracking-[0.4em] font-black text-text-secondary">
-              Clinical Docs
+              Session Security
             </div>
           </div>
           <div>
             <div className="text-4xl lg:text-6xl font-black font-display uppercase tracking-tighter text-silver-dark mb-2">
-              99.2%
+              ICD-11
             </div>
             <div className="text-[10px] uppercase tracking-[0.4em] font-black text-text-secondary">
-              Accuracy
+              Native Mapping
             </div>
           </div>
           <div>
             <div className="text-4xl lg:text-6xl font-black font-display uppercase tracking-tighter text-gold-medium mb-2">
-              10K+
+              ASYNC
             </div>
             <div className="text-[10px] uppercase tracking-[0.4em] font-black text-text-secondary">
-              Docs / Day
+              Worker Scaling
             </div>
           </div>
           <div>
             <div className="text-4xl lg:text-6xl font-black font-display uppercase tracking-tighter text-gold-dark mb-2">
-              Live
+              MONGO
             </div>
             <div className="text-[10px] uppercase tracking-[0.4em] font-black text-text-secondary">
-              Deployments
+              Native Clinical RBAC
             </div>
           </div>
         </motion.div>

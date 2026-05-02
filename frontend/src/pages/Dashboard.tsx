@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useAuthStore, getRoleRedirectPath } from '../store/authStore';
 import { useDashboardStore } from '../store/dashboardStore';
 import { useNoteStore } from '../store/noteStore';
-import { ROLES } from '../config/constants';
+import { useConstantsStore } from '../store/constantsStore';
 import { Spinner } from '../components/ui/Spinner';
 import { AlertCircle } from 'lucide-react';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -22,11 +22,12 @@ export const Dashboard = () => {
   const fetchDashboard = useDashboardStore(s => s.fetchDashboard);
   const clearError = useDashboardStore(s => s.clearError);
   const { fetchNotes } = useNoteStore();
+  const { roles } = useConstantsStore();
 
   useEffect(() => {
     if (user?.role) {
       fetchDashboard(user.role);
-      if (user.role === ROLES.CLINICIAN) {
+      if (user.role === roles.CLINICIAN || user.role === 'doctor') {
         fetchNotes();
       }
 
@@ -60,15 +61,15 @@ export const Dashboard = () => {
     );
   }
 
-  if (user?.role === ROLES.ADMIN) {
+  if (user?.role === roles.ADMIN || user?.role === 'admin') {
     return <AdminDashboardView stats={stats || {}} />;
   }
 
-  if (user?.role === ROLES.CLINICIAN) {
+  if (user?.role === roles.CLINICIAN || user?.role === 'doctor') {
     return <ClinicianDashboardView stats={stats || {}} />;
   }
 
-  if (user?.role === ROLES.AUDITOR) {
+  if (user?.role === roles.AUDITOR || user?.role === 'auditor') {
     return <AuditorDashboardView stats={(stats as any) || { pending_reviews: 0, approved: 0, rejected: 0, edited: 0, notes_today: 0 }} />;
   }
 

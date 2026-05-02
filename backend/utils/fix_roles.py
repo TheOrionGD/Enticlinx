@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 
 import asyncio
-from database.mongodb import get_db
+from database.mongodb import get_async_db
 from core.roles import is_valid_role
 from utils.logger import logger
 from utils.seeder import ADMIN_EMAILS  # reuse if available
 
 async def main():
-    db = get_db()
-    if not db:
+    db = await get_async_db()
+    if db is None:
         print("❌ No DB connection")
         return
     

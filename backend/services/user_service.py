@@ -1,6 +1,6 @@
 import asyncio
 import structlog
-from database.mongodb import get_db
+from database.mongodb import get_async_db
 from services.audit_service import log_audit_event
 
 logger = structlog.get_logger()
@@ -19,7 +19,7 @@ async def _resolve_to_list(maybe_coro):
 
 
 async def get_all_users() -> list:
-    db = get_db()
+    db = await get_async_db()
     cursor = db.users.find().limit(100)
     users = await _resolve_to_list(cursor.to_list(length=100))
     for u in users:
@@ -29,7 +29,7 @@ async def get_all_users() -> list:
 
 
 async def create_user(user_data: dict) -> dict:
-    db = get_db()
+    db = await get_async_db()
     result = await db.users.insert_one(user_data)
     user_data["id"] = str(result.inserted_id)
     if "_id" in user_data:
@@ -37,18 +37,16 @@ async def create_user(user_data: dict) -> dict:
 
     try:
         await log_audit_event("USER_CREATED", user_data.get("email", "unknown"), {"role": user_data.get("role")})
-    except Exception:
-        pass
+    except Exception as e: logger.warning("Silent error suppressed", error=str(e))
     return user_data
 
 
 async def update_user_role(email: str, new_role: str, updated_by: str) -> bool:
-    db = get_db()
+    db = await get_async_db()
     result = await db.users.update_one({"email": email}, {"$set": {"role": new_role}})
     if result.modified_count > 0:
         try:
             await log_audit_event("ROLE_UPDATED", updated_by, {"target_user": email, "new_role": new_role})
-        except Exception:
-            pass
+        except Exception as e: logger.warning("Silent error suppressed", error=str(e))
         return True
     return False

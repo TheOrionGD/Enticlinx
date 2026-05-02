@@ -3,7 +3,7 @@ from pydantic import BaseModel
 from typing import Optional
 from core.response import SuccessResponse
 from core.roles import Role
-from middleware.auth_middleware import get_current_user, require_role
+from middleware.auth_middleware import get_current_user, require_permission, require_authenticated
 from services.extraction_service import process_extraction
 from services.rate_limiter_service import check_rate_limit
 from services.icd_service import icd_service
@@ -17,25 +17,18 @@ router = APIRouter(tags=["ICD"])
 
 class ICDGenerateRequest(BaseModel):
     note_text: str
-    note_id: Optional[str] = None  # If omitted, a temporary ID is generated
-
-
-class ICDSearchRequest(BaseModel):
-    query: str
-    limit: int = 50
-    offset: int = 0
-    chapter: Optional[str] = None
-    category: Optional[str] = None
+    note_id: Optional[str] = None
 
 
 @router.post("/generate", response_model=SuccessResponse[dict])
 async def generate_icd_codes(
     request: ICDGenerateRequest,
-    user: dict = Depends(require_role(Role.CLINICIAN)),
+    user: dict = Depends(require_permission("icd.validate")),
 ):
     """
     Generate ICD codes from clinical note text using the AI pipeline.
-    Returns extracted entities with ICD codes and confidence scores.
+    
+    Required permission: 'icd.validate' (CSER, ADMIN)
     """
     user_email = user.get("email", "unknown")
 
@@ -93,25 +86,14 @@ async def search_icd_codes(
     chapter: Optional[str] = Query(None, description="Filter by chapter"),
     category: Optional[str] = Query(None, description="Filter by category prefix"),
     fuzzy: bool = Query(False, description="Enable fuzzy search for typo tolerance"),
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_permission("results.view")),
 ):
     """
     Search ICD codes by code or description.
-    
-    - **q**: Search query (minimum 2 characters)
-    - **limit**: Maximum results to return (1-200, default 50)
-    - **offset**: Offset for pagination (default 0)
-    - **chapter**: Optional filter by chapter
-    - **category**: Optional filter by category prefix (e.g., "1A0" for codes starting with 1A0)
-    - **fuzzy**: Enable fuzzy search for better typo tolerance
-    
-    Returns results sorted by relevance, with total count for pagination.
     """
     try:
-        # Ensure ICD data is loaded
         icd_service.load_codes()
         
-        # Perform search
         if fuzzy:
             search_result = icd_service.fuzzy_search(
                 query=q,
@@ -127,11 +109,6 @@ async def search_icd_codes(
                 category=category
             )
         
-        logger.info(
-            f"ICD search: query='{q}', fuzzy={fuzzy}, "
-            f"results={search_result['total']}, limit={limit}, offset={offset}"
-        )
-        
         return SuccessResponse(
             data=search_result,
             message=f"Found {search_result['total']} matching ICD codes"
@@ -139,33 +116,22 @@ async def search_icd_codes(
         
     except Exception as e:
         logger.error(f"ICD search error: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Search failed: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
 
 
 @router.get("/codes/{code}", response_model=SuccessResponse[dict])
 async def get_icd_code(
     code: str,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_permission("results.view")),
 ):
     """
     Get a specific ICD code by its code identifier.
-    
-    - **code**: The ICD code (e.g., "1A00", "1A03.0")
     """
     try:
         icd_service.load_codes()
         
-        # Search for exact match
-        result = icd_service.search(
-            query=code,
-            limit=1,
-            offset=0
-        )
+        result = icd_service.search(query=code, limit=1, offset=0)
         
-        # Find exact code match
         exact_match = None
         code_upper = code.upper().strip()
         for icd_code in result.get("results", []):
@@ -174,29 +140,20 @@ async def get_icd_code(
                 break
         
         if not exact_match:
-            raise HTTPException(
-                status_code=404,
-                detail=f"ICD code '{code}' not found"
-            )
+            raise HTTPException(status_code=404, detail=f"ICD code '{code}' not found")
         
-        return SuccessResponse(
-            data=exact_match,
-            message="ICD code retrieved successfully"
-        )
+        return SuccessResponse(data=exact_match, message="ICD code retrieved successfully")
         
     except HTTPException:
         raise
     except Exception as e:
         logger.error(f"Get ICD code error: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to retrieve ICD code: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail=f"Failed to retrieve ICD code: {str(e)}")
 
 
 @router.get("/stats", response_model=SuccessResponse[dict])
 async def get_icd_stats(
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_permission("results.view")),
 ):
     """
     Get statistics about the ICD code database.
@@ -204,7 +161,6 @@ async def get_icd_stats(
     try:
         icd_service.load_codes()
         
-        # Count codes by first character (chapter indicator)
         chapter_counts: dict[str, int] = {}
         for code in icd_service._codes:
             first_char = code.code[0] if code.code else "?"
@@ -220,7 +176,4 @@ async def get_icd_stats(
         
     except Exception as e:
         logger.error(f"ICD stats error: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to retrieve ICD statistics: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail=f"Failed to retrieve ICD statistics: {str(e)}")

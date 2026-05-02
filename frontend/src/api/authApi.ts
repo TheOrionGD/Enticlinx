@@ -1,21 +1,31 @@
 import { apiClient } from './client';
-import { User } from '../types';
 
 export interface LoginRequest {
-  email: string;
+  username_or_email: string;
   password: string;
 }
 
-export interface SyncUserRequest {
+export interface BackendUser {
+  id: string;
+  username: string;
   email: string;
-  uid: string;
   role: string;
-  name: string;
+  created_at: string;
+  is_active: boolean;
+  created_by?: string;
 }
 
 export interface LoginResponse {
-  user: User;
-  token: string;
+  data: {
+    user: BackendUser;
+  };
+  message: string;
+}
+
+export interface GetMeResponse {
+  data: {
+    user: BackendUser;
+  };
 }
 
 export const authApi = {
@@ -24,18 +34,16 @@ export const authApi = {
     return response.data;
   },
 
-  async getMe(): Promise<{ data: User }> {
-    const response = await apiClient.get('/auth/me');
-    return response.data;
+  async logout(): Promise<void> {
+    await apiClient.post('/auth/logout');
   },
 
-  async verifyToken(): Promise<User> {
-    const response = await apiClient.get('/auth/verify');
-    return response.data;
+  async getMe(): Promise<BackendUser> {
+    const response = await apiClient.get<GetMeResponse>('/auth/me');
+    return response.data.data.user;
   },
 
-  async syncUser(data: SyncUserRequest): Promise<void> {
-    const response = await apiClient.post('/auth/sync-user', data);
-    return response.data;
+  async updateMe(data: any): Promise<void> {
+    await apiClient.put('/auth/me', data);
   },
 };

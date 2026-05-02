@@ -10,26 +10,26 @@ export interface CreateNoteRequest {
 export const notesApi = {
   async getNotes(): Promise<ClinicalNote[]> {
     const response = await apiClient.get('/notes');
-    return response.data;
+    return response.data.data;
   },
 
   async getNote(id: string): Promise<ClinicalNote> {
     const response = await apiClient.get(`/notes/${id}`);
-    return response.data;
+    return response.data.data;
   },
 
   async createNote(note: CreateNoteRequest): Promise<ClinicalNote> {
     const response = await apiClient.post('/notes', note);
-    return response.data;
+    return response.data.data;
   },
 
   async updateNote(id: string, note: CreateNoteRequest): Promise<ClinicalNote> {
     const response = await apiClient.put(`/notes/${id}`, note);
-    return response.data;
+    return response.data.data;
   },
 
   async deleteNote(id: string): Promise<boolean> {
     const response = await apiClient.delete(`/notes/${id}`);
-    return response.data;
+    return response.data.data;
   },
 };

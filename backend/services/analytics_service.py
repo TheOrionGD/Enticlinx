@@ -1,6 +1,6 @@
 from typing import Dict, List, Any
 from datetime import datetime, timedelta, time, timezone
-from database.mongodb import get_db
+from database.mongodb import get_async_db
 import structlog
 
 logger = structlog.get_logger()
@@ -10,7 +10,7 @@ async def get_analytics_data(role: str, days: int = 30, user_id: str = None) -> 
     Role-specific analytics data for charts/graphs.
     Returns trends, KPIs, timelines.
     """
-    db = get_db()
+    db = await get_async_db()
     end_date = datetime.now(timezone.utc)
     start_date = end_date - timedelta(days=days)
     

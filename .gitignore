@@ -1,174 +1,153 @@
-# ================================
+# =============================================================================
+# EntityEase Master .gitignore (Optimized for RBAC & ML Workflow)
+# =============================================================================
 
-# 🔐 SENSITIVE FILES (CRITICAL)
-
-# ================================
-
-*.env
-*.env.*
+# ── 🔐 SENSITIVE & SECRETS ──────────────────────────────────────────────────
+# Never commit secrets, environment variables, or private keys
+.env
+.env.*
+!.env.example
 *.key
 *.pem
-*.crt
 *.p12
 *.pfx
-*.json
+*.cert
+*.crt
 
-# Allow only safe JSON configs (override if needed)
-
-!package.json
-!package-lock.json
-!tsconfig.json
-!vite.config.json
-
-# Firebase / GCP / Secrets
-
+# Service Keys & Firebase (Legacy or specific)
 serviceAccountKey.json
 firebase-adminsdk*.json
+secrets.json
+credentials.json
 
-# ================================
-
-# 🐍 PYTHON (Backend)
-
-# ================================
-
-**pycache**/
+# ── 🐍 PYTHON (Backend) ─────────────────────────────────────────────────────
+__pycache__/
 *.py[cod]
+*$py.class
 *.pyo
 *.pyd
 *.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
 
-# Virtual environments
-
+# Virtual Environments
 .venv/
 venv/
+ENV/
 env/
+python_env/
+EntityEase/  # If this is the local venv name found in root
 
-# Python tooling
-
+# Testing & Coverage
 .pytest_cache/
-.mypy_cache/
-.ruff_cache/
-.pyre/
+.tox/
+.nox/
 .coverage
-htmlcov/
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pdm-build/
+.pdm-python/
 
-# Logs
+# Type Checking
+.mypy_cache/
+.pyre/
+.ruff_cache/
+pyrightconfig.json
 
-*.log
-
-# ================================
-
-# 🧠 ML / AI ARTIFACTS
-
-# ================================
-
+# ── 🧠 ML / AI ARTIFACTS ────────────────────────────────────────────────────
+# Ignore large generated model files and indices
 *.npy
 *.npz
 *.pkl
 *.joblib
-*.h5
+*.faiss
+*.index
 *.pt
 *.pth
-*.ckpt
+*.h5
+*.onnx
 
-# FAISS / embeddings
+# Ignore data cache but keep the raw CSV if it's the source of truth
+# Backend/icd_index.faiss  # Explicitly ignore indices
+# Backend/icd_embeddings.npy
 
-*.faiss
-
-# ================================
-
-# 🌐 NODE / FRONTEND
-
-# ================================
-
+# ── 🌐 NODE / FRONTEND ──────────────────────────────────────────────────────
 node_modules/
-dist/
-build/
-coverage/
-
-# Vite
-
+Frontend/node_modules/
+Frontend/dist/
+Frontend/build/
+.npm/
+.eslintcache
+.stylelintcache
 .vite/
+.next/
+.turbo/
+.vercel/
 
-# Logs
+# ── ⚙️ SYSTEM & IDE ──────────────────────────────────────────────────────────
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
 
+# IDEs
+.vscode/
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*.sublime-project
+*.sublime-workspace
+.cursor/
+
+# ── 📝 LOGS & REPORTS ───────────────────────────────────────────────────────
+*.log
+backend.log
+backend_*.log
+EntityEase_System_Report.txt
 npm-debug.log*
 yarn-debug.log*
 pnpm-debug.log*
 
-# ================================
-
-# ⚙️ SYSTEM FILES
-
-# ================================
-
-.DS_Store
-Thumbs.db
-desktop.ini
-
-# ================================
-
-# 🐳 DOCKER
-
-# ================================
-
-Dockerfile.local
-docker-compose.override.yml
-*.tar
-
-# ================================
-
-# 🧪 TEST OUTPUTS
-
-# ================================
-
-test-results/
-playwright-report/
-
-# ================================
-
-# 📦 CACHE (DevCache safe)
-
-# ================================
-
-.cache/
+# ── 🧪 MISC ──────────────────────────────────────────────────────────────────
 .temp/
+.tmp/
 tmp/
-Temp/
+temp/
+out/
+bin/
+scratch/
 
-# ================================
-
-# 🧰 IDE / EDITOR
-
-# ================================
-
-.vscode/
-.idea/
-*.swp
-*.swo
-
-# ================================
-
-# 📁 PROJECT-SPECIFIC CLEANUP
-
-# ================================
-
-Backend/docs/tmp/
-Backend/tests/**pycache**/
-Frontend/src/test-results/
-
-# ================================
-
-# 🧾 OPTIONAL (uncomment if needed)
-
-# ================================
-
-# Docs drafts / temp notes
-
-# *.md
-
-# Local-only configs
-
-# config.local.ts
-
-# config.local.py
+# Allow specific configuration files that were globally ignored
+!package.json
+!package-lock.json
+!pyproject.toml
+!requirements.txt
+!README.md
+!tsconfig.json
+!vite.config.*

@@ -1,43 +1,45 @@
 """
 User Model for EntityEase
-Pydantic models for user management with Firebase UID support.
+MongoDB-based user management with bcrypt password hashing.
 """
 
 from datetime import datetime, timezone
 from typing import Optional
-from pydantic import BaseModel, Field, ConfigDict
-from core.roles import Role
+from pydantic import BaseModel, Field, ConfigDict, field_validator
+from core.roles import Role, validate_role
 from models.schemas import PyObjectId
 
 
 class UserInDB(BaseModel):
     """
     User model stored in MongoDB.
-    
+
     Fields:
-    - uid: Firebase UID (unique, indexed)
+    - username: Unique username
     - email: User email (unique, indexed)
-    - role: User role (ADMIN, CLINICIAN, AUDITOR, USER)
-    - name: Display name
+    - password_hash: Bcrypt hash of password
+    - role: User role (ADMIN, DOCTOR, NURSE, PATIENT, STAFF, AUDITOR)
+    - created_by: Parent creator user ID
     - created_at: Account creation timestamp
+    - status: Account state
     - last_login: Last login timestamp
-    - is_active: Account status
     """
     id: Optional[PyObjectId] = Field(default_factory=PyObjectId, alias="_id")
-    uid: str = Field(..., description="Firebase UID (unique identifier)")
-    email: str = Field(..., description="User email address")
-    name: Optional[str] = Field(None, description="Display name")
-    role: Role = Role.USER
+    username: str = Field(..., description="Unique username")
+    email: str = Field(..., description="User email address (unique)")
+    password_hash: str = Field(..., description="Bcrypt password hash")
+    role: Role = Role.STAFF
+    created_by: Optional[str] = Field(None, description="Parent creator user ID")
+    status: str = Field(default="active", description="Account state (active | inactive)")
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     last_login: Optional[datetime] = Field(None, description="Last login timestamp")
-    is_active: bool = Field(default=True, description="Account active status")
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     model_config = ConfigDict(populate_by_name=True)
 
     def to_dict(self) -> dict:
         """Convert to dictionary for MongoDB storage."""
         data = self.model_dump(by_alias=True)
-        # Ensure uid is always present
         if "_id" in data and data["_id"]:
             data["_id"] = str(data["_id"])
         return data
@@ -46,31 +48,44 @@ class UserInDB(BaseModel):
 class UserResponse(BaseModel):
     """Public user response (safe for API responses)."""
     id: str
-    uid: str
+    username: str
     email: str
-    name: Optional[str] = None
     role: Role
     created_at: datetime
-    is_active: bool = True
+    status: str
+    created_by: Optional[str] = None
 
 
 class UserCreateRequest(BaseModel):
     """Request model for creating a new user."""
+    username: str = Field(..., description="Unique username")
     email: str = Field(..., description="User email address")
-    name: Optional[str] = Field(None, description="Display name")
-    role: Role = Field(default=Role.USER, description="User role")
+    password: str = Field(..., description="User password (min 8 chars)")
+    role: Role = Field(default=Role.DOCTOR, description="User role")
+
+    @field_validator("role", mode="before")
+    @classmethod
+    def normalize_role(cls, role_value):
+        if isinstance(role_value, str):
+            return validate_role(role_value)
+        return role_value
 
 
-class SyncUserRequest(BaseModel):
-    """Request model for syncing Firebase user to local database."""
-    email: str = Field(..., description="Firebase user email")
-    uid: str = Field(..., description="Firebase UID")
-    name: str = Field(default="", description="Display name")
-    role: str = Field(default="user", description="User role")
+class LoginRequest(BaseModel):
+    """Request model for user login."""
+    username_or_email: str = Field(..., description="Username or email address")
+    password: str = Field(..., description="User password")
 
 
 class UserUpdateRequest(BaseModel):
     """Request model for updating user profile."""
-    name: Optional[str] = Field(None, description="Display name")
     role: Optional[Role] = Field(None, description="User role")
-    is_active: Optional[bool] = Field(None, description="Account status")
+    status: Optional[str] = Field(None, description="Account state")
+    password: Optional[str] = Field(None, description="New password")
+
+    @field_validator("role", mode="before")
+    @classmethod
+    def normalize_role(cls, role_value):
+        if isinstance(role_value, str):
+            return validate_role(role_value)
+        return role_value

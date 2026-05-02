@@ -7,7 +7,8 @@ from fastapi import APIRouter, Depends, HTTPException  # type: ignore
 from pydantic import BaseModel, Field  # type: ignore
 from typing import Optional, Dict, Any
 from core.response import SuccessResponse  # type: ignore
-from middleware.auth_middleware import get_current_user  # type: ignore
+from core.roles import Role
+from middleware.auth_middleware import get_current_user, require_permission  # type: ignore
 import structlog  # type: ignore
 from services.ai_chat_service import ai_chat_service, ValidationError, AIChatServiceError  # type: ignore
 
@@ -29,12 +30,16 @@ class ChatResponse(BaseModel):
     reply: str
     icd_suggestions: list
     conversation_id: str
-    usage: Dict[str, bool] = Field(default_factory=dict)
+    usage: Dict[str, Any] = Field(default_factory=dict)
     metadata: Dict[str, Any]
+
+    model_config = {
+        "extra": "ignore"
+    }
 
 
 @router.post("", response_model=SuccessResponse[ChatResponse])
-async def chat(request: ChatRequest, user: dict = Depends(get_current_user)):
+async def chat(request: ChatRequest, user: dict = Depends(require_permission("chat.use"))):
     """
     Process a conversational AI chat message.
     
@@ -131,8 +136,8 @@ async def clear_conversation(
         Success response
     """
     # Users can only clear their own conversation (unless admin)
-    current_uid = current_user.get("uid")
-    is_admin = current_user.get("role") == "admin"
+    current_uid = str(current_user.get("_id"))
+    is_admin = current_user.get("role") == Role.ADMIN.value
     
     if current_uid != user_id and not is_admin:
         raise HTTPException(
@@ -164,8 +169,8 @@ async def get_conversation_summary(
         Conversation summary
     """
     # Users can only view their own summary (unless admin)
-    current_uid = current_user.get("uid")
-    is_admin = current_user.get("role") == "admin"
+    current_uid = str(current_user.get("_id"))
+    is_admin = current_user.get("role") == Role.ADMIN.value
     
     if current_uid != user_id and not is_admin:
         raise HTTPException(

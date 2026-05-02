@@ -93,7 +93,7 @@ async def test_job_timeout_protection():
     from services.job_service import check_stuck_jobs
     from datetime import datetime, timezone, timedelta
     
-    with patch('database.mongodb.get_db') as mock_get_db:
+    with patch('services.job_service.get_async_db') as mock_get_db:
         mock_db = AsyncMock()
         mock_get_db.return_value = mock_db
         

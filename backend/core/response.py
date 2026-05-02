@@ -4,65 +4,71 @@ All API endpoints MUST return responses in this format.
 
 Response Format:
 {
-    "success": true,
-    "data": {...},
-    "message": "Optional message"
-}
-
-Error Format:
-{
-    "success": false,
-    "error": "Error message",
-    "code": "ERROR_CODE"
+    "success": boolean,
+    "state": "HEALTHY | DEGRADED | FAILED",
+    "error_code": "STRING_OR_NULL",
+    "data": {}
 }
 """
 
 from typing import Any, Optional, Generic, TypeVar
-from pydantic import BaseModel
+from pydantic import BaseModel, Field  # type: ignore
 from datetime import datetime
 
 T = TypeVar('T')
 
 
 class SuccessResponse(BaseModel, Generic[T]):
-    """Standard success response with generic data type."""
+    """Standard success response with truth-consistency metadata."""
     success: bool = True
+    state: str = "HEALTHY"  # HEALTHY, DEGRADED, FAILED
+    error_code: Optional[str] = None
     data: T | None = None
     message: Optional[str] = None
-    timestamp: datetime = datetime.now()
+    timestamp: datetime = Field(default_factory=lambda: datetime.now())
 
 
 class ErrorResponse(BaseModel):
     """Standard error response."""
     success: bool = False
-    error: str
-    code: Optional[str] = None
-    details: Optional[Any] = None
+    state: str = "FAILED"
+    error_code: str
+    data: Optional[Any] = None
+    message: Optional[str] = None
     timestamp: datetime = datetime.now()
 
 
 class PaginatedResponse(BaseModel):
     """Paginated response wrapper."""
     success: bool = True
+    state: str = "HEALTHY"
+    error_code: Optional[str] = None
     data: list = []
+    total: int = 0
+    page: int = 1
+    page_size: int = 10
+    message: Optional[str] = None
+    timestamp: datetime = Field(default_factory=lambda: datetime.now())
     pagination: dict = {}
     message: Optional[str] = None
 
 
-def success_response(data: Any = None, message: Optional[str] = None) -> dict:
+def success_response(
+    data: Any = None, 
+    message: Optional[str] = None,
+    system_mode: str = "normal",
+    source_of_truth: str = "primary",
+    warnings: list[str] | None = None
+) -> dict:
     """
-    Create a standardized success response.
-    
-    Args:
-        data: Response data
-        message: Optional success message
-        
-    Returns:
-        Standardized response dictionary
+    Create a standardized success response with observability metadata.
     """
     response = {
         "success": True,
-        "data": data
+        "data": data,
+        "system_mode": system_mode,
+        "source_of_truth": source_of_truth,
+        "warnings": warnings or []
     }
     if message:
         response["message"] = message

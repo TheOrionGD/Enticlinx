@@ -10,18 +10,18 @@ Features:
 """
 
 import asyncio
-import structlog
+import structlog  # type: ignore
 from datetime import datetime, timezone, timedelta
-from bson import ObjectId
+from bson import ObjectId  # type: ignore
 
-from worker.celery_app import celery_app
-from database.mongodb import connect_to_mongo, close_mongo_connection, get_db
-from models.job import JobStatus
-from services.extraction_service import process_extraction
-from services.llm_cache_service import clear_old_cache
-from utils.metrics import PIPELINE_FAILURES
+from worker.celery_app import celery_app  # type: ignore
+from database.mongodb import connect_to_mongo, close_mongo_connection, get_db, get_async_db  # type: ignore
+from models.job import JobStatus  # type: ignore
+from services.extraction_service import process_extraction  # type: ignore
+from services.llm_cache_service import clear_old_cache  # type: ignore
+from utils.metrics import PIPELINE_FAILURES  # type: ignore
 
-logger = structlog.get_logger()
+logger = structlog.get_logger()  # type: ignore
 
 
 def _safe_object_id(value):
@@ -39,174 +39,85 @@ def _get_utc_now():
 
 async def update_job_failed(job_id: str, note_id: str, error: str):
     """Mark a job as failed with atomic update."""
-    await connect_to_mongo()
-    db = get_db()
-    try:
-        result = await db.jobs.update_one(
-            {"job_id": job_id},
-            {"$set": {
-                "status": JobStatus.FAILED,
-                "error_message": str(error)[:500],  # Truncate long errors
-                "updated_at": _get_utc_now(),
-                "completed_at": _get_utc_now()
-            }}
-        )
-        
-        # Update associated note
-        if note_id:
-            try:
-                await db.notes.update_one(
-                    {"_id": _safe_object_id(note_id)},
-                    {"$set": {
-                        "extraction_status": JobStatus.FAILED,
-                        "updated_at": _get_utc_now()
-                    }}
-                )
-            except Exception as e:
-                logger.warning(f"Failed to update note status: {e}")
-        
-        logger.info("Job marked as failed", job_id=job_id, error=str(error)[:100])
-        return result
-        
-    finally:
-        await close_mongo_connection()
+    from services.job_service import atomic_transition
+    await atomic_transition(
+        job_id=job_id,
+        from_status=JobStatus.PROCESSING,
+        to_status=JobStatus.FAILED,
+        extra_fields={"error_message": str(error)[:500]}
+    )
+    logger.info("Job marked as failed atomically", job_id=job_id)
 
 
 async def execute_extraction_task(job_id: str, note_id: str, note_text: str):
     """
-    Execute extraction task with atomic state transitions.
-    
-    State Machine:
-    PENDING -> PROCESSING -> COMPLETED/FAILED
-    
-    All transitions are atomic to ensure consistency.
+    Deterministic task execution:
+    1. Fetch Job from Truth Store (Mandatory)
+    2. Validate State (QUEUED or PENDING)
+    3. Transition to PROCESSING
+    4. Process and Complete
     """
     await connect_to_mongo()
-    db = get_db()
+    db = await get_async_db()
     
     try:
-        # ── Step 1: Transition to PROCESSING (atomic) ────────────────────────
-        now = _get_utc_now()
+        # Step 1: Mandatory Job Fetch
+        existing_job = await db.jobs.find_one({"job_id": job_id})
         
-        result = await db.jobs.update_one(
-            {
-                "job_id": job_id,
-                "status": JobStatus.PENDING  # Only if currently PENDING
-            },
-            {"$set": {
-                "status": JobStatus.PROCESSING,
-                "started_at": now,
-                "updated_at": now,
-                "heartbeat": now  # Track heartbeat
-            }}
+        if not existing_job:
+            logger.critical("CRITICAL INTEGRITY VIOLATION: Task received for non-existent job", job_id=job_id)
+            # Cannot update state if document doesn't exist. Fail fast.
+            raise RuntimeError(f"System integrity violation: Job {job_id} not found in MongoDB")
+
+        current_status = existing_job.get("status")
+        logger.info("Task picked up by worker", job_id=job_id, current_status=current_status)
+
+        # Step 2 & 3: Atomic Transition to PROCESSING
+        from services.job_service import atomic_transition
+        
+        # We allow transitions from QUEUED (preferred) or PENDING (fallback)
+        success = await atomic_transition(
+            job_id=job_id,
+            from_status=JobStatus.QUEUED,
+            to_status=JobStatus.PROCESSING
         )
+        if not success:
+            success = await atomic_transition(
+                job_id=job_id,
+                from_status=JobStatus.PENDING,
+                to_status=JobStatus.PROCESSING
+            )
         
-        if result.matched_count == 0:
-            # Job was already started by another worker or cancelled
-            existing_job = await db.jobs.find_one({"job_id": job_id})
-            if existing_job:
-                if existing_job.get("status") in [JobStatus.COMPLETED, JobStatus.FAILED]:
-                    logger.info("Job already completed/failed, skipping", job_id=job_id)
-                    return
-                elif existing_job.get("status") == JobStatus.PROCESSING:
-                    logger.warning("Job already being processed", job_id=job_id)
-                    return
+        if not success:
+            if current_status == JobStatus.PROCESSING:
+                logger.info("Idempotent pick-up: Job already being processed", job_id=job_id)
+                return
+            elif current_status in [JobStatus.COMPLETED, JobStatus.FAILED]:
+                logger.info("Job already reached final state, skipping task", job_id=job_id, status=current_status)
+                return
+            else:
+                logger.critical("CRITICAL: Invalid job state for processing", job_id=job_id, status=current_status)
+                raise RuntimeError(f"Invalid job state transition attempted from {current_status}")
+
+        logger.info("Transitioned to PROCESSING atomically", job_id=job_id)
         
-        # Update note status
-        if note_id:
-            try:
-                await db.notes.update_one(
-                    {"_id": _safe_object_id(note_id)},
-                    {"$set": {
-                        "extraction_status": JobStatus.PROCESSING,
-                        "updated_at": now
-                    }}
-                )
-            except Exception:
-                pass
-        
-        logger.info("Starting extraction", job_id=job_id)
-        
-        # ── Step 2: Process extraction ───────────────────────────────────────
+        # Step 4: Process extraction
         try:
+            logger.info("Executing clinical extraction pipeline", note_id=note_id, job_id=job_id)
             result = await process_extraction(
                 note_id=note_id,
                 note_text=note_text,
-                job_id=job_id  # Pass job_id for linking
+                job_id=job_id
             )
         except Exception as e:
-            logger.error(f"Extraction failed: {str(e)}", job_id=job_id)
+            logger.error("Extraction pipeline crashed", error=str(e), job_id=job_id)
             await update_job_failed(job_id, note_id, str(e))
             raise
-        
-        # ── Step 3: Handle result and transition to COMPLETED ─────────────────
-        now = _get_utc_now()
-        
-        if result.get("success"):
-            entities = result.get("data", {}).get("entities", [])
-            
-            job_result = {
-                "note_id": note_id,
-                "processed_at": now.isoformat(),
-                "latency_ms": result.get("data", {}).get("latency_ms", 0),
-                "entity_count": len(entities),
-                "entities": [
-                    {
-                        "id": f"e_{note_id}_{i}",
-                        "text": e.get("text", ""),
-                        "type": e.get("type", "UNKNOWN").upper(),
-                        "start_index": 0,
-                        "end_index": len(e.get("text", "")),
-                        "confidence": e.get("confidence", 0.0),
-                        "icd_code": e.get("icd_code") or e.get("icd11_code") or "UNKNOWN",
-                    }
-                    for i, e in enumerate(entities)
-                ],
-                "model_version": result.get("data", {}).get("model_version", "unknown"),
-                "average_confidence": result.get("data", {}).get("average_confidence", 0),
-                "extraction_id": result.get("data", {}).get("id")
-            }
-            
-            # Atomic update to COMPLETED
-            await db.jobs.update_one(
-                {"job_id": job_id},
-                {"$set": {
-                    "status": JobStatus.COMPLETED,
-                    "result": job_result,
-                    "updated_at": now,
-                    "completed_at": now,
-                    "heartbeat": now
-                }}
-            )
-            
-            # Update note
-            if note_id:
-                try:
-                    await db.notes.update_one(
-                        {"_id": _safe_object_id(note_id)},
-                        {"$set": {
-                            "extraction_status": JobStatus.COMPLETED,
-                            "updated_at": now
-                        }}
-                    )
-                except Exception:
-                    pass
-            
-            logger.info(
-                "Job completed successfully",
-                job_id=job_id,
-                entity_count=len(entities)
-            )
-            
-        else:
-            # Extraction failed - transition to FAILED
-            await update_job_failed(job_id, note_id, result.get("message", "Unknown error"))
-            
-    except Exception as e:
-        logger.error(f"Extraction task error: {str(e)}", job_id=job_id, exc_info=True)
-        await update_job_failed(job_id, note_id, str(e))
-        raise
-        
+        # Result handling is mostly handled within process_extraction (which calls atomic_transition to COMPLETED)
+        if not result.get("success"):
+            logger.error("Extraction service reported failure", error=result.get("error"), job_id=job_id)
+            # update_job_failed already called inside process_extraction or by the try/except block
+                
     finally:
         await close_mongo_connection()
 
@@ -223,20 +134,35 @@ async def execute_extraction_task(job_id: str, note_id: str, note_text: str):
 )
 def extract_entities_task(self, job_id: str, note_id: str, note_text: str):
     """
-    Celery task for entity extraction.
-    
-    Implements:
-    - Retry with backoff
-    - Max 3 retries
-    - Guaranteed final state
-    - Uses asyncio.run() for safe async isolation
+    Celery task for entity extraction with production-grade retries.
     """
+    async def _run_task():
+        await connect_to_mongo()
+        try:
+            db = await get_async_db()
+            job = await db.jobs.find_one({"job_id": job_id})
+            if not job:
+                return "RETRY_NOT_FOUND"
+            
+            # Execute the core extraction logic
+            # Note: execute_extraction_task currently handles its own connect/close,
+            # which is redundant but safe since our new connect_to_mongo handles it.
+            await execute_extraction_task(job_id, note_id, note_text)
+            return "SUCCESS"
+        finally:
+            await close_mongo_connection()
+
     try:
-        # FIX: Use asyncio.run() for clean, safe async isolation
-        # This creates a new event loop, runs the coroutine, and closes cleanly
-        asyncio.run(execute_extraction_task(job_id, note_id, note_text))
+        result = asyncio.run(_run_task())
+        
+        if result == "RETRY_NOT_FOUND":
+            logger.warning("Job not persisted yet, retrying...", job_id=job_id, attempt=self.request.retries)
+            raise self.retry(countdown=5, max_retries=5)
             
     except Exception as exc:
+        if isinstance(exc, celery_app.backend.Retry):
+            raise
+            
         logger.error(
             "Task failed, retrying",
             job_id=job_id,
@@ -247,18 +173,10 @@ def extract_entities_task(self, job_id: str, note_id: str, note_text: str):
         
         PIPELINE_FAILURES.inc()
         
-        # After max retries, mark as permanently failed and do NOT retry again
+        # After max retries, mark as permanently failed
         if self.request.retries >= self.max_retries:
-            logger.error(
-                "Max retries exceeded, marking job as permanently failed",
-                job_id=job_id
-            )
-            
-            # FIX: Use asyncio.run() for safe async isolation
-            asyncio.run(
-                update_job_failed(job_id, note_id, f"Max retries exceeded: {str(exc)}")
-            )
-            # Do NOT call self.retry() here to avoid infinite loop
+            logger.error("Max retries exceeded, marking job as permanently failed", job_id=job_id)
+            asyncio.run(update_job_failed(job_id, note_id, f"Max retries exceeded: {str(exc)}"))
             return
         
         raise self.retry(exc=exc)
@@ -272,18 +190,17 @@ def extract_entities_task(self, job_id: str, note_id: str, note_text: str):
 def cleanup_stuck_jobs(self):
     """
     Cleanup stuck jobs based on heartbeat timestamps.
-    
-    IMPORTANT: Only marks jobs as failed if:
-    1. Status is PENDING or PROCESSING
-    2. No heartbeat update in threshold period
-    3. NOT being actively processed (checked via heartbeat)
     """
+    async def _run():
+        await connect_to_mongo()
+        try:
+            await _cleanup_stuck_jobs_async()
+        finally:
+            await close_mongo_connection()
+
     try:
-        # FIX: Use asyncio.run() for safe async isolation
-        asyncio.run(_cleanup_stuck_jobs_async())
-            
+        asyncio.run(_run())
         logger.info("Cleanup task completed successfully")
-        
     except Exception as e:
         logger.error("Failed to cleanup stuck jobs", error=str(e))
 
@@ -291,78 +208,10 @@ def cleanup_stuck_jobs(self):
 async def _cleanup_stuck_jobs_async():
     """
     Find and mark stuck jobs as failed.
-    
-    Uses heartbeat timestamps to avoid killing:
-    - Valid long-running jobs (with recent heartbeats)
-    - Jobs currently being processed
     """
-    await connect_to_mongo()
-    
-    try:
-        db = get_db()
-        now = _get_utc_now()
-        
-        # Threshold: 10 minutes without heartbeat
-        heartbeat_threshold = now - timedelta(minutes=10)
-        
-        # Find jobs that are stuck (no heartbeat, not completed/failed)
-        stuck_jobs_cursor = db.jobs.find({
-            "status": {"$in": [JobStatus.PENDING, JobStatus.PROCESSING]},
-            "heartbeat": {"$lt": heartbeat_threshold}
-        })
-        
-        stuck_jobs = await stuck_jobs_cursor.to_list(100)
-        
-        if not stuck_jobs:
-            logger.info("No stuck jobs found")
-            return
-        
-        job_ids = [job["job_id"] for job in stuck_jobs]
-        
-        logger.warning(
-            "Found stuck jobs, marking as failed",
-            count=len(stuck_jobs),
-            job_ids=job_ids[:5]  # Log first 5
-        )
-        
-        # Atomic bulk update to FAILED
-        await db.jobs.update_many(
-            {"job_id": {"$in": job_ids}},
-            {"$set": {
-                "status": JobStatus.FAILED,
-                "error_message": "Job timeout: no heartbeat received for 10+ minutes",
-                "updated_at": now,
-                "completed_at": now
-            }}
-        )
-        
-        # Update associated notes
-        note_ids = [
-            job.get("note_id") 
-            for job in stuck_jobs 
-            if job.get("note_id")
-        ]
-        
-        if note_ids:
-            await db.notes.update_many(
-                {"_id": {"$in": [_safe_object_id(nid) for nid in note_ids]}},
-                {"$set": {
-                    "extraction_status": JobStatus.FAILED,
-                    "updated_at": now
-                }}
-            )
-        
-        # Update metrics
-        PIPELINE_FAILURES.inc(len(stuck_jobs))
-        
-        logger.info(
-            "Cleanup completed",
-            stuck_jobs_count=len(stuck_jobs),
-            notes_updated=len(note_ids)
-        )
-        
-    finally:
-        await close_mongo_connection()
+    from services.job_service import check_stuck_jobs
+    await check_stuck_jobs()
+    logger.info("Completed async cleanup of stuck processing jobs")
 
 
 @celery_app.task(
@@ -373,13 +222,16 @@ async def _cleanup_stuck_jobs_async():
 def send_heartbeat(self, job_id: str):
     """
     Send heartbeat for a running job.
-    
-    Call this periodically from long-running tasks to prevent
-    cleanup_task from marking them as stuck.
     """
+    async def _run():
+        await connect_to_mongo()
+        try:
+            await _send_heartbeat_async(job_id)
+        finally:
+            await close_mongo_connection()
+
     try:
-        # FIX: Use asyncio.run() for safe async isolation
-        asyncio.run(_send_heartbeat_async(job_id))
+        asyncio.run(_run())
     except Exception as e:
         logger.warning(f"Failed to send heartbeat for job {job_id}: {e}")
 
@@ -388,7 +240,7 @@ async def _send_heartbeat_async(job_id: str):
     """Update heartbeat timestamp for a job."""
     await connect_to_mongo()
     try:
-        db = get_db()
+        db = await get_async_db()
         await db.jobs.update_one(
             {"job_id": job_id},
             {"$set": {"heartbeat": _get_utc_now()}}
@@ -404,9 +256,54 @@ async def _send_heartbeat_async(job_id: str):
 )
 def clear_old_llm_cache(self):
     """Clear old LLM cache entries to prevent database bloat."""
+    async def _run():
+        await connect_to_mongo()
+        try:
+            return await clear_old_cache(days=30)
+        finally:
+            await close_mongo_connection()
+
     try:
-        # FIX: Use asyncio.run() for safe async isolation
-        deleted = asyncio.run(clear_old_cache(days=30))
+        deleted = asyncio.run(_run())
         logger.info("Cleaned old cache entries", deleted_count=deleted)
     except Exception as e:
         logger.error("Failed to clear old cache", error=str(e))
+
+
+async def test_celery_connection() -> bool:
+    """
+    Test Celery connection for startup validation.
+    Checks broker connectivity first, then optionally tests a ping if in production.
+    """
+    try:
+        # 1. Check Broker Connectivity (Redis)
+        # celery_app.connection() returns a connection object, but doesn't actually connect until needed.
+        # We can use it to verify the URL and basic reachability.
+        with celery_app.connection_or_acquire() as conn:
+            conn.ensure_connection(max_retries=2)
+        
+        # 2. Try to ping worker (only fail on timeout in production)
+        try:
+            result = celery_app.send_task('worker.tasks.test_ping')
+            response = result.get(timeout=5)
+            if response == "pong":
+                return True
+        except Exception as e:
+            from core.config import settings
+            if settings.IS_PRODUCTION:
+                logger.error("Celery worker ping failed in production", error=str(e))
+                return False
+            else:
+                logger.warning("Celery worker not responding to ping, but broker is reachable", error=str(e))
+                return True # Allow startup in non-prod if broker is OK
+        
+        return False
+    except Exception as e:
+        logger.error("Celery broker connection failed", error=str(e))
+        return False
+
+
+@celery_app.task(name='worker.tasks.test_ping')
+def test_ping():
+    """Simple ping task for connection testing."""
+    return "pong"

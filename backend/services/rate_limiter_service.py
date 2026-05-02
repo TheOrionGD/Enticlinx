@@ -79,10 +79,9 @@ async def check_rate_limit(
         return is_allowed, current_count, reset_timestamp
         
     except Exception as e:
-        logger.error("Rate limit check failed", error=str(e))
-        # Fail closed - DO NOT allow request if Redis is down
-        from fastapi import HTTPException
-        raise HTTPException(status_code=503, detail="Service Unavailable (Rate Limiter Offline)")
+        logger.error("Rate limit check failed (FAIL_OPEN)", error=str(e))
+        # Fail open - allow request if Redis is down/loop closed
+        return True, 0, int((datetime.now() + timedelta(seconds=60)).timestamp())
 
 
 async def reset_rate_limit(user_email: str, endpoint: str) -> bool:

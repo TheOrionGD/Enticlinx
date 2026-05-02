@@ -12,6 +12,7 @@ interface QuickChatState {
     ai: number;
   };
   isAIReady: boolean;
+  isConnected: boolean;
 }
 
 interface QuickChatActions {
@@ -21,6 +22,7 @@ interface QuickChatActions {
   incrementUnread: () => void;
   clearUnread: () => void;
   setAIReady: (ready: boolean) => void;
+  setWSConnected: (connected: boolean) => void;
   resetAll: () => void;
 }
 
@@ -32,6 +34,7 @@ export const useQuickChatStore = create<QuickChatState & QuickChatActions>()(
       activeTab: 'ai',
       unreadCounts: { ai: 0 },
       isAIReady: false,
+      isConnected: false,
 
       // Actions
       toggle: () => set((state) => ({ 
@@ -58,11 +61,14 @@ export const useQuickChatStore = create<QuickChatState & QuickChatActions>()(
       
       setAIReady: (ready: boolean) => set({ isAIReady: ready }),
 
+      setWSConnected: (connected: boolean) => set({ isConnected: connected }),
+
       resetAll: () => set({
         isOpen: false,
         activeTab: 'ai',
         unreadCounts: { ai: 0 },
-        isAIReady: false
+        isAIReady: false,
+        isConnected: false
       }),
     }),
     {

@@ -21,6 +21,9 @@ export const NewNote = () => {
     
     try {
       const note = await addNote(title, content, patientName || undefined);
+      if (!note?.id) {
+        throw new Error('Note created but missing identifier');
+      }
       navigate(`/notes/${note.id}`);
     } catch (err) {
       // Error handled by store
@@ -59,6 +62,7 @@ export const NewNote = () => {
           <Card className="p-12 shadow-2xl panel-clinical">
             <form onSubmit={handleSubmit} className="space-y-10">
               <Input
+                id="record-title"
                 label="Record Title / Identifier"
                 placeholder="E.G., PATIENT ASSESSMENT - CARDIOLOGY - 042"
                 value={title}
@@ -68,6 +72,7 @@ export const NewNote = () => {
               />
 
               <Input
+                id="patient-name"
                 label="Patient Name"
                 placeholder="E.G., JOHN DOE"
                 value={patientName}
@@ -77,7 +82,7 @@ export const NewNote = () => {
 
               <div className="space-y-4">
                 <div className="flex justify-between items-end">
-                  <label className="text-[10px] font-bold text-silver-dark uppercase tracking-[0.3em]">Clinical Narrative Input</label>
+                  <label htmlFor="clinical-narrative" className="text-[10px] font-bold text-silver-dark uppercase tracking-[0.3em]">Clinical Narrative Input</label>
                   <div className="flex gap-2">
                     <div className="h-1 w-4 bg-gold-medium/20 rounded-none" />
                     <div className="h-1 w-4 bg-gold-medium/20 rounded-none" />
@@ -85,6 +90,7 @@ export const NewNote = () => {
                   </div>
                 </div>
                 <textarea
+                  id="clinical-narrative"
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
                   placeholder="AWAITING CLINICAL NARRATIVE INPUT..."

@@ -1,7 +1,7 @@
 import React from 'react';
 import ChatInterface from '../components/chat/SplitChatInterface';
 import { RoleGuard } from '../components/layout/RoleGuard';
-import { ROLES } from '../config/constants';
+import { useConstantsStore } from '../store/constantsStore';
 
 /**
  * Main Chat page - AI-Powered Clinical Intelligence
@@ -15,11 +15,19 @@ import { ROLES } from '../config/constants';
  * Primary: AI Medical Assistant
  *   POST /api/v1/chat → ML_core HAN/BioBERT/ICD logged usage
  */
-const Chat = () => (
-  <RoleGuard allowedRoles={[ROLES.CLINICIAN, ROLES.AUDITOR]}>
-    <ChatInterface />
-  </RoleGuard>
-);
+const Chat = () => {
+  const { roles } = useConstantsStore();
+  return (
+    <RoleGuard allowedRoles={[
+      roles.CLINICIAN || 'clinician',
+      roles.DOCTOR || 'doctor',
+      roles.AUDITOR || 'auditor',
+      roles.ADMIN || 'admin'
+    ]}>
+      <ChatInterface />
+    </RoleGuard>
+  );
+};
 
 export default Chat;
 

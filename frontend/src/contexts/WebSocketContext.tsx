@@ -26,7 +26,7 @@ export const WebSocketProvider = ({ children }: { children: ReactNode }) => {
     }
 
     // Build WebSocket URL from the API URL
-    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:6789/api/v1';
     const wsProtocol = apiUrl.startsWith('https') ? 'wss' : 'ws';
     
     // Extract host and base path from API URL

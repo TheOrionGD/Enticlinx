@@ -2,18 +2,19 @@ import { useEffect, useState } from 'react';
 import { BarChart3, TrendingUp, Users } from 'lucide-react';
 import { ExtractedEntitiesChart } from '../../components/analytics/ExtractedEntitiesChart';
 import { dashboardApi } from '../../api/dashboardApi';
-import { ROLES } from '../../config/constants';
+import { useConstantsStore } from '../../store/constantsStore';
 import { Spinner } from '../../components/ui/Spinner';
 import { AdminAnalytics } from '../../types';
 
 export const ReportsAnalytics = () => {
   const [analytics, setAnalytics] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const { roles } = useConstantsStore();
 
   useEffect(() => {
     const fetchAnalytics = async () => {
       try {
-        const data = await dashboardApi.getAnalytics(ROLES.ADMIN);
+        const data = await dashboardApi.getAnalytics(roles.ADMIN || 'admin');
         setAnalytics(data);
       } catch (err) {
         console.error('Failed to fetch analytics:', err);

@@ -14,10 +14,10 @@ export const ArchitectureHighlight: React.FC = () => {
           className="text-center mb-24"
         >
           <h2 className="text-5xl lg:text-7xl font-display font-black uppercase tracking-tighter bg-gradient-to-br from-gold-dark via-gold-medium to-gold-dark bg-clip-text text-transparent mb-6">
-            Distributed Architecture
+            Zero-Illusion Architecture
           </h2>
           <p className="text-xl font-medium text-text-secondary max-w-3xl mx-auto leading-relaxed">
-            Scalable, resilient, built for healthcare volume.
+            Data-driven. Noise-free. Built for the future of clinical intelligence.
           </p>
         </motion.div>
 
@@ -76,15 +76,15 @@ export const ArchitectureHighlight: React.FC = () => {
           {/* ML Core */}
           <motion.g initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.4 }}>
             <rect x="550" y="520" width="100" height="60" rx="0" fill="#b8860b" stroke="#ffd700" strokeWidth="2"/>
-            <text x="600" y="545" textAnchor="middle" fontSize="14" fontWeight="900" fill="#ffffff" fontFamily="Inter, sans-serif" className="uppercase tracking-tight">BioBERT</text>
-            <text x="600" y="560" textAnchor="middle" fontSize="8" fontWeight="700" fill="#ffffff" fontFamily="Inter, sans-serif" className="uppercase tracking-widest">HAN Models</text>
+            <text x="600" y="545" textAnchor="middle" fontSize="14" fontWeight="900" fill="#ffffff" fontFamily="Inter, sans-serif" className="uppercase tracking-tight">Transformer</text>
+            <text x="600" y="560" textAnchor="middle" fontSize="8" fontWeight="700" fill="#ffffff" fontFamily="Inter, sans-serif" className="uppercase tracking-widest">HAN Sentence Analysis</text>
           </motion.g>
 
           {/* MongoDB */}
           <motion.g initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.5 }}>
             <rect x="450" y="620" width="300" height="60" rx="0" fill="#ffffff" stroke="#c0c0c0" strokeWidth="2"/>
-            <text x="600" y="650" textAnchor="middle" fontSize="16" fontWeight="900" fill="#333333" fontFamily="Inter, sans-serif" className="uppercase tracking-tight">MongoDB</text>
-            <text x="600" y="665" textAnchor="middle" fontSize="12" fontWeight="700" fill="#b8860b" fontFamily="Inter, sans-serif" className="uppercase tracking-widest">Structured Results</text>
+            <text x="600" y="650" textAnchor="middle" fontSize="16" fontWeight="900" fill="#333333" fontFamily="Inter, sans-serif" className="uppercase tracking-tight">MongoDB (Clinical Truth)</text>
+            <text x="600" y="665" textAnchor="middle" fontSize="12" fontWeight="700" fill="#b8860b" fontFamily="Inter, sans-serif" className="uppercase tracking-widest">Dynamic ICD-11 & Rules</text>
           </motion.g>
 
           {/* Connection arrows */}
@@ -109,7 +109,7 @@ export const ArchitectureHighlight: React.FC = () => {
           className="text-center mt-24"
         >
           <p className="text-lg font-medium text-text-secondary max-w-2xl mx-auto mb-12 leading-relaxed">
-            Every layer optimized for clinical volume. Zero cold starts. Instant scaling.
+            Zero static data. Zero console noise. Pure data-driven intelligence served dynamically from your clinical cloud.
           </p>
           <Button size="lg" className="px-14 py-8 text-lg bg-gold-medium text-silver-dark hover:bg-gold-dark hover:text-white uppercase tracking-widest font-black shadow-xl transition-all">
             <a href="#live-preview">Watch It Work</a>

@@ -16,21 +16,19 @@ export function useWebSocket({ role, onMessage, enabled = true }: UseWebSocketOp
   const connect = useCallback(() => {
     if (!enabled || !role) return;
 
-    const token = localStorage.getItem('auth_token');
-    if (!token) return;
-
     const wsUrl = env.apiUrl
       .replace(/^http/, 'ws')
       .replace(/\/api\/v1$/, '')
-      + `/api/v1/ws/${role}`;
+      + `/api/v1/ws/${role.toLowerCase()}`;
 
     try {
-      const ws = new WebSocket(`${wsUrl}?token=${token}`);
+      const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
 
       ws.onopen = () => {
         setConnected(true);
-        ws.send(JSON.stringify({ type: 'subscribe', channel: role }));
+        // Single Authority: Role is defined by endpoint path
+        ws.send(JSON.stringify({ type: 'ping' }));
       };
 
       ws.onmessage = (event) => {

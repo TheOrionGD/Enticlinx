@@ -16,9 +16,9 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../../lib/utils';
-import { ROLES } from '../../config/constants';
 import type { TimelineItem } from './TimelineItem';
 import { QuickChatContainer } from '../quick-chat';
+import { useConstantsStore } from '../../store/constantsStore';
 
 interface AdminDashboardViewProps {
   stats: any;
@@ -26,18 +26,18 @@ interface AdminDashboardViewProps {
 
 type TabKey = 'overview' | 'users' | 'logs' | 'health';
 
-const ROLE_OPTIONS = [ROLES.CLINICIAN, ROLES.ADMIN, ROLES.AUDITOR];
-
 // ── Add User Modal ────────────────────────────────────────────────────────────
 const AddUserModal = ({
   onClose,
   onAdd,
+  roleOptions,
 }: {
   onClose: () => void;
   onAdd: (email: string, role: string) => Promise<void>;
+  roleOptions: string[];
 }) => {
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState<string>(ROLES.CLINICIAN);
+  const [role, setRole] = useState<string>(roleOptions[0] || 'doctor');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -95,7 +95,7 @@ const AddUserModal = ({
               onChange={(e) => setRole(e.target.value)}
               className="w-full bg-white border-2 border-silver-medium px-4 py-4 text-sm font-black text-text-primary focus:border-gold-medium focus:outline-none transition-all uppercase tracking-widest shadow-sm"
             >
-              {ROLE_OPTIONS.map((r) => (
+              {roleOptions.map((r) => (
                 <option key={r} value={r}>{r.toUpperCase()}</option>
               ))}
             </select>
@@ -118,10 +118,12 @@ const UserRow = ({
   user,
   onDelete,
   onRoleChange,
+  roleOptions,
 }: {
   user: UserRecord;
   onDelete: (email: string) => Promise<void>;
   onRoleChange: (email: string, role: string) => Promise<void>;
+  roleOptions: string[];
 }) => {
   const [editing, setEditing] = useState(false);
   const [selectedRole, setSelectedRole] = useState(user.role);
@@ -157,7 +159,7 @@ const UserRow = ({
             className="bg-white border-2 border-gold-medium px-3 py-1.5 text-[10px] font-black text-text-primary focus:outline-none uppercase tracking-widest shadow-sm"
             autoFocus
           >
-            {ROLE_OPTIONS.map((r) => <option key={r} value={r}>{r.toUpperCase()}</option>)}
+            {roleOptions.map((r) => <option key={r} value={r}>{r.toUpperCase()}</option>)}
           </select>
         ) : (
           <Badge variant={user.role as any} className="px-3 py-1 border-2 font-black uppercase tracking-widest text-[9px]">{user.role}</Badge>
@@ -271,7 +273,7 @@ const HealthPanel = () => {
 };
 
 // ── Logs Panel ────────────────────────────────────────────────────────────────
-const LogsPanel = () => {
+const LogsPanel = ({ roleOptions }: { roleOptions: string[] }) => {
   const [logs, setLogs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('');
@@ -316,7 +318,7 @@ const LogsPanel = () => {
           className="bg-silver-light border border-silver-medium px-4 py-2.5 text-[10px] font-bold text-text-primary focus:outline-none uppercase tracking-widest"
         >
           <option value="all">All Roles</option>
-          {ROLE_OPTIONS.map(r => <option key={r} value={r}>{r}</option>)}
+          {roleOptions.map(r => <option key={r} value={r}>{r}</option>)}
         </select>
         <button onClick={fetchLogs} className="flex items-center gap-2 border border-silver-medium bg-white px-4 py-2.5 text-[10px] font-bold text-base-600 hover:text-text-primary transition-colors uppercase tracking-widest">
           <RefreshCw className="h-3.5 w-3.5" />
@@ -369,6 +371,7 @@ export const AdminDashboardView = ({ stats }: AdminDashboardViewProps) => {
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
   const [showAddModal, setShowAddModal] = useState(false);
   const [userSearch, setUserSearch] = useState('');
+  const { roleOptions } = useConstantsStore();
 
   useEffect(() => {
     dashboardApi.getAnalytics('admin', 30)
@@ -540,6 +543,7 @@ export const AdminDashboardView = ({ stats }: AdminDashboardViewProps) => {
                         user={user}
                         onDelete={handleDeleteUser}
                         onRoleChange={handleRoleChange}
+                        roleOptions={roleOptions}
                       />
                     ))}
                   </tbody>
@@ -552,7 +556,7 @@ export const AdminDashboardView = ({ stats }: AdminDashboardViewProps) => {
         {/* Logs Tab */}
         {activeTab === 'logs' && (
           <motion.div key="logs" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-            <LogsPanel />
+            <LogsPanel roleOptions={roleOptions} />
           </motion.div>
         )}
 
@@ -567,7 +571,7 @@ export const AdminDashboardView = ({ stats }: AdminDashboardViewProps) => {
       {/* Add User Modal */}
       <AnimatePresence>
         {showAddModal && (
-          <AddUserModal onClose={() => setShowAddModal(false)} onAdd={handleAddUser} />
+          <AddUserModal onClose={() => setShowAddModal(false)} onAdd={handleAddUser} roleOptions={roleOptions} />
         )}
       </AnimatePresence>
 

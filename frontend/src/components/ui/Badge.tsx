@@ -1,7 +1,7 @@
 import React from 'react';
 import { cn } from '../../lib/utils';
 import { EntityType } from '../../types';
-import { ROLES } from '../../config/constants';
+import { useConstantsStore } from '../../store/constantsStore';
 
 interface BadgeProps {
   children: React.ReactNode;
@@ -10,15 +10,12 @@ interface BadgeProps {
 }
 
 export const Badge = ({ children, variant = 'default', className }: BadgeProps) => {
-  const variants: Record<string, string> = {
-    PROBLEM: 'bg-red-500/5 text-red-600 border-red-500/20',
-    SYMPTOM: 'bg-gold-medium/10 text-gold-dark border-gold-medium/20',
-    MEDICATION: 'bg-silver-medium/10 text-text-secondary border-silver-medium/30',
-    PROCEDURE: 'bg-gold-light text-gold-dark border-gold-medium/20',
-    ANATOMY: 'bg-silver-dark/5 text-text-secondary border-silver-dark/20',
-    [ROLES.ADMIN]: 'bg-gold-medium text-silver-dark border-gold-dark/30 font-bold',
-    [ROLES.CLINICIAN]: 'bg-gold-light text-gold-dark border-gold-medium/30',
-    [ROLES.AUDITOR]: 'bg-silver-medium text-gold-dark border-silver-dark/30',
+  const { roles, entityColors } = useConstantsStore();
+
+  const baseVariants: Record<string, string> = {
+    [roles.ADMIN || 'admin']: 'bg-gold-medium text-silver-dark border-gold-dark/30 font-bold',
+    [roles.CLINICIAN || 'doctor']: 'bg-gold-light text-gold-dark border-gold-medium/30',
+    [roles.AUDITOR || 'auditor']: 'bg-silver-medium text-gold-dark border-silver-dark/30',
     pending: 'bg-silver-light text-text-secondary border-silver-medium',
     processed: 'bg-gold-medium/10 text-gold-dark border-gold-medium/30',
     success: 'bg-gold-medium/20 text-gold-dark border-gold-medium/40',
@@ -27,6 +24,8 @@ export const Badge = ({ children, variant = 'default', className }: BadgeProps) 
     outline: 'bg-transparent text-text-primary border-silver-medium',
     default: 'bg-silver-light text-text-secondary border-silver-medium',
   };
+
+  const variants = { ...entityColors, ...baseVariants };
 
   return (
     <span

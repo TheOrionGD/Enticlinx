@@ -7,13 +7,24 @@ export const APP_CONFIG = {
   API_BASE_URL: env.apiUrl,
 };
 
+/**
+ * Static role identifiers — mirrors the 'roles' document seeded in MongoDB constants.
+ * Prefer useConstantsStore() for runtime/dynamic values.
+ */
 export const ROLES = {
   ADMIN: 'admin',
-  CLINICIAN: 'clinician',
+  DOCTOR: 'doctor',
+  NURSE: 'nurse',
+  STAFF: 'staff',
+  CLINICIAN: 'doctor',
   AUDITOR: 'auditor',
-  USER: 'user',
+  CSER: 'staff',
 } as const;
 
+/**
+ * Static entity color classes — mirrors the 'entityColors' document seeded in MongoDB constants.
+ * Prefer useConstantsStore() for runtime/dynamic values.
+ */
 export const ENTITY_COLORS: Record<string, string> = {
   PROBLEM: 'text-red-700 bg-red-50 border-red-100',
   SYMPTOM: 'text-gold-dark bg-gold-light/50 border-gold-medium/20',
@@ -21,6 +32,13 @@ export const ENTITY_COLORS: Record<string, string> = {
   PROCEDURE: 'text-gold-medium bg-gold-light/30 border-gold-medium/20',
   ANATOMY: 'text-text-secondary bg-silver-light border-silver-medium/20',
 };
+
+/**
+ * Usage in components for dynamic defaults:
+ * import { useConstantsStore } from '@/store/constantsStore';
+ *
+ * const { entityColors, roles } = useConstantsStore();
+ */
 
 /**
  * Usage in components for dynamic defaults:

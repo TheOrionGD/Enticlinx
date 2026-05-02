@@ -1,124 +1,206 @@
-from fastapi import APIRouter, Depends, HTTPException, Request
+"""
+Authentication Routes for EntityEase
+MongoDB-based authentication endpoints.
+"""
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from datetime import datetime, timezone
 import structlog
 from core.response import SuccessResponse
-from core.roles import Role
-from core.security import verify_token
-from database.mongodb import get_db
-from models.user import UserResponse, SyncUserRequest
+from core.roles import Role, validate_role
+from database.mongodb import get_async_db
+from models.user import UserResponse, UserCreateRequest, LoginRequest, UserUpdateRequest
 from middleware.auth_middleware import get_current_user
+from services.auth_service import AuthService, AuthServiceError
+from services.audit_service import log_audit_event
 
 logger = structlog.get_logger(__name__)
 
 router = APIRouter(tags=["Auth"])
 
-@router.get("/me", response_model=SuccessResponse[UserResponse])
+
+def _build_user_payload(user_resp: UserResponse) -> dict:
+    return {
+        "user": user_resp,
+        "id": user_resp.id,
+        "username": user_resp.username,
+        "email": user_resp.email,
+        "role": user_resp.role.name,
+        "role_value": user_resp.role.value,
+        "created_at": user_resp.created_at,
+        "status": user_resp.status,
+        "created_by": user_resp.created_by,
+    }
+
+@router.post("/login", response_model=SuccessResponse[dict])
+async def login(request: LoginRequest, response: Response):
+    """
+    Authenticate user and return profile information.
+    Creates a secure HTTP-only session cookie.
+    """
+    try:
+        from core.session_auth import set_session_cookie
+        user, session_id = await AuthService.authenticate_user(request)
+        set_session_cookie(response, session_id)
+
+        user_resp = UserResponse(
+            id=str(user.id),
+            username=user.username,
+            email=user.email,
+            role=user.role,
+            created_at=user.created_at,
+            status=user.status,
+            created_by=user.created_by
+        )
+        return SuccessResponse(
+            data=_build_user_payload(user_resp),
+            message="Login successful"
+        )
+    except AuthServiceError as e:
+        raise HTTPException(status_code=401, detail=str(e))
+    except Exception as e:
+        logger.error("Login failed", error=str(e))
+        raise HTTPException(status_code=500, detail="Authentication service unavailable")
+
+
+@router.post("/register", response_model=SuccessResponse[dict])
+async def register(request: UserCreateRequest, current_user: dict = Depends(get_current_user)):
+    """
+    Create a new user account with hierarchy enforcement.
+    """
+    try:
+        user = await AuthService.create_user(request, creator=current_user)
+
+        user_resp = UserResponse(
+            id=str(user.id),
+            username=user.username,
+            email=user.email,
+            role=user.role,
+            created_at=user.created_at,
+            status=user.status,
+            created_by=user.created_by
+        )
+        return SuccessResponse(
+            data=_build_user_payload(user_resp),
+            message="User created successfully"
+        )
+    except AuthServiceError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error("User creation failed", error=str(e))
+        raise HTTPException(status_code=500, detail="User creation failed")
+
+
+@router.get("/me", response_model=SuccessResponse[dict])
 async def get_me(current_user: dict = Depends(get_current_user)):
+    """
+    Get current user profile.
+    """
     if not current_user:
-        raise HTTPException(status_code=401, detail="User not found")
-    
-    from core.roles import validate_role
-    logger.info("Fetching /auth/me", user_id=str(current_user.get("_id", "unknown")), email=current_user.get("email"), uid=current_user.get("uid"))
-    
-    # Strict role validation - no fallback
-    if "role" not in current_user or not current_user["role"]:
-        logger.error("User role missing in database", user_id=str(current_user.get("_id", "unknown")))
-        raise HTTPException(status_code=400, detail="User role missing")
-    
-    user_role = validate_role(current_user["role"])
-    
-    # Safe field mapping
-    user_id = str(current_user.get("_id") or current_user.get("id", "unknown"))
-    user_uid = current_user.get("uid", "")
-    user_email = current_user.get("email", "")
-    created_at_str = current_user.get("created_at")
-    if created_at_str:
-        created_at = datetime.fromisoformat(created_at_str.replace('Z', '+00:00'))
-    else:
-        created_at = datetime.now(timezone.utc)
+        raise HTTPException(status_code=404, detail="User not found")
+
+    user_role = validate_role(current_user.get("role"))
 
     user_resp = UserResponse(
-        id=user_id,
-        uid=user_uid,
-        email=user_email,
+        id=str(current_user.get("_id")),
+        username=current_user.get("username", ""),
+        email=current_user.get("email", ""),
         role=user_role,
-        created_at=created_at
+        created_at=current_user.get("created_at", datetime.now(timezone.utc)),
+        status=current_user.get("status", "active"),
+        created_by=current_user.get("created_by")
     )
-    logger.info("User profile returned", email=user_email, role=str(user_role))
-    return SuccessResponse(data=user_resp, message="Current user fetched successfully")
 
-@router.post("/seed-demo-users", response_model=SuccessResponse[dict])
-async def verify_and_seed_endpoint():
-    import sys
-    import os
-    # Add root folder so seed_and_verify can be imported
-    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    from seed_and_verify import verify_and_seed
-    try:
-        results = await verify_and_seed()
-        return SuccessResponse(data=results, message="Database verified and demo users seeded successfully")
-    except Exception as e:
-        logger.error("Verify and seed failed", error=str(e))
-        raise HTTPException(status_code=500, detail=str(e))
+    return SuccessResponse(data=_build_user_payload(user_resp), message="Current user fetched successfully")
 
-@router.post("/sync-user", response_model=SuccessResponse[dict])
-async def sync_user(request: Request, sync_data: SyncUserRequest):
-    auth_header = request.headers.get("Authorization")
-    if not auth_header or not auth_header.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Missing or invalid authorization header")
-    
-    token = auth_header.split(" ")[1]
-    decoded_token = await verify_token(token)
-    
-    if not decoded_token:
-        raise HTTPException(status_code=401, detail="Invalid Firebase token")
-        
-    if decoded_token.get("uid") != sync_data.uid:
-        raise HTTPException(status_code=403, detail="UID mismatch between token and request body")
-        
-    db = get_db()
+
+@router.put("/me", response_model=SuccessResponse[dict])
+async def update_me(request: UserUpdateRequest, current_user: dict = Depends(get_current_user)):
+    """
+    Update current user profile.
+    """
+    db = await get_async_db()
     if db is None:
-        raise HTTPException(status_code=500, detail="Database connection not available")
-        
-    from core.roles import validate_role
-    
-    # Validate role before storing
+        raise HTTPException(status_code=500, detail="Database connection unavailable")
+
+    user_id = str(current_user.get("_id"))
+    update_data = {}
+
+    if request.password:
+        from utils.password import hash_password, is_password_strong
+        is_strong, error_msg = is_password_strong(request.password)
+        if not is_strong:
+            raise HTTPException(status_code=400, detail=error_msg)
+
+        update_data["password_hash"] = hash_password(request.password)
+        await AuthService.invalidate_user_sessions(user_id)
+
+    if request.role is not None:
+        if current_user.get("role") != Role.ADMIN.value:
+            raise HTTPException(status_code=403, detail="Only admins can change roles")
+        update_data["role"] = request.role.value.lower()
+
+    if request.status is not None:
+        if current_user.get("role") != Role.ADMIN.value:
+            raise HTTPException(status_code=403, detail="Only admins can change user status")
+        update_data["status"] = request.status
+        if request.status != "active":
+             await AuthService.invalidate_user_sessions(user_id)
+
+    if not update_data:
+        raise HTTPException(status_code=400, detail="No valid updates provided")
+
+    update_data["updated_at"] = datetime.now(timezone.utc)
+
     try:
-        validated_role = validate_role(sync_data.role)
-    except ValueError:
-        raise HTTPException(status_code=400, detail=f"Invalid role: {sync_data.role}")
-    
-    now = datetime.now(timezone.utc)
-    
-    update_doc = {
-        "$set": {
-            "email": sync_data.email,
-            "uid": sync_data.uid,
-            "role": str(validated_role),
-            "name": sync_data.name,
-            "last_login": now
-        },
-        "$setOnInsert": {
-            "created_at": now
-        }
-    }
-    
-    try:
+        from bson import ObjectId
         result = await db.users.update_one(
-            {"uid": sync_data.uid},
-            update_doc,
-            upsert=True
+            {"_id": ObjectId(user_id)},
+            {"$set": update_data}
         )
-        
-        if result.upserted_id:
-            logger.info("New user created in MongoDB via sync", email=sync_data.email, uid=sync_data.uid)
-            message = "User created successfully"
-        else:
-            logger.info("Existing user updated in MongoDB via sync", email=sync_data.email, uid=sync_data.uid)
-            message = "User updated successfully"
-            
-        return SuccessResponse(data={"email": sync_data.email, "uid": sync_data.uid}, message=message)
+
+        if result.modified_count == 0:
+            raise HTTPException(status_code=404, detail="User not found")
+
+        updated_user = await db.users.find_one({"_id": ObjectId(user_id)})
+        if not updated_user:
+            raise HTTPException(status_code=500, detail="Failed to retrieve updated user")
+
+        user_resp = UserResponse(
+            id=str(updated_user["_id"]),
+            username=updated_user["username"],
+            email=updated_user["email"],
+            role=validate_role(updated_user["role"]),
+            created_at=updated_user["created_at"],
+            status=updated_user.get("status", "active"),
+            created_by=updated_user.get("created_by")
+        )
+
+        await log_audit_event("USER_UPDATED", updated_user["email"], {"user_id": user_id, "updates": list(update_data.keys())})
+        return SuccessResponse(data=_build_user_payload(user_resp), message="User updated successfully")
+
     except Exception as e:
-        logger.error("Failed to sync user to MongoDB", error=str(e))
-        raise HTTPException(status_code=500, detail="Database operation failed")
+        logger.error("User update failed", error=str(e))
+        raise HTTPException(status_code=500, detail="User update failed")
+
+
+@router.post("/logout", response_model=SuccessResponse[dict])
+async def logout(
+    response: Response,
+    request: Request,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Logout user by invalidating session in Redis and clearing the cookie.
+    """
+    from core.session_auth import delete_session, clear_session_cookie, SESSION_COOKIE_NAME
+    
+    session_id = request.cookies.get(SESSION_COOKIE_NAME)
+    if session_id:
+        await delete_session(session_id)
+    
+    clear_session_cookie(response)
+    
+    await log_audit_event("LOGOUT", current_user.get("email", ""), {"user_id": str(current_user.get("_id"))})
+    return SuccessResponse(data={}, message="Logout successful")
 

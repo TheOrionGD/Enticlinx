@@ -56,7 +56,7 @@ export const Topbar = () => {
             <p className="text-[9px] font-black text-gold-dark tracking-[0.4em] uppercase mt-1">{user?.role} ARCHITECT</p>
           </div>
           <div className="flex h-12 w-12 items-center justify-center bg-white border-2 border-silver-medium text-gold-dark shadow-md font-black text-[11px] uppercase group hover:border-gold-medium transition-all">
-            {user?.name.slice(0, 2).toUpperCase()}
+            {user?.name?.slice(0, 2).toUpperCase() || '??'}
           </div>
         </div>
       </div>

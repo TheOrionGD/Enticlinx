@@ -146,5 +146,4 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
         )
         try:
             await websocket.close(code=1011, reason="Internal server error")
-        except Exception:
-            pass  # Connection may already be closed
+        except Exception as e: logger.warning("Silent error suppressed", error=str(e))  # Connection may already be closed

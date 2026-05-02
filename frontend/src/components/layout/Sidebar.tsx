@@ -13,37 +13,43 @@ import {
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { useAuthStore } from '../../store/authStore';
-import { ROLES } from '../../config/constants';
+import { useConstantsStore } from '../../store/constantsStore';
 
 export const Sidebar = () => {
   const location = useLocation();
   const { user, logout } = useAuthStore();
 
+  const { roles } = useConstantsStore();
+
   const menuItems = [
     // Admin
-    { icon: LayoutDashboard, label: 'Dashboard', path: '/admin', roles: [ROLES.ADMIN] },
-    { icon: Users, label: 'User Mgmt', path: '/admin/users', roles: [ROLES.ADMIN] },
-    { icon: Activity, label: 'Monitoring', path: '/admin/monitoring', roles: [ROLES.ADMIN] },
-    { icon: ShieldCheck, label: 'Audit Logs', path: '/admin/audit', roles: [ROLES.ADMIN] },
-    { icon: ClipboardList, label: 'Analytics', path: '/admin/analytics', roles: [ROLES.ADMIN] },
-    { icon: ShieldCheck, label: 'Settings', path: '/admin/settings', roles: [ROLES.ADMIN] },
+    { icon: LayoutDashboard, label: 'Dashboard', path: '/admin', roles: [roles.ADMIN || 'admin'] },
+    { icon: Users, label: 'User Mgmt', path: '/admin/users', roles: [roles.ADMIN || 'admin'] },
+    { icon: Activity, label: 'Monitoring', path: '/admin/monitoring', roles: [roles.ADMIN || 'admin'] },
+    { icon: ShieldCheck, label: 'Audit Logs', path: '/admin/audit', roles: [roles.ADMIN || 'admin'] },
+    { icon: ClipboardList, label: 'Analytics', path: '/admin/analytics', roles: [roles.ADMIN || 'admin'] },
+    { icon: ShieldCheck, label: 'Settings', path: '/admin/settings', roles: [roles.ADMIN || 'admin'] },
 
     // Clinician
-    { icon: LayoutDashboard, label: 'Dashboard', path: '/clinician', roles: [ROLES.CLINICIAN] },
-    { icon: FilePlus, label: 'New Note', path: '/notes/new', roles: [ROLES.CLINICIAN] },
-    { icon: ClipboardList, label: 'My Notes', path: '/clinician/notes', roles: [ROLES.CLINICIAN] },
-    { icon: Users, label: 'Profile', path: '/clinician/profile', roles: [ROLES.CLINICIAN] },
+    { icon: LayoutDashboard, label: 'Dashboard', path: '/clinician', roles: [roles.CLINICIAN || roles.DOCTOR || 'doctor'] },
+    { icon: FilePlus, label: 'New Note', path: '/notes/new', roles: [roles.CLINICIAN || roles.DOCTOR || 'doctor'] },
+    { icon: ClipboardList, label: 'My Notes', path: '/clinician/notes', roles: [roles.CLINICIAN || roles.DOCTOR || 'doctor'] },
+    { icon: Users, label: 'Profile', path: '/clinician/profile', roles: [roles.CLINICIAN || roles.DOCTOR || 'doctor'] },
 
     // Auditor
-    { icon: LayoutDashboard, label: 'Dashboard', path: '/auditor', roles: [ROLES.AUDITOR] },
-    { icon: ClipboardList, label: 'Review Queue', path: '/auditor/queue', roles: [ROLES.AUDITOR] },
-    { icon: FilePlus, label: 'Extraction', path: '/auditor/extraction', roles: [ROLES.AUDITOR] },
-    { icon: ShieldCheck, label: 'Flagged', path: '/auditor/flagged', roles: [ROLES.AUDITOR] },
-    { icon: Activity, label: 'Audit Reports', path: '/auditor/reports', roles: [ROLES.AUDITOR] },
+    { icon: LayoutDashboard, label: 'Dashboard', path: '/auditor', roles: [roles.AUDITOR || 'auditor'] },
+    { icon: ClipboardList, label: 'Review Queue', path: '/auditor/queue', roles: [roles.AUDITOR || 'auditor'] },
+    { icon: FilePlus, label: 'Extraction', path: '/auditor/extraction', roles: [roles.AUDITOR || 'auditor'] },
+    { icon: ShieldCheck, label: 'Flagged', path: '/auditor/flagged', roles: [roles.AUDITOR || 'auditor'] },
+    { icon: Activity, label: 'Audit Reports', path: '/auditor/reports', roles: [roles.AUDITOR || 'auditor'] },
+
+    // CSER
+    { icon: LayoutDashboard, label: 'Dashboard', path: '/cser', roles: [roles.CSER || roles.STAFF || 'staff'] },
+    { icon: ClipboardList, label: 'Reviews', path: '/cser/reviews', roles: [roles.CSER || roles.STAFF || 'staff'] },
 
     // Shared
-    { icon: Search, label: 'ICD Registry', path: '/icd-browser', roles: [ROLES.CLINICIAN, ROLES.ADMIN, ROLES.AUDITOR] },
-    { icon: MessageSquare, label: 'Quick Chat', path: '/chat', roles: [ROLES.CLINICIAN, ROLES.ADMIN, ROLES.AUDITOR] },
+    { icon: Search, label: 'ICD Registry', path: '/icd-browser', roles: [roles.CLINICIAN || roles.DOCTOR || 'doctor', roles.ADMIN || 'admin', roles.AUDITOR || 'auditor', roles.CSER || roles.STAFF || 'staff'] },
+    { icon: MessageSquare, label: 'Quick Chat', path: '/chat', roles: [roles.CLINICIAN || roles.DOCTOR || 'doctor', roles.ADMIN || 'admin', roles.AUDITOR || 'auditor', roles.CSER || roles.STAFF || 'staff'] },
   ];
 
   const filteredItems = menuItems.filter(item => user && (item.roles as string[]).includes(user.role as string));
@@ -65,7 +71,7 @@ export const Sidebar = () => {
 
       <div className="px-10 mb-8">
         <span className="text-[9px] font-black tracking-[0.4em] text-white uppercase bg-black/30 border border-gold-medium/30 px-4 py-2 rounded-none block text-center">
-          {user?.role.toUpperCase()} // AUTHORIZED
+          {user?.role?.toUpperCase()} // AUTHORIZED
         </span>
       </div>
 

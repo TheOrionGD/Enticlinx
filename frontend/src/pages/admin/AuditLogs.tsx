@@ -50,12 +50,20 @@ export const AuditLogs = () => {
     }
   };
 
-  const redactDetails = (details: string | undefined, phi: boolean) => {
-    if (!details) return 'No details provided';
+  const getDetailsString = (details: any): string => {
+    if (!details) return '';
+    if (typeof details === 'string') return details;
+    return JSON.stringify(details);
+  };
+
+  const redactDetails = (details: any, phi: boolean) => {
+    const detailsStr = getDetailsString(details);
+    if (!detailsStr) return 'No details provided';
+    
     if (isRedacted && phi) {
-      return details.replace(/[A-Z][a-z]+ [A-Z][a-z]+/g, '████████').replace(/\d{3}-\d{2}-\d{4}/g, '███-██-████');
+      return detailsStr.replace(/[A-Z][a-z]+ [A-Z][a-z]+/g, '████████').replace(/\d{3}-\d{2}-\d{4}/g, '███-██-████');
     }
-    return details;
+    return detailsStr;
   };
 
   return (
@@ -107,27 +115,33 @@ export const AuditLogs = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-silver-medium">
-              {logs.map((log) => (
-                <tr key={log.id} className="hover:bg-silver-medium/50 transition-colors text-base-400">
-                  <td className="px-6 py-4 whitespace-nowrap text-[11px]">{new Date(log.timestamp).toLocaleString()}</td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <span className="text-text-primary font-bold">{log.user}</span>
-                    <span className="ml-2 px-1.5 py-0.5 border border-silver-medium text-[9px] uppercase">{log.role}</span>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <span className={`px-2 py-0.5 border text-[10px] bg-silver-light ${
-                      log.action.includes('AUTH') ? 'border-gold-dark text-gold-dark' :
-                      log.action.includes('SEC') || log.status === 'failure' ? 'border-red-600 text-red-600' :
-                      'border-silver-dark'
-                    }`}>
-                      {log.action.replace('_', ' ')}
-                    </span>
-                  </td>
-                  <td className={`px-6 py-4 max-w-md ${isRedacted && (log.details?.includes('patient') || log.details?.includes('PHI')) ? 'text-base-600 italic' : 'text-base-300'}`}>
-                    {redactDetails(log.details, !!(log.details?.includes('patient') || log.details?.includes('PHI')))}
-                  </td>
-                </tr>
-              ))}
+              {logs.map((log) => {
+                const detailsStr = getDetailsString(log.details);
+                const hasPhiMarkers = detailsStr.includes('patient') || detailsStr.includes('PHI');
+                
+                return (
+                  <tr key={log.id} className="hover:bg-silver-medium/50 transition-colors text-base-400">
+                    <td className="px-6 py-4 whitespace-nowrap text-[11px]">{new Date(log.timestamp).toLocaleString()}</td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className="text-text-primary font-bold">{log.user}</span>
+                      <span className="ml-2 px-1.5 py-0.5 border border-silver-medium text-[9px] uppercase">{log.role}</span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className={`px-2 py-0.5 border text-[10px] bg-silver-light ${
+                        (log.action || '').includes('AUTH') ? 'border-gold-dark text-gold-dark' :
+                        (log.action || '').includes('SEC') || log.status === 'failure' ? 'border-red-600 text-red-600' :
+                        'border-silver-dark'
+                      }`}>
+                        {(log.action || 'UNKNOWN').replace('_', ' ')}
+                      </span>
+                    </td>
+                    <td className={`px-6 py-4 max-w-md ${isRedacted && hasPhiMarkers ? 'text-base-600 italic' : 'text-base-300'}`}>
+                      {redactDetails(log.details, hasPhiMarkers)}
+                    </td>
+                  </tr>
+                );
+              })}
+
               {logs.length === 0 && (
                 <tr>
                   <td colSpan={4} className="px-6 py-20 text-center text-base-600 animate-pulse">

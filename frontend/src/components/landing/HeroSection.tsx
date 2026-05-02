@@ -55,8 +55,9 @@ export const HeroSection: React.FC = () => {
           transition={{ delay: 0.4 }}
           className="text-xl lg:text-2xl font-medium text-text-secondary max-w-2xl mx-auto mb-14 leading-relaxed tracking-tight text-center"
         >
-          Transform unstructured clinical notes into structured, actionable medical intelligence 
-          with medical-grade accuracy. Async workflows. Enterprise scale.
+          Transform unstructured clinical notes into structured medical intelligence 
+          with deterministic HAN-based extraction and semantic ICD-11 mapping. 
+          Native MongoDB persistence. Enterprise Scale.
         </motion.p>
 
         {/* CTA */}
@@ -68,11 +69,11 @@ export const HeroSection: React.FC = () => {
         >
           <Link to="/login">
             <Button size="lg" className="px-14 py-8 text-lg bg-gold-medium text-silver-dark hover:bg-gold-dark hover:text-white uppercase tracking-widest font-black shadow-xl transition-all duration-300 active:scale-95">
-              Get Started
+              Launch Console
             </Button>
           </Link>
           <Button variant="outline" size="lg" className="px-14 py-8 text-lg uppercase tracking-widest font-black border-2 border-silver-medium text-silver-dark hover:border-gold-medium hover:text-gold-dark transition-all">
-            <a href="#live-preview">Live Preview</a>
+            <a href="#live-preview">Watch Demo</a>
           </Button>
         </motion.div>
 
@@ -89,19 +90,17 @@ export const HeroSection: React.FC = () => {
             <div className="bg-white border border-silver-medium p-8 lg:p-10 rounded-none shadow-lg border-t-2 border-t-gold-medium/30 transition-transform hover:-translate-y-1">
               <h3 className="text-sm font-black uppercase tracking-[0.25em] text-gold-dark mb-8 flex items-center gap-3">
                 <div className="w-4 h-[2px] bg-gold-medium" />
-                Raw Clinical Note
+                Input: Clinical Narrative
               </h3>
               <div className="bg-silver-light/50 border border-silver-light p-6 rounded-none">
                 <p className="font-mono text-text-secondary text-sm leading-relaxed mb-4">
-                  Patient reports persistent headache 3/10 severity, frontal-temporal region.{' '}
-                  <span className="text-red-700 bg-red-50 px-1 font-bold">Hypertension</span> managed 
-                  with <span className="text-gold-dark bg-gold-light px-1 font-bold">amlodipine 10mg QD</span>.
-                  Surgical history includes <span className="text-silver-dark bg-silver-light px-1 font-bold border border-silver-medium/30">appendectomy</span> 
-                  2018. No known drug allergies.
+                  Patient presents with <span className="text-red-700 bg-red-50 px-1 font-bold">acute bronchitis</span>. 
+                  Prescribed <span className="text-gold-dark bg-gold-light px-1 font-bold">azithromycin 500mg</span> for 5 days. 
+                  History of <span className="text-silver-dark bg-silver-light px-1 font-bold border border-silver-medium/30">type 2 diabetes</span> managed with metformin.
                 </p>
                 <div className="mt-8 pt-6 border-t border-silver-medium/30 flex items-center gap-3 text-[10px] font-black uppercase tracking-widest text-silver-dark">
                   <div className="h-2 w-2 bg-gold-medium rounded-full animate-pulse shadow-[0_0_8px_rgba(255,215,0,0.6)]" />
-                  Job ID: ENEE-842AX-JB47K2 • Status: Completed
+                  ASYNC PIPELINE ACTIVE • QUEUE: REDIS-01
                 </div>
               </div>
             </div>
@@ -110,30 +109,30 @@ export const HeroSection: React.FC = () => {
             <div className="bg-white border border-silver-medium p-8 lg:p-10 rounded-none shadow-lg border-t-2 border-t-gold-medium/30 transition-transform hover:-translate-y-1">
               <h3 className="text-sm font-black uppercase tracking-[0.25em] text-gold-dark mb-8 flex items-center gap-3">
                 <div className="w-4 h-[2px] bg-gold-medium" />
-                Structured Intelligence
+                Output: Entity Graph
               </h3>
               <div className="bg-silver-light/50 border border-silver-light p-6 rounded-none h-full">
                 <div className="space-y-5">
                   <div className="flex items-center gap-4">
                     <div className="w-1.5 h-1.5 bg-red-600 rounded-full" />
                     <span className="font-mono text-[10px] uppercase tracking-wider text-red-700 font-black">Diagnosis</span>
-                    <span className="ml-auto text-xs text-text-primary font-black uppercase tracking-tight">Hypertension</span>
+                    <span className="ml-auto text-xs text-text-primary font-black uppercase tracking-tight">Bronchitis (J20.9)</span>
                   </div>
                   <div className="flex items-center gap-4">
                     <div className="w-1.5 h-1.5 bg-gold-dark rounded-full" />
                     <span className="font-mono text-[10px] uppercase tracking-wider text-gold-dark font-black">Medication</span>
-                    <span className="ml-auto text-xs text-text-primary font-black uppercase tracking-tight">Amlodipine 10mg</span>
+                    <span className="ml-auto text-xs text-text-primary font-black uppercase tracking-tight">Azithromycin 500mg</span>
                   </div>
                   <div className="flex items-center gap-4">
                     <div className="w-1.5 h-1.5 bg-silver-dark rounded-full" />
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-silver-dark font-black">Procedure</span>
-                    <span className="ml-auto text-xs text-text-primary font-black uppercase tracking-tight">Appendectomy</span>
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-silver-dark font-black">Condition</span>
+                    <span className="ml-auto text-xs text-text-primary font-black uppercase tracking-tight">Diabetes (E11.9)</span>
                   </div>
                 </div>
                 <div className="mt-12 pt-6 border-t border-silver-medium/30">
                   <div className="flex justify-between items-center text-[10px] font-black uppercase tracking-[0.2em] text-silver-dark">
-                    <span>Precision Engine</span>
-                    <span className="text-gold-dark bg-gold-medium/10 px-2 py-0.5">97.4% CONF</span>
+                    <span>Semantic Engine</span>
+                    <span className="text-gold-dark bg-gold-medium/10 px-2 py-0.5">ICD-11 VERIFIED</span>
                   </div>
                 </div>
               </div>

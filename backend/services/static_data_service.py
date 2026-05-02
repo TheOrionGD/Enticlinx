@@ -1,5 +1,5 @@
 from typing import Dict, List, Optional
-from database.mongodb import get_db
+from database.mongodb import get_async_db
 from models.schemas import Constant, Department, ICDCode
 from bson import ObjectId
 
@@ -14,12 +14,12 @@ async def get_constant_by_key(db, key: str) -> Optional[Dict]:
 
 async def get_active_departments(db) -> List[Dict]:
     """Get active departments for dashboards/charts"""
-    cursor = db.departments.find({"is_active": True}).sort("name", 1)
+    cursor = db.departments.find({"is_active": True}, {"_id": 0}).sort("name", 1)
     return await cursor.to_list(length=None)
 
 async def get_department_by_code(db, code: str) -> Optional[Dict]:
     """Get department by code"""
-    return await db.departments.find_one({"code": code})
+    return await db.departments.find_one({"code": code}, {"_id": 0})
 
 async def search_icd_codes(db, query: str, limit: int = 50) -> List[Dict]:
     """Full-text search ICD codes"""
@@ -40,5 +40,5 @@ async def get_icd_code_by_code(db, code: str) -> Optional[Dict]:
 
 async def get_icd_children(db, parent_code: str) -> List[Dict]:
     """Get child codes for hierarchy"""
-    cursor = db.icd_codes.find({"parent_code": parent_code}).sort("code", 1)
+    cursor = db.icd_codes.find({"parent_code": parent_code}, {"_id": 0}).sort("code", 1)
     return await cursor.to_list(length=None)

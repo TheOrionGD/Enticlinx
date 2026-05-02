@@ -4,12 +4,13 @@ import { cn } from '../../lib/utils';
 import { Menu, X } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { motion } from 'motion/react';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 const navLinks = [
-  { name: 'How It Works', href: '#how-it-works' },
-  { name: 'Features', href: '#features' },
-  { name: 'Live Preview', href: '#live-preview' },
-  { name: 'Architecture', href: '#architecture' },
+  { name: 'Home', href: '/', isExternal: false },
+  { name: 'Features', href: '/#features', isExternal: false, section: 'features' },
+  { name: 'Documentation', href: '/documentation', isExternal: true },
+  { name: 'Contact', href: '/#contact', isExternal: false, section: 'contact' },
 ];
 
 export const LandingNavbar: React.FC = () => {
@@ -53,20 +54,43 @@ export const LandingNavbar: React.FC = () => {
 
           {/* Desktop Nav */}
           <div className="hidden md:flex items-center gap-8">
-            {navLinks.map((link) => (
-              <a
-                key={link.name}
-                href={link.href}
-                className="text-xs font-black uppercase tracking-widest text-text-primary/70 hover:text-gold-dark transition-colors group relative"
-                onClick={(e) => {
+            {navLinks.map((link) => {
+              const location = useLocation();
+              const navigate = useNavigate();
+              
+              const handleClick = (e: React.MouseEvent) => {
+                if (link.isExternal) return; // Follow default Link/Anchor behavior for external
+                
+                if (location.pathname === '/' && link.section) {
                   e.preventDefault();
-                  document.querySelector(link.href)?.scrollIntoView({ behavior: 'smooth' });
-                }}
-              >
-                {link.name}
-                <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gold-medium transition-all duration-300 group-hover:w-full" />
-              </a>
-            ))}
+                  document.getElementById(link.section)?.scrollIntoView({ behavior: 'smooth' });
+                } else if (location.pathname !== '/' && !link.isExternal) {
+                  // If we are on documentation and click a landing link
+                  navigate(link.href);
+                }
+              };
+
+              return link.isExternal ? (
+                <Link
+                  key={link.name}
+                  to={link.href}
+                  className="text-xs font-black uppercase tracking-widest text-text-primary/70 hover:text-gold-dark transition-colors group relative"
+                >
+                  {link.name}
+                  <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gold-medium transition-all duration-300 group-hover:w-full" />
+                </Link>
+              ) : (
+                <Link
+                  key={link.name}
+                  to={link.href}
+                  className="text-xs font-black uppercase tracking-widest text-text-primary/70 hover:text-gold-dark transition-colors group relative"
+                  onClick={handleClick}
+                >
+                  {link.name}
+                  <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gold-medium transition-all duration-300 group-hover:w-full" />
+                </Link>
+              );
+            })}
             <Button size="sm" className="uppercase tracking-widest font-bold">
               <Link to="/login">Get Started</Link>
             </Button>
@@ -95,17 +119,19 @@ export const LandingNavbar: React.FC = () => {
           >
             <div className="py-6 space-y-4 px-6">
               {navLinks.map((link) => (
-                <a
+                <Link
                   key={link.name}
-                  href={link.href}
+                  to={link.href}
                   className="block py-3 text-sm font-bold uppercase tracking-wider text-text-primary/80 hover:text-text-primary transition-colors"
                   onClick={() => {
                     setIsMobileOpen(false);
-                    document.querySelector(link.href)?.scrollIntoView({ behavior: 'smooth' });
+                    if (link.section) {
+                      document.getElementById(link.section)?.scrollIntoView({ behavior: 'smooth' });
+                    }
                   }}
                 >
                   {link.name}
-                </a>
+                </Link>
               ))}
             </div>
           </motion.div>

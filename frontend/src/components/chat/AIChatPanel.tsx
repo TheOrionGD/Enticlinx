@@ -62,7 +62,8 @@ export default function AIChatPanel() {
         role: 'ai',
         content: response.reply,
         timestamp: new Date().toISOString(),
-        usage: response.usage, // { "han_service": true, "biobert_service": true, "icd_engine": true }
+        usage: response.usage,
+        icd_suggestions: response.icd_suggestions,
       };
       setMessages((prev) => [...prev, aiMsg]);
     } catch (error) {
@@ -147,24 +148,51 @@ export default function AIChatPanel() {
               )}
               <div className="flex-1 min-w-0">
                 <p className="whitespace-pre-wrap leading-relaxed text-base">{message.content}</p>
+                
+                {/* ICD Suggestions UI */}
+                {message.icd_suggestions && message.icd_suggestions.length > 0 && (
+                  <div className="mt-4 p-4 bg-blue-50/50 rounded-2xl border border-blue-200/50">
+                    <p className="text-xs font-bold text-blue-800 uppercase mb-2 tracking-widest flex items-center gap-2">
+                      <span className="text-sm">🎯</span> Suggested ICD-11 Mappings:
+                    </p>
+                    <div className="flex flex-col gap-2">
+                      {message.icd_suggestions.map((icd, idx) => (
+                        <div key={idx} className="flex items-center justify-between bg-white p-2 rounded-xl border border-blue-100 shadow-sm hover:border-blue-300 transition-colors cursor-pointer group">
+                          <div className="flex items-center gap-3">
+                            <span className="font-mono font-bold text-blue-700 bg-blue-50 px-2 py-1 rounded-lg text-sm">
+                              {icd.code}
+                            </span>
+                            <span className="text-sm font-medium text-gray-700 group-hover:text-blue-700 transition-colors">
+                              {icd.title || icd.description}
+                            </span>
+                          </div>
+                          <div className="text-[10px] font-bold text-blue-400 bg-blue-50/50 px-2 py-0.5 rounded-full uppercase tracking-tighter">
+                            {Math.round(icd.confidence * 100)}% Match
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {message.usage && Object.values(message.usage).some(Boolean) && (
-                  <div className="mt-3 p-3 bg-indigo-50 rounded-2xl border border-indigo-200">
-                    <p className="text-xs font-bold text-indigo-800 uppercase mb-1 tracking-wide">ML_core Modules Used:</p>
+                  <div className="mt-3 p-3 bg-indigo-50/30 rounded-2xl border border-indigo-100/50">
+                    <p className="text-[10px] font-bold text-indigo-400 uppercase mb-1 tracking-widest">Pipeline:</p>
                     <div className="flex flex-wrap gap-1">
                       {Object.entries(message.usage).map(([mod, used]) =>
                         used ? (
                           <span
                             key={mod}
-                            className="px-2 py-1 bg-indigo-200 text-indigo-900 text-xs rounded-lg font-mono shadow-sm"
+                            className="px-2 py-1 bg-white text-indigo-600 text-[10px] rounded-lg font-mono border border-indigo-100 shadow-sm"
                           >
-                            {mod}
+                            {mod.toUpperCase()}
                           </span>
                         ) : null
                       )}
                     </div>
                   </div>
                 )}
-                <p className="text-xs text-gray-500 mt-3 font-mono">
+                <p className="text-[10px] text-gray-400 mt-3 font-mono">
                   {new Date(message.timestamp).toLocaleString()}
                 </p>
               </div>

@@ -98,7 +98,6 @@ class ICDSearchService:
         if self._loaded and not force_reload:
             return
         
-        logger.info(f"Loading ICD codes from {ICD_CSV_PATH}")
         self._codes = []
         self._code_index = {}
         
@@ -126,7 +125,6 @@ class ICDSearchService:
                             self._code_index[prefix].append(len(self._codes) - 1)
             
             self._loaded = True
-            logger.info(f"Loaded {len(self._codes)} ICD codes")
             
         except Exception as e:
             logger.error(f"Failed to load ICD codes: {e}")

@@ -156,11 +156,7 @@ export const ClinicianDashboardView = ({ stats }: ClinicianDashboardViewProps) =
   const { notes, isLoading, clearError, fetchNotes, error } = useNoteStore();
   const [analytics, setAnalytics] = useState<any>(null);
   const [noteSearch, setNoteSearch] = useState('');
-  const [suggestions, setSuggestions] = useState<AiSuggestion[]>([
-    { id: 1, text: 'Consider ICD-10 E11.9 — Type 2 diabetes mellitus without complications detected in recent note.', code: 'E11.9', confidence: 0.92, status: 'pending' },
-    { id: 2, text: 'Hypertension pattern detected — ICD-10 I10 may apply. Verify as primary or secondary dx.', code: 'I10', confidence: 0.87, status: 'pending' },
-    { id: 3, text: 'Social determinants screening recommended for improved compliance tracking.', code: 'Z59.9', confidence: 0.74, status: 'pending' },
-  ]);
+  const [suggestions, setSuggestions] = useState<AiSuggestion[]>([]);
 
   const { connected } = useWebSocket({
     role: 'clinician',
@@ -174,9 +170,17 @@ export const ClinicianDashboardView = ({ stats }: ClinicianDashboardViewProps) =
   });
 
   useEffect(() => {
-    dashboardApi.getAnalytics('clinician').then(setAnalytics).catch(() => {});
+    dashboardApi.getAnalytics('clinician').then((data) => {
+      setAnalytics(data);
+    }).catch(() => {});
+    
+    // Fetch suggestions from dashboard stats instead since analytics doesn't have it
+    if (stats?.recent_suggestions) {
+        setSuggestions(stats.recent_suggestions);
+    }
+    
     fetchNotes();
-  }, [fetchNotes]);
+  }, [fetchNotes, stats]);
 
   const handleAccept = async (id: number) => {
     const suggestion = suggestions.find(s => s.id === id);

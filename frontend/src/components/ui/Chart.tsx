@@ -47,7 +47,7 @@ export const Chart = ({ data, title, color = '#ffd700', type = 'area', yLabel = 
           <p className="text-[10px] font-bold text-silver-medium uppercase tracking-widest">No data available</p>
         </div>
       ) : (
-        <ResponsiveContainer width="100%" height="80%">
+        <ResponsiveContainer width="100%" height="80%" minWidth={0} minHeight={0}>
           {type === 'bar' ? (
             <BarChart data={formattedData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
               <CartesianGrid strokeDasharray="2 2" stroke="#c0c0c0" vertical={false} />

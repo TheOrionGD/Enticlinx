@@ -3,17 +3,14 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { BrowserRouter } from 'react-router-dom'
 import { NewNote } from '../pages/NewNote'
 
+import { useNoteStore } from '../store/noteStore'
+
 // Mock the note store
 const mockAddNote = vi.fn()
 const mockNavigate = vi.fn()
 
 vi.mock('../store/noteStore', () => ({
-  useNoteStore: () => ({
-    addNote: mockAddNote,
-    isLoading: false,
-    error: null,
-    clearError: vi.fn(),
-  }),
+  useNoteStore: vi.fn()
 }))
 
 vi.mock('react-router-dom', async () => {
@@ -35,6 +32,12 @@ const renderNewNote = () => {
 describe('Note Creation UI', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(useNoteStore).mockReturnValue({
+      addNote: mockAddNote,
+      isLoading: false,
+      error: null,
+      clearError: vi.fn(),
+    })
   })
 
   it('renders note creation form', () => {
@@ -96,15 +99,27 @@ describe('Note Creation UI', () => {
     fireEvent.click(submitButton)
 
     await waitFor(() => {
-      expect(mockAddNote).toHaveBeenCalledWith('Test Title', 'This is a sufficiently long clinical narrative for testing purposes.')
+      expect(mockAddNote).toHaveBeenCalledWith(
+        'Test Title', 
+        'This is a sufficiently long clinical narrative for testing purposes.',
+        undefined
+      )
       expect(mockNavigate).toHaveBeenCalledWith('/notes/123')
     })
   })
 
   it('shows error message on submission failure', async () => {
     mockAddNote.mockRejectedValue(new Error('Failed to create note'))
-
+    
     renderNewNote()
+
+    // Simulate store error state update
+    vi.mocked(useNoteStore).mockReturnValue({
+      addNote: mockAddNote,
+      isLoading: false,
+      error: { message: 'Failed to create note' },
+      clearError: vi.fn(),
+    })
 
     const titleInput = screen.getByLabelText(/record title/i)
     const textarea = screen.getByPlaceholderText(/awaiting clinical narrative input/i)

@@ -17,6 +17,12 @@ export interface ChatRequest {
 export interface ChatResponse {
   reply: string;
   usage: Record<string, boolean>;  // e.g. { "han_service": true, "biobert_service": true }
+  icd_suggestions?: Array<{
+    code: string;
+    title?: string;
+    description?: string;
+    confidence: number;
+  }>;
 }
 
 /**
@@ -45,4 +51,10 @@ export interface ChatMessage {
   content: string;
   timestamp: string;
   usage?: Record<string, boolean>;  // AI only
+  icd_suggestions?: Array<{
+    code: string;
+    title?: string;
+    description?: string;
+    confidence: number;
+  }>;
 }

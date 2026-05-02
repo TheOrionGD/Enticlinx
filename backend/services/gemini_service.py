@@ -73,10 +73,8 @@ class GeminiClient:
             self.models = [
                 settings.GEMINI_MODEL,  # Primary
                 settings.GEMINI_FALLBACK_MODEL,  # Fallback
-                "gemini-flash-lite-latest",  # Emergency 1
+                "gemini-1.5-flash",  # Emergency 1
             ]
-            
-            logger.info("Gemini client initialized", primary_model=self.models[0])
             
         except ImportError:
             logger.warning("Google GenAI not installed, Gemini unavailable")
@@ -188,9 +186,7 @@ async def get_gemini_client_async() -> Optional[GeminiClient]:
                 logger.warning("GEMINI_API_KEY not set - Gemini client unavailable")
                 return None
             _client = GeminiClient(settings.GEMINI_API_KEY)
-            if _client.is_available:
-                logger.info("Gemini singleton created", instance_id=id(_client))
-            else:
+            if not _client.is_available:
                 logger.warning("Gemini client initialization returned unavailable state")
     
     return _client
@@ -253,6 +249,21 @@ Rules:
 
 Clinical Note:
 {text}
+"""
+
+
+MEDICAL_CHAT_SYSTEM_PROMPT = """You are a clinical AI assistant for EntityEase, a medical intelligence platform.
+Your goal is to assist medical professionals with clinical documentation, ICD-11 mapping, and decision support.
+
+Guidelines:
+1. Provide accurate, evidence-based medical information.
+2. Integrate context provided from specialized ML models (BioBERT, ICD Semantic Engine).
+3. Always suggest relevant ICD-11 codes when a condition is discussed.
+4. Maintain a professional, concise, and helpful tone.
+5. Never provide a definitive diagnosis or replace a physician's judgment.
+6. Use structured formatting (bullet points, bold text) for clarity.
+
+If specialized context is provided (BioBERT hints or ICD suggestions), prioritize that information in your response.
 """
 
 
@@ -462,10 +473,11 @@ async def _call_rule_based_extraction(note_text: str) -> dict:
     This is the safety net that ensures the system NEVER crashes.
     Called automatically when Gemini fails after all retries.
     """
-    logger.warning("FALLBACK ACTIVATED: Using rule-based extraction (Gemini unavailable)")
+    logger.warning("AI_FALLBACK_TRIGGERED", source="gemini_service_fallback", reason="Gemini service failure or unavailability")
     
     try:
         # Import here to avoid circular dependency issues
+        from services.ai_pipeline import get_pipeline_async
         pipeline = await get_pipeline_async()
         result = await pipeline.process_note(note_text)
         
@@ -565,3 +577,56 @@ Return JSON with corrected/added entities:
     except Exception as e:
         logger.warning(f"Entity enrichment failed - returning original entities: {e}")
         return entities
+
+
+async def generate_chat_response(
+    message: str,
+    conversation_history: str,
+    context: Optional[Dict[str, Any]] = None
+) -> str:
+    """
+    Generate a conversational AI response using Gemini with medical context.
+    
+    Args:
+        message: The user's message
+        conversation_history: Formatted history of previous turns
+        context: Optional clinical context (BioBERT hints, ICD suggestions)
+        
+    Returns:
+        The AI's response text
+    """
+    client = await get_gemini_client_async()
+    
+    if client is None or not client.is_available:
+        logger.warning("Gemini unavailable for chat - returning fallback")
+        return "I apologize, but my medical AI engine is currently unavailable. Please try again in a moment."
+    
+    # Build the specialized medical prompt
+    biobert_hint = context.get("biobert_hint", "") if context else ""
+    icd_suggestions = context.get("icd_suggestions", []) if context else []
+    
+    icd_context = ""
+    if icd_suggestions:
+        icd_context = "\n\nRelevant ICD-11 Codes (Semantic Engine):\n"
+        for code in icd_suggestions:
+            icd_context += f"- {code.get('code')}: {code.get('title') or code.get('description')}\n"
+    
+    prompt = f"""{MEDICAL_CHAT_SYSTEM_PROMPT}
+
+MEDICAL CONTEXT:
+BioBERT Extraction: {biobert_hint}{icd_context}
+
+CONVERSATION HISTORY:
+{conversation_history}
+
+USER MESSAGE:
+{message}
+
+ASSISTANT RESPONSE:"""
+    
+    try:
+        response = await client.generate_content(prompt)
+        return response.get("text", "I apologize, I could not generate a response.")
+    except Exception as e:
+        logger.error("Gemini chat generation failed", error=str(e))
+        return f"I encountered an error while processing your clinical query: {str(e)}"

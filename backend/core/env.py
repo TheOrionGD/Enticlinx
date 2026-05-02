@@ -23,15 +23,12 @@ _CRITICAL: dict[str, str] = {
 _RECOMMENDED: dict[str, str] = {
     "VITE_GEMINI_API_KEY": settings.GEMINI_API_KEY,
     "VITE_REDIS_URI": settings.REDIS_URI,
-    "VITE_JWT_SECRET": settings.JWT_SECRET,
 }
 
 # Values for these variables are NEVER written to logs.
 SENSITIVE_VARS: frozenset[str] = frozenset(
     {
         "VITE_GEMINI_API_KEY",
-        "VITE_FIREBASE_PRIVATE_KEY",
-        "VITE_JWT_SECRET",
         "VITE_ML_SERVICE_API_KEY",
     }
 )
@@ -62,5 +59,3 @@ def validate_env() -> None:
             "Missing recommended environment variables — some features may be unavailable",
             variables=missing_recommended,
         )
-
-    logger.info("Environment validation passed.")

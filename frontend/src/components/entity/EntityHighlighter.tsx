@@ -1,7 +1,7 @@
 import React from 'react';
 import { Entity } from '../../types';
 import { cn } from '../../lib/utils';
-import { ENTITY_COLORS } from '../../config/constants';
+import { useConstantsStore } from '../../store/constantsStore';
 
 interface EntityHighlighterProps {
   text: string;
@@ -16,6 +16,7 @@ export const EntityHighlighter: React.FC<EntityHighlighterProps> = ({
   onEntityClick, 
   selectedEntityId 
 }) => {
+  const { entityColors } = useConstantsStore();
   if (!entities.length) return <span className="whitespace-pre-wrap">{text}</span>;
 
   // Find all unique boundaries
@@ -49,7 +50,7 @@ export const EntityHighlighter: React.FC<EntityHighlighterProps> = ({
       // For visual simplicity, we'll highlight based on the first one in the list (or highest confidence)
       const primaryEntity = coveringEntities.sort((a, b) => b.confidence - a.confidence)[0];
       const isSelected = coveringEntities.some(e => e.id === selectedEntityId);
-      const colorClasses = ENTITY_COLORS[primaryEntity.type] || 'text-gold-medium bg-gold-medium/10 border-gold-medium/20';
+      const colorClasses = entityColors[primaryEntity.type] || 'text-gold-medium bg-gold-medium/10 border-gold-medium/20';
 
       parts.push(
         <button

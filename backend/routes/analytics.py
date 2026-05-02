@@ -17,13 +17,13 @@ async def get_role_analytics(
     """
     Role-specific analytics data for dashboard graphs.
     """
-    if current_user["role"] != role and current_user["role"] != Role.ADMIN:
+    if current_user["role"] != role and current_user["role"] != Role.ADMIN.value:
         raise HTTPException(status_code=403, detail="Role mismatch or insufficient permissions")
     
-    if user_id and current_user["role"] != Role.ADMIN:
+    if user_id and current_user["role"] != Role.ADMIN.value:
         raise HTTPException(status_code=403, detail="Admin only for other users")
     
-    analytics = await get_analytics_data(role, days, user_id or current_user["id"])
+    analytics = await get_analytics_data(role, days, user_id or str(current_user["_id"]))
     return SuccessResponse(
         data=analytics,
         message=f"{role} analytics data retrieved for last {days} days"

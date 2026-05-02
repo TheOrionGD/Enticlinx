@@ -109,3 +109,85 @@
   0% { top: 0; }
   100% { top: 100%; }
 }
+
+/* ==========================================
+   Login Page — Premium Authentication
+   ========================================== */
+
+@keyframes gradient-shift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes blob-float {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(30px, -20px) scale(1.05); }
+  66% { transform: translate(-20px, 15px) scale(0.95); }
+}
+
+@keyframes shake-error {
+  0%, 100% { transform: translateX(0); }
+  10%, 30%, 50%, 70%, 90% { transform: translateX(-4px); }
+  20%, 40%, 60%, 80% { transform: translateX(4px); }
+}
+
+@keyframes success-pulse {
+  0% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.05); opacity: 0.8; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes fade-slide-up {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes input-glow {
+  0% { box-shadow: 0 0 0 0 rgba(167,139,250,0.3); }
+  70% { box-shadow: 0 0 0 6px rgba(167,139,250,0); }
+  100% { box-shadow: 0 0 0 0 rgba(167,139,250,0); }
+}
+
+/* Utilities */
+.animate-shake {
+  animation: shake-error 0.5s ease-in-out;
+}
+
+.animate-fade-slide-up {
+  animation: fade-slide-up 0.6s ease-out both;
+}
+
+.animate-input-glow {
+  animation: input-glow 1s ease-out;
+}
+
+.animate-success-pulse {
+  animation: success-pulse 0.4s ease-in-out;
+}
+
+.gradient-flow {
+  background-size: 200% 200%;
+  animation: gradient-shift 8s ease-in-out infinite;
+}
+
+/* Focus ring for high contrast */
+.focus-ring-violet:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(167,139,250,0.4), 0 0 0 1px rgba(167,139,250,0.6);
+}
+
+/* Glass morphism utilities */
+.glass-surface {
+  background: rgba(255,255,255,0.05);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid rgba(255,255,255,0.08);
+}
+
+.glass-surface-strong {
+  background: rgba(15,23,42,0.6);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid rgba(255,255,255,0.06);
+}

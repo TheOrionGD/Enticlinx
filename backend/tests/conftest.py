@@ -1,474 +1,317 @@
-import os
+from unittest.mock import AsyncMock, MagicMock, patch
+# Pre-emptively mock heavy libraries to prevent hangs during collection
 import sys
-import numpy as np
-import motor.motor_asyncio as motor
-import redis
+sys.modules["sentence_transformers"] = MagicMock()
+sys.modules["faiss"] = MagicMock()
+sys.modules["sklearn"] = MagicMock()
+sys.modules["sklearn.neighbors"] = MagicMock()
+
+import os
+import time
 import asyncio
+from datetime import datetime, timezone
 
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
-from fastapi.testclient import TestClient
 from httpx import AsyncClient, ASGITransport
 from bson import ObjectId
+import structlog
+
+logger = structlog.get_logger(__name__)
 
 # Ensure Backend package is importable during tests
 BASE_DIR = os.path.dirname(os.path.dirname(__file__))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
-# --- EARLY MOCKS (Must run before 'from main import app') ---
-from unittest.mock import AsyncMock, MagicMock, patch
+class MockRedis:
+    def __init__(self):
+        self.storage = {}
+        self.expirations = {}
 
-# Mock redis.asyncio globally to prevent connection attempts during import/init
-mock_redis_client = MagicMock()
-mock_redis_client.ping = AsyncMock(return_value=True)
-mock_redis_client.incr = AsyncMock(return_value=1)
-mock_redis_client.expire = AsyncMock(return_value=True)
-mock_redis_client.ttl = AsyncMock(return_value=60)
-mock_redis_client.get = AsyncMock(return_value=None)
-mock_redis_client.delete = AsyncMock(return_value=True)
-mock_redis_client.aclose = AsyncMock()
+    async def incr(self, key):
+        current = int(self.storage.get(key, 0)) + 1
+        self.storage[key] = str(current)
+        return current
 
-# Start global patches before importing the app
-redis_patcher = patch("redis.asyncio.from_url", return_value=mock_redis_client)
-redis_patcher.start()
-
-from main import app
-from core import security
-from core.security import TokenVerificationError
-from database.mongodb import db_layer
-from database import mongodb
-from middleware import auth_middleware
-from ML_core.icd_semantic_engine import ICDSemanticEngine
-from services.ai_pipeline import pipeline
-from utils.firebase_auth import get_user_from_firebase_token, FirebaseAuthError, InvalidTokenError
-
-# Also patch the specific instances in modules that might have already imported/initialized them
-if hasattr(sys.modules.get("middleware.rate_limiter"), "redis_client"):
-    sys.modules["middleware.rate_limiter"].redis_client = mock_redis_client
-if hasattr(sys.modules.get("services.rate_limiter_service"), "redis_client"):
-    sys.modules["services.rate_limiter_service"].redis_client = mock_redis_client
-
-
-# ---------------------------------------------------------------------------
-# Tiny in-memory MongoDB fake (supports insert/update/delete/find/find_one)
-# ---------------------------------------------------------------------------
-
-class FakeCursor:
-    def __init__(self, docs, query):
-        self._docs = [d.copy() for d in docs]
-        self._query = query
-        self._skip_n = 0
-        self._limit_n = None
-
-    def skip(self, n):
-        self._skip_n = n
-        return self
-
-    def limit(self, n):
-        self._limit_n = n
-        return self
-
-    def sort(self, key, direction=None):
-        return self
-
-    async def to_list(self, length=None):
-        results = [d for d in self._docs if self._match(d)]
-        if self._skip_n:
-            results = results[self._skip_n:]
-        if self._limit_n is not None:
-            results = results[:self._limit_n]
-        if length is not None:
-            results = results[:length]
-        return results
-
-    def _match(self, doc):
-        for k, v in self._query.items():
-            if isinstance(v, dict):
-                for op, val in v.items():
-                    doc_val = doc.get(k)
-                    if op == "$lt":
-                        if doc_val is None or not doc_val < val:
-                            return False
-                    elif op == "$gt":
-                        if doc_val is None or not doc_val > val:
-                            return False
-                    elif op == "$in":
-                        if doc_val not in val:
-                            return False
-            else:
-                if doc.get(k) != v:
-                    return False
+    async def expire(self, key, seconds):
+        self.expirations[key] = time.time() + seconds
         return True
 
+    async def ttl(self, key):
+        if key not in self.storage:
+            return -2
+        expires_at = self.expirations.get(key)
+        if expires_at is None:
+            return -1
+        remaining = int(expires_at - time.time())
+        return remaining if remaining >= 0 else -2
 
-class FakeMongoCollection:
-    def __init__(self):
-        self._docs: dict = {}
+    async def get(self, key):
+        if await self.ttl(key) == -2:
+            return None
+        return self.storage.get(key)
 
-    async def insert_one(self, doc):
-        doc = dict(doc)
-        _id = doc.get("_id", ObjectId())
-        doc["_id"] = _id
-        self._docs[str(_id)] = doc
-        result = MagicMock()
-        result.inserted_id = _id
-        return result
+    async def delete(self, key):
+        self.storage.pop(key, None)
+        self.expirations.pop(key, None)
+        return 1
 
-    async def find_one(self, query=None):
-        if not query:
-            docs = list(self._docs.values())
-            return docs[0].copy() if docs else None
-        for doc in self._docs.values():
-            if self._match(doc, query):
-                return doc.copy()
+    async def flushdb(self):
+        self.storage.clear()
+        self.expirations.clear()
+        return True
+
+    async def aclose(self):
         return None
 
-    def find(self, query=None):
-        return FakeCursor(list(self._docs.values()), query or {})
+mock_redis_client = MockRedis()
 
-    async def update_one(self, query, update):
-        for key, doc in self._docs.items():
-            if self._match(doc, query):
-                if "$set" in update:
-                    self._docs[key].update(update["$set"])
-                result = MagicMock()
-                result.modified_count = 1
-                return result
-        result = MagicMock()
-        result.modified_count = 0
-        return result
+# Force test environment variables
+os.environ["NODE_ENV"] = "test"
+os.environ["VITE_NODE_ENV"] = "test"
+os.environ["VITE_DATABASE_NAME"] = "entityease_test"
 
-    async def update_many(self, query, update):
-        count = 0
-        for key in list(self._docs.keys()):
-            if self._match(self._docs[key], query):
-                if "$set" in update:
-                    self._docs[key].update(update["$set"])
-                count += 1
-        result = MagicMock()
-        result.modified_count = count
-        return result
-
-    async def delete_one(self, query):
-        for key in list(self._docs.keys()):
-            if self._match(self._docs[key], query):
-                del self._docs[key]
-                result = MagicMock()
-                result.deleted_count = 1
-                return result
-        result = MagicMock()
-        result.deleted_count = 0
-        return result
-
-    def _match(self, doc, query):
-        for k, v in query.items():
-            if isinstance(v, dict):
-                for op, val in v.items():
-                    doc_val = doc.get(k)
-                    if op == "$lt":
-                        if doc_val is None or not doc_val < val:
-                            return False
-                    elif op == "$gt":
-                        if doc_val is None or not doc_val > val:
-                            return False
-                    elif op == "$in":
-                        if doc_val not in val:
-                            return False
-            else:
-                if doc.get(k) != v:
-                    return False
-        return True
-
-
-class FakeDatabase:
-    def __init__(self):
-        self.users = FakeMongoCollection()
-        self.notes = FakeMongoCollection()
-        self.extractions = FakeMongoCollection()
-        self.jobs = FakeMongoCollection()
-        self.llm_cache = FakeMongoCollection()
-        self.audit_logs = FakeMongoCollection()
-
-    def __getattr__(self, name):
-        col = FakeMongoCollection()
-        setattr(self, name, col)
-        return col
-
+# Import database layer and settings
+from core.config import settings
+from database.mongodb import db_layer, connect_to_mongo
+from utils.password import hash_password
 
 # ---------------------------------------------------------------------------
-# Fixtures
+# Global Mocks (already mocked via sys.modules but keeping for safety)
+# ---------------------------------------------------------------------------
+patch("sentence_transformers.SentenceTransformer", MagicMock()).start()
+patch("faiss.IndexFlatL2", MagicMock()).start()
+patch("faiss.read_index", MagicMock()).start()
+patch("faiss.write_index", MagicMock()).start()
+
+# --- Import App ---
+from main import app
+
+# ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Infrastructure Fixtures
 # ---------------------------------------------------------------------------
 
-@pytest.fixture
-def client():
-    return TestClient(app)
+@pytest.fixture(scope="session")
+def sync_mongo_client():
+    """Shared synchronous MongoDB client for the entire test session."""
+    from pymongo import MongoClient
+    # Use a longer timeout and reuse the connection to prevent DNS/SRV issues
+    client = MongoClient(settings.MONGODB_URI, serverSelectionTimeoutMS=5000)
+    try:
+        # Ping to verify connection early
+        client.admin.command('ping')
+        yield client
+    finally:
+        client.close()
+
+@pytest.fixture(autouse=True)
+async def db_cleanup(sync_mongo_client):
+    """Clear and seed database before each test."""
+    db = sync_mongo_client[settings.DATABASE_NAME]
+    
+    # Clean up collections using the sync client
+    logger.info("Cleaning up database collections")
+    collections = db.list_collection_names()
+    for col in collections:
+        if not col.startswith("system."):
+            db[col].delete_many({})
+    logger.info("Database cleanup completed")
+
+    # Use in-memory mock Redis for rate limiting tests
+    r = mock_redis_client
+    await r.flushdb()
+
+    # Seed Admin User
+    admin_id = ObjectId("507f1f77bcf86cd799439012")
+    db.users.update_one(
+        {"_id": admin_id},
+        {"$set": {
+            "username": "admin",
+            "email": "admin@entityease.com",
+            "password_hash": hash_password("AdminPassword123!"),
+            "role": "admin",
+            "status": "active"
+        }},
+        upsert=True
+    )
+
+    # Seed Doctor User
+    doctor_id = ObjectId("507f1f77bcf86cd799439011")
+    db.users.update_one(
+        {"_id": doctor_id},
+        {"$set": {
+            "username": "doctor",
+            "email": "doctor@example.com",
+            "password_hash": hash_password("DoctorPassword123!"),
+            "role": "doctor",
+            "status": "active"
+        }},
+        upsert=True
+    )
+
+    # Seed ICD Codes
+    icd_codes = [
+        {"code": "BC44.3", "title": "Type 2 diabetes mellitus", "search_text": "diabetes type 2", "confidence": 0.95},
+        {"code": "BA00", "title": "Hypertension", "search_text": "hypertension high blood pressure", "confidence": 0.98}
+    ]
+    for code in icd_codes:
+        db.icd_codes.update_one(
+            {"code": code["code"]},
+            {"$set": code},
+            upsert=True
+        )
+
+    # Seed Clinical Metadata for semantic mapping tests
+    metadata_data = {
+        "headache": ["MB40.0", 0.9, "Headache, unspecified"],
+        "migraine": ["8A80", 0.9, "Migraine"],
+        "hypertension": ["BA00", 0.9, "Hypertension"]
+    }
+    db.clinical_metadata.update_one(
+        {"key": "icd_keyword_mappings"},
+        {"$set": {
+            "key": "icd_keyword_mappings",
+            "data": metadata_data,
+            "updated_at": datetime.now(timezone.utc)
+        }},
+        upsert=True
+    )
+
+    # Seed Constants
+    db.constants.insert_one({
+        "key": "roles",
+        "value": {
+            "ADMIN": "admin",
+            "DOCTOR": "doctor",
+            "NURSE": "nurse",
+            "PATIENT": "patient",
+            "STAFF": "staff",
+            "AUDITOR": "auditor"
+        }
+    })
+    db.constants.insert_one({
+        "key": "entity_colors",
+        "value": {
+            "PROBLEM": "#ef4444",
+            "MEDICATION": "#3b82f6",
+            "SYMPTOM": "#f59e0b",
+            "PROCEDURE": "#10b981",
+            "ANATOMY": "#8b5cf6"
+        }
+    })
+
+    # Reset Global db_layer to avoid cross-test loop issues
+    # We still do this to ensure each test's event loop has a fresh connection
+    if db_layer.client:
+        db_layer.client.close()
+    db_layer.client = None
+    db_layer.db = None
+    await connect_to_mongo()
+
+    # Reset Rate Limiter Redis client to in-memory mock
+    import services.rate_limiter_service as rl
+    rl.redis_client = mock_redis_client
+
+    yield db_layer.db
 
 
 @pytest.fixture
 async def async_client():
-    transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+    async with AsyncClient(
+        transport=ASGITransport(app=app), 
+        base_url="http://testserver", 
+        follow_redirects=True
+    ) as client:
         yield client
 
+@pytest.fixture
+async def redis_conn():
+    await mock_redis_client.flushdb()
+    yield mock_redis_client
+    await mock_redis_client.flushdb()
 
 @pytest.fixture
-async def test_mongodb():
-    """In-memory fake MongoDB – no Docker required. Wires into db_layer.db."""
-    fake_db = FakeDatabase()
-    original_db = db_layer.db
-    db_layer.db = fake_db
-    yield fake_db
-    db_layer.db = original_db
-
-
-@pytest.fixture
-async def test_redis():
-    """Mock Redis fixture for tests"""
-    mock_r = MagicMock()
-    mock_r.ping = AsyncMock(return_value=True)
-    mock_r.flushdb = AsyncMock()
-    mock_r.aclose = AsyncMock()
-    yield mock_r
-
-
-@pytest.fixture
-def mock_db():
-    """Return the global db mock so tests can configure it directly."""
+def test_mongodb():
     return db_layer.db
 
-
 @pytest.fixture
-def mock_auth(monkeypatch):
-    async def mock_verify(token):
-        if token == "valid_token":
-            return {"email": "test@example.com", "role": "clinician", "uid": "uid_test"}
-        if token == "admin_token":
-            return {"email": "admin@example.com", "role": "admin", "uid": "uid_admin"}
-        if token == "clinician_token":
-            return {"email": "clinician@example.com", "role": "clinician", "uid": "uid_clinician"}
-        return None
+def mock_db(monkeypatch):
+    from database.mongodb import db_layer
 
-    monkeypatch.setattr(security, "verify_token", mock_verify)
+    def make_collection():
+        collection = MagicMock()
+        collection.find_one = AsyncMock(return_value=None)
+        collection.insert_one = AsyncMock(return_value=None)
+        collection.insert_many = AsyncMock(return_value=None)
+        collection.delete_one = AsyncMock(return_value=None)
+        collection.delete_many = AsyncMock(return_value=None)
+        collection.update_one = AsyncMock(return_value=None)
+        collection.count_documents = AsyncMock(return_value=0)
+        collection.find = MagicMock()
+        return collection
 
+    mock_database = MagicMock()
+    mock_database.users = make_collection()
+    mock_database.notes = make_collection()
+    mock_database.extractions = make_collection()
+    mock_database.jobs = make_collection()
+    mock_database.constants = make_collection()
+    mock_database.icd_codes = make_collection()
+    mock_database.llm_cache = make_collection()
+    mock_database.sessions = make_collection()
+
+    mock_client = MagicMock()
+
+    monkeypatch.setattr(db_layer, "db", mock_database)
+    monkeypatch.setattr(db_layer, "client", mock_client)
+    monkeypatch.setattr(db_layer, "sync_db", mock_database)
+    monkeypatch.setattr(db_layer, "sync_client", mock_client)
+    monkeypatch.setattr("database.mongodb.get_async_db", AsyncMock(return_value=mock_database))
+    monkeypatch.setattr("database.mongodb.get_sync_db", MagicMock(return_value=mock_database))
+
+    return mock_database
 
 @pytest.fixture(autouse=True)
 def mock_startup_deps(monkeypatch):
     monkeypatch.setattr("core.env.validate_env", lambda: None)
-    monkeypatch.setattr("database.mongodb.connect_to_mongo", AsyncMock())
-    monkeypatch.setattr("database.indexes.create_indexes", AsyncMock())
-    monkeypatch.setattr("database.mongodb.close_mongo_connection", AsyncMock())
-
-    class MockRedis:
-        async def ping(self):
-            return True
-        async def aclose(self):
-            pass
-
-    def mock_redis_from_url(*args, **kwargs):
-        return MockRedis()
-
-    monkeypatch.setattr("redis.asyncio.from_url", mock_redis_from_url)
-
-    monkeypatch.setattr("google.genai.Client", MagicMock(return_value=MagicMock()))
-    monkeypatch.setattr("firebase_admin.initialize_app", lambda *a, **kw: None)
-
-    async def mock_verify(token):
-        if token == "valid_token":
-            return {"email": "test@example.com", "role": "clinician", "uid": "uid_test"}
-        if token == "admin_token":
-            return {"email": "admin@example.com", "role": "admin", "uid": "uid_admin"}
-        if token == "clinician_token":
-            return {"email": "clinician@example.com", "role": "clinician", "uid": "uid_clinician"}
-        return None
-
-    # Mock verify_token_detailed to return (decoded_token, None) tuple format
-    async def mock_verify_detailed(token):
-        if token == "valid_token":
-            return ({"email": "test@example.com", "role": "clinician", "uid": "uid_test"}, None)
-        if token == "admin_token":
-            return ({"email": "admin@example.com", "role": "admin", "uid": "uid_admin"}, None)
-        if token == "clinician_token":
-            return ({"email": "clinician@example.com", "role": "clinician", "uid": "uid_clinician"}, None)
-        return (None, TokenVerificationError("Invalid token", "invalid", "Token verification failed"))
-
-    monkeypatch.setattr(security, "verify_token", mock_verify)
-    monkeypatch.setattr(auth_middleware, "verify_token", mock_verify)
-    monkeypatch.setattr(security, "verify_token_detailed", mock_verify_detailed)
-    monkeypatch.setattr(auth_middleware, "verify_token_detailed", mock_verify_detailed)
-
-    # Mock get_user_from_firebase_token for WebSocket auth
-    async def mock_get_user_from_firebase_token(token: str):
-        # For test tokens, return mock users
-        if token == "valid_token":
-            return {"uid": "uid_test", "email": "test@example.com", "role": "clinician"}
-        if token == "admin_token":
-            return {"uid": "uid_admin", "email": "admin@example.com", "role": "admin"}
-        if token == "clinician_token":
-            return {"uid": "uid_clinician", "email": "clinician@example.com", "role": "clinician"}
-        # For other tokens (including real Firebase JWTs), extract UID from token
-        # and return a mock user with clinician role
-        try:
-            import base64
-            import json as json_lib
-            # Try to decode the JWT payload to get the UID
-            parts = token.split('.')
-            if len(parts) >= 2:
-                payload = parts[1]
-                # Add padding if needed
-                padding = 4 - len(payload) % 4
-                if padding != 4:
-                    payload += '=' * padding
-                decoded = base64.urlsafe_b64decode(payload)
-                claims = json_lib.loads(decoded)
-                uid = claims.get("uid") or claims.get("sub")
-                if uid:
-                    return {"uid": uid, "email": claims.get("email", "user@example.com"), "role": "clinician"}
-        except Exception:
-            pass
-        raise InvalidTokenError("Invalid token", "Token verification failed")
-
-    monkeypatch.setattr("utils.firebase_auth.get_user_from_firebase_token", mock_get_user_from_firebase_token)
-    monkeypatch.setattr("middleware.websocket_auth.get_user_from_firebase_token", mock_get_user_from_firebase_token)
-
-    # Enhanced ML mocks
-    class MockICDSemanticEngine(MagicMock):
-        model = "sentence-transformers_all-MiniLM-L6-v2"
-        index = MagicMock()
-        icd_data = [{"code": "I10", "title": "Hypertension"}]
-        embeddings = np.array([0.1])
-
-        def map_term(self, term):
-            if "hypertension" in term.lower():
-                return {"term": term, "icd_code": "I10", "confidence": 0.95}
-            return {"term": term, "icd_code": "UNKNOWN", "confidence": 0.0}
-
-    monkeypatch.setattr("ML_core.icd_semantic_engine.ICDSemanticEngine", MockICDSemanticEngine)
-
-    # Celery task with proper attributes for tests
-    class MockCeleryTask(MagicMock):
-        max_retries = 3
-        default_retry_delay = 60
-
-    monkeypatch.setattr("worker.tasks.extract_entities_task", MockCeleryTask())
-    monkeypatch.setattr("worker.celery_app.celery_app.send_task", AsyncMock())
     
-    class MockControl:
-        def ping(self, *args, **kwargs):
-            return [{"worker1": "pong"}]
-            
-    monkeypatch.setattr("worker.celery_app.celery_app.control", MockControl())
-
-    # ----------------------------------------------------------------
-    # Global db_layer.db mock with proper async cursor chains
-    # ----------------------------------------------------------------
-    mock_global_db = MagicMock()
-    mock_global_db.command = AsyncMock(return_value={"ok": 1.0})
-
-    # --- users ---
-    mock_global_db.users = MagicMock()
-    # Dynamic side_effect: returns a fresh copy of whatever return_value is currently set to.
-    # This allows tests to override return_value and get their custom data back.
-    _users_find_one_mock = AsyncMock()
-    _users_find_one_mock.return_value = {"_id": "user123", "role": "clinician", "email": "clinician@example.com"}
-
-    def _user_find_one_effect(*a, **kw):
-        rv = _users_find_one_mock.return_value
-        if rv is None:
-            return None
-        return dict(rv) if isinstance(rv, dict) else rv
-
-    _users_find_one_mock.side_effect = _user_find_one_effect
-    mock_global_db.users.find_one = _users_find_one_mock
-    mock_global_db.users.insert_one = AsyncMock(
-        return_value=MagicMock(inserted_id=ObjectId("507f1f77bcf86cd799439011"))
-    )
-    mock_global_db.users.update_one = AsyncMock(return_value=MagicMock(modified_count=1))
-
-    # users cursor: find().limit().to_list()
-    _users_to_list = AsyncMock(return_value=[])
-    _users_limit = MagicMock()
-    _users_limit.to_list = _users_to_list
-    _users_find = MagicMock()
-    _users_find.limit = MagicMock(return_value=_users_limit)
-    mock_global_db.users.find = MagicMock(return_value=_users_find)
-
-    # --- notes ---
-    mock_global_db.notes = MagicMock()
-    _notes_find_one_mock = AsyncMock()
-    _notes_find_one_mock.return_value = {
-        "_id": ObjectId("507f1f77bcf86cd799439011"),
-        "title": "Test Note",
-        "content": "Test content",
-        "created_by": "clinician@example.com",
-        "created_at": "2024-01-01T00:00:00Z"
-    }
-
-    def _note_find_one_effect(*a, **kw):
-        rv = _notes_find_one_mock.return_value
-        if rv is None:
-            return None
-        return dict(rv) if isinstance(rv, dict) else rv
-
-    _notes_find_one_mock.side_effect = _note_find_one_effect
-    mock_global_db.notes.find_one = _notes_find_one_mock
-    mock_global_db.notes.insert_one = AsyncMock(
-        return_value=MagicMock(inserted_id=ObjectId("507f1f77bcf86cd799439011"))
-    )
-    mock_global_db.notes.update_one = AsyncMock(return_value=MagicMock(modified_count=1))
-    mock_global_db.notes.delete_one = AsyncMock(return_value=MagicMock(deleted_count=1))
-
-    # notes cursor: find().skip().limit().sort().to_list()
-    _notes_to_list = AsyncMock(return_value=[
-        {
-            "_id": ObjectId("507f1f77bcf86cd799439011"),
-            "title": "Note 1",
-            "content": "Content 1",
-            "created_by": "test@example.com",
-            "created_at": "2024-01-01T00:00:00Z",
-            "extraction_status": "pending"
+    # Mock AI pipeline
+    mock_pipeline = MagicMock()
+    mock_pipeline.process_note = AsyncMock(return_value={
+        "success": True,
+        "latency": 0.1,
+        "icd_code": "MG2A",
+        "confidence": 0.95,
+        "entities": [{"text": "headache", "type": "SYMPTOM", "icd_code": "MG2A", "icd11_code": "MG2A", "confidence": 0.95}],
+        "data": {
+            "entities": [{"text": "headache", "type": "SYMPTOM", "icd_code": "MG2A", "icd11_code": "MG2A", "confidence": 0.95}],
+            "predictions": {"primary_diagnosis": "headache", "confidence": 0.95, "risk_score": "LOW"},
+            "average_confidence": 0.95
         }
-    ])
-    _notes_sort = MagicMock()
-    _notes_sort.to_list = _notes_to_list
-    _notes_limit = MagicMock()
-    _notes_limit.sort = MagicMock(return_value=_notes_sort)
-    _notes_skip = MagicMock()
-    _notes_skip.limit = MagicMock(return_value=_notes_limit)
-    _notes_find = MagicMock()
-    _notes_find.skip = MagicMock(return_value=_notes_skip)
-    mock_global_db.notes.find = MagicMock(return_value=_notes_find)
+    })
+    monkeypatch.setattr("services.ai_pipeline.pipeline", mock_pipeline)
 
-    # --- extractions / jobs / llm_cache ---
-    mock_global_db.extractions = AsyncMock()
-    mock_global_db.jobs = AsyncMock()
-    mock_global_db.llm_cache = AsyncMock()
-    mock_global_db.audit_logs = AsyncMock()
-
-    db_layer.db = mock_global_db
-
-    # AI pipeline mock
-    class MockPipeline:
-        async def process_note(self, text):
-            return {
-                "icd_code": "R51",
-                "confidence": 0.87,
-                "entities": [{"text": "headache", "type": "Symptom", "confidence": 0.92, "icd11_code": "MG2A", "icd_confidence": 0.5}],
-                "success": True,
-                "latency": 1.2
-            }
-
-    monkeypatch.setattr("services.ai_pipeline.pipeline", MockPipeline())
-
-    # Gemini service
-    class MockGeminiService:
-        async def extract_entities(self, text):
-            return {"success": True, "latency": 0.0, "data": {"entities": [{"text": "headache", "type": "Symptom"}]}}
-
-    monkeypatch.setattr("services.gemini_service", MockGeminiService())
-
-    # Health metrics mock
+    # Mock health metrics
     def mock_get_metrics():
         return {"success": True, "data": {"prometheus": "ok", "redis_ping": True, "mongo_ping": True}}
-
     monkeypatch.setattr("routes.health.get_metrics", mock_get_metrics)
+
+    # Mock RateLimiterMiddleware
+    from middleware.rate_limiter import RateLimiterMiddleware
+    async def mock_dispatch(self, request, call_next):
+        return await call_next(request)
+    monkeypatch.setattr(RateLimiterMiddleware, "dispatch", mock_dispatch)
+
+@pytest.fixture
+def mock_auth(monkeypatch):
+    user = {
+        "_id": ObjectId("507f1f77bcf86cd799439011"), 
+        "role": "doctor", 
+        "email": "doctor@example.com", 
+        "status": "active"
+    }
+    from middleware.auth_middleware import get_current_user
+    app.dependency_overrides[get_current_user] = lambda: user
+    yield user
+    del app.dependency_overrides[get_current_user]

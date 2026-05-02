@@ -48,9 +48,9 @@ const Footer: React.FC = () => {
               Company
             </h4>
             <ul className="space-y-4 text-xs font-bold uppercase tracking-wider text-text-secondary">
-              <li><a href="#" className="hover:text-gold-dark transition-colors">About</a></li>
-              <li><a href="#" className="hover:text-gold-dark transition-colors">Careers</a></li>
-              <li><a href="#" className="hover:text-gold-dark transition-colors">Security</a></li>
+              <li><Link to="/documentation#about" className="hover:text-gold-dark transition-colors">About</Link></li>
+              <li><Link to="/documentation#careers" className="hover:text-gold-dark transition-colors">Careers</Link></li>
+              <li><Link to="/documentation#security" className="hover:text-gold-dark transition-colors">Security</Link></li>
             </ul>
           </div>
 
@@ -61,16 +61,16 @@ const Footer: React.FC = () => {
               Legal
             </h4>
             <ul className="space-y-4 text-xs font-bold uppercase tracking-wider text-text-secondary">
-              <li><Link to="/privacy" className="hover:text-gold-dark transition-colors">Privacy</Link></li>
-              <li><Link to="/terms" className="hover:text-gold-dark transition-colors">Terms</Link></li>
-              <li><a href="#" className="hover:text-gold-dark transition-colors">Compliance</a></li>
+              <li><Link to="/documentation#privacy" className="hover:text-gold-dark transition-colors">Privacy</Link></li>
+              <li><Link to="/documentation#terms" className="hover:text-gold-dark transition-colors">Terms</Link></li>
+              <li><Link to="/documentation#compliance" className="hover:text-gold-dark transition-colors">Compliance</Link></li>
             </ul>
           </div>
         </div>
 
         <div className="border-t border-silver-medium mt-16 pt-12 flex flex-col md:flex-row justify-between items-center gap-6">
           <p className="text-[10px] font-black tracking-[0.4em] uppercase text-text-secondary text-center md:text-left">
-            © 2024 EntityEase. All rights reserved. Node 842-AX
+            © 2026 EntityEase. All rights reserved. Node 842-AX
           </p>
           <div className="flex items-center gap-6">
             <div className="flex gap-1">

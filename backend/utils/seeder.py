@@ -1,120 +1,115 @@
 import structlog
+import os
+import sys
 from datetime import datetime, timezone
-from firebase_admin import auth
 
-from core.security import init_firebase
-from database.mongodb import get_db
+# Add the project root to sys.path
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from database.mongodb import get_async_db
+from utils.password import hash_password
+from core.roles import Role
 
 logger = structlog.get_logger()
 
 DEMO_USERS = [
     {
         "email": "gangash@entityease.org",
+        "username": "dr_gangash",
         "password": "password123",
-        "role": "clinician",
+        "role": Role.DOCTOR.value,
         "name": "Dr. Gangash"
     },
     {
         "email": "godfrey@entityease.org",
+        "username": "admin",
         "password": "password123",
-        "role": "admin",
+        "role": Role.ADMIN.value,
         "name": "System Admin"
     },
     {
         "email": "devicharan@entityease.org",
+        "username": "auditor_dev",
         "password": "password123",
-        "role": "auditor",
+        "role": Role.STAFF.value,
         "name": "Audit Officer"
+    },
+    {
+        "email": "cser@entityease.org",
+        "username": "cser_user",
+        "password": "password123",
+        "role": Role.STAFF.value,
+        "name": "Clinical Reviewer"
     }
 ]
 
 async def seed_demo_users():
     """
-    Idempotent function to seed predefined demo users into 
-    Firebase Authentication and MongoDB.
+    Idempotent function to seed predefined demo users into MongoDB.
     """
-    logger.info("Starting demo users seeding process.")
+    logger.info("Starting demo users seeding process (PURE DB).")
     
-    # Ensure Firebase is initialized
-    init_firebase()
-    
-    db = get_db()
+    db = await get_async_db()
+    if db is None:
+        logger.error("Database connection failed during seeding")
+        return
     
     results = {
-        "firebase_created": 0,
-        "firebase_existing": 0,
         "mongodb_upserted": 0,
         "errors": []
     }
     
     for user_data in DEMO_USERS:
         email = user_data["email"]
+        username = user_data["username"]
         password = user_data["password"]
         role = user_data["role"]
-        name = user_data["name"]
         
-        uid = None
-        
-        # 1. Firebase Sync
         try:
-            # Check if user exists
-            firebase_user = auth.get_user_by_email(email)
-            uid = firebase_user.uid
-            results["firebase_existing"] += 1
-            logger.info(f"Firebase user already exists: {email} (UID: {uid})")
-        except auth.UserNotFoundError:
-            # Create user if not exists
-            try:
-                firebase_user = auth.create_user(
-                    email=email,
-                    password=password,
-                    display_name=name
+            # Check if user exists by username or email
+            existing_user = await db.users.find_one({
+                "$or": [{"email": email}, {"username": username}]
+            })
+            
+            now = datetime.now(timezone.utc)
+            
+            user_doc = {
+                "email": email,
+                "username": username,
+                "role": role,
+                "password_hash": hash_password(password),
+                "updated_at": now,
+                "is_active": True
+            }
+            
+            if existing_user:
+                await db.users.update_one(
+                    {"_id": existing_user["_id"]},
+                    {"$set": user_doc}
                 )
-                uid = firebase_user.uid
-                results["firebase_created"] += 1
-                logger.info(f"Firebase user created: {email} (UID: {uid})")
-            except Exception as e:
-                err_msg = f"Failed to create Firebase user {email}: {str(e)}"
-                logger.error(err_msg)
-                results["errors"].append(err_msg)
-                continue
+                logger.info(f"MongoDB user updated: {username}")
+            else:
+                user_doc["created_at"] = now
+                user_doc["created_by"] = None # System created
+                await db.users.insert_one(user_doc)
+                logger.info(f"MongoDB user inserted: {username}")
+                
+            results["mongodb_upserted"] += 1
         except Exception as e:
-            err_msg = f"Firebase error for {email}: {str(e)}"
+            err_msg = f"MongoDB upsert failed for {username}: {str(e)}"
             logger.error(err_msg)
             results["errors"].append(err_msg)
-            continue
-            
-        # 2. MongoDB Sync
-        if uid:
-            now_iso = datetime.now(timezone.utc).isoformat()
-            
-            # Use update_one with upsert=True to prevent duplicates
-            # and avoid overwriting created_at for existing users
-            try:
-                db_result = await db.users.update_one(
-                    {"email": email},
-                    {
-                        "$set": {
-                            "uid": uid,
-                            "role": role,
-                            "name": name,
-                            "last_login": now_iso
-                        },
-                        "$setOnInsert": {
-                            "created_at": now_iso
-                        }
-                    },
-                    upsert=True
-                )
-                results["mongodb_upserted"] += 1
-                if db_result.upserted_id:
-                    logger.info(f"MongoDB user inserted: {email}")
-                else:
-                    logger.info(f"MongoDB user updated: {email}")
-            except Exception as e:
-                err_msg = f"MongoDB upsert failed for {email}: {str(e)}"
-                logger.error(err_msg)
-                results["errors"].append(err_msg)
                 
     logger.info("Demo users seeding process completed.", results=results)
     return results
+
+if __name__ == "__main__":
+    import asyncio
+    from database.mongodb import connect_to_mongo, close_mongo_connection
+    
+    async def run_seeding():
+        await connect_to_mongo()
+        await seed_demo_users()
+        await close_mongo_connection()
+        
+    asyncio.run(run_seeding())

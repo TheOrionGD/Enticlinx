@@ -5,22 +5,22 @@ import { ArrowRight, Check } from 'lucide-react';
 const reasons = [
   {
     title: 'Clinical Accuracy First',
-    description: 'BioBERT fine-tuned on 2M+ clinical documents outperforms generic LLMs by 24% F1-score',
+    description: 'HAN (Hierarchical Attention Networks) architecture optimized for nested clinical entity extraction',
     icon: Check,
   },
   {
     title: 'ICD-11 Native Mapping',
-    description: 'Purpose-built semantic engine - no brittle keyword matching or LLM hallucinations',
+    description: 'Dynamic semantic engine with real-time keyword and vector-based ICD-11 normalization',
     icon: Check,
   },
   {
     title: 'Non-Blocking Workflows',
-    description: 'Redis/Celery architecture handles 10k+ docs/day without UI blocking',
+    description: 'Redis/Celery async architecture handles massive clinical throughput without UI latency',
     icon: Check,
   },
   {
-    title: 'Healthcare Scale',
-    description: 'Designed for hospital systems - RBAC, audit trails, rate limiting included',
+    title: 'Enterprise RBAC',
+    description: 'Native MongoDB role-based access control for Doctors, Auditors, and Administrators',
     icon: Check,
   },
 ];

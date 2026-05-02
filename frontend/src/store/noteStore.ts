@@ -5,6 +5,48 @@ import { notesApi } from '../api';
 import { extractionApi, Entity as ExtractorEntity, ExtractionResponse as ExtractorResponse } from '../api/extractionApi';
 import { useToastStore } from './toastStore';
 
+const VALID_NOTE_STATUSES = ['pending', 'processing', 'processed', 'error'] as const;
+
+type NoteStatus = (typeof VALID_NOTE_STATUSES)[number];
+
+const normalizeExtractorEntities = (entities: any[]): Entity[] => entities.map((entity) => {
+  const text = String(entity.text ?? '');
+  const startIndex = typeof entity.startIndex === 'number' ? entity.startIndex : entity.span?.[0] ?? 0;
+  const endIndex = typeof entity.endIndex === 'number' ? entity.endIndex : entity.span?.[1] ?? text.length;
+
+  return {
+    id: String(entity.id ?? generateUniqueId()),
+    text,
+    type: (entity.type ?? 'PROBLEM') as Entity['type'],
+    startIndex,
+    endIndex,
+    confidence: typeof entity.confidence === 'number' ? entity.confidence : 0,
+    icd10Code: entity.icd10Code ?? entity.icd_code ?? undefined,
+    icd10Description: entity.icd10Description ?? (entity.icd_confidence !== undefined ? String(entity.icd_confidence) : undefined),
+  };
+});
+
+const normalizeClinicalNote = (raw: any): ClinicalNote => {
+  const status = VALID_NOTE_STATUSES.includes(raw.status) ? raw.status : 'pending';
+  const entities = Array.isArray(raw.entities) ? normalizeExtractorEntities(raw.entities) : [];
+  const confidence = typeof raw.confidence === 'number' ? raw.confidence : null;
+
+  return {
+    id: String(raw.id ?? raw._id ?? ''),
+    title: String(raw.title ?? ''),
+    content: String(raw.content ?? ''),
+    patient_name: raw.patient_name ?? raw.patientName ?? undefined,
+    status: status as ClinicalNote['status'],
+    entities,
+    confidence,
+    modelVersion: raw.modelVersion ?? raw.model_version ?? undefined,
+    processedAt: raw.processedAt ?? raw.processed_at ?? null,
+    latencyMs: typeof raw.latencyMs === 'number' ? raw.latencyMs : raw.latency_ms ?? null,
+    created_at: String(raw.created_at ?? raw.createdAt ?? new Date().toISOString()),
+    created_by: String(raw.created_by ?? raw.user_id ?? raw.userId ?? ''),
+  };
+};
+
 /**
  * Generate a unique ID using crypto API with fallback
  */
@@ -71,7 +113,7 @@ export const useNoteStore = create<NoteState>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const notesData = await notesApi.getNotes();
-      set({ notes: Array.isArray(notesData) ? notesData : [] });
+      set({ notes: Array.isArray(notesData) ? notesData.map(normalizeClinicalNote) : [] });
     } catch (err) {
       const error = err as ApiError;
       set({ error });
@@ -89,9 +131,10 @@ export const useNoteStore = create<NoteState>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const note = await notesApi.getNote(id);
+      const normalized = note ? normalizeClinicalNote(note) : null;
       set({
-        currentNote: note || null,
-        currentEntities: note?.entities || []
+        currentNote: normalized,
+        currentEntities: normalized?.entities ?? []
       });
     } catch (err) {
       set({ error: err as ApiError });
@@ -104,8 +147,9 @@ export const useNoteStore = create<NoteState>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const note = await notesApi.createNote({ title, content, patient_name });
-      set({ notes: [note, ...get().notes] });
-      return note;
+      const normalized = normalizeClinicalNote(note);
+      set({ notes: [normalized, ...get().notes] });
+      return normalized;
     } catch (err) {
       set({ error: err as ApiError });
       throw err;
@@ -119,11 +163,12 @@ export const useNoteStore = create<NoteState>((set, get) => ({
     try {
       const response = await extractionApi.uploadFile(file);
       if (response.success && response.data) {
-        set({ notes: [response.data, ...get().notes] });
+        const normalized = normalizeClinicalNote(response.data);
+        set({ notes: [normalized, ...get().notes] });
         useToastStore.getState().addToast({
           type: 'success',
           title: 'File Uploaded',
-          message: `Case ${response.data.id} created from ${file.name}`,
+          message: `Case ${normalized.id} created from ${file.name}`,
         });
       }
     } catch (err) {
@@ -180,6 +225,7 @@ export const useNoteStore = create<NoteState>((set, get) => ({
             status: 'processed',
             entities: response.entities,
             confidence: response.overallConfidence,
+            modelVersion: response.modelVersion,
             processedAt: response.processedAt,
             latencyMs: response.latencyMs
           } : n
@@ -189,6 +235,7 @@ export const useNoteStore = create<NoteState>((set, get) => ({
           status: 'processed',
           entities: response.entities,
           confidence: response.overallConfidence,
+          modelVersion: response.modelVersion,
           processedAt: response.processedAt,
           latencyMs: response.latencyMs
         } : get().currentNote,

@@ -15,7 +15,7 @@ from datetime import datetime
 from typing import Any, Optional
 from motor.motor_asyncio import AsyncIOMotorDatabase, AsyncIOMotorCollection
 from pymongo.errors import OperationFailure
-from database.mongodb import get_database
+from database.mongodb import get_async_db
 
 logger = structlog.get_logger()
 
@@ -164,11 +164,6 @@ async def ensure_text_index(collection: AsyncIOMotorCollection) -> bool:
                 # Verify weights match (or both have no weights)
                 required_weights = REQUIRED_TEXT_INDEX["weights"]
                 if existing_weights == required_weights or (not existing_weights and not required_weights):
-                    logger.info(
-                        f"Text index already correct on '{collection_name}'",
-                        index_name=existing_name,
-                        fields=list(existing_fields)
-                    )
                     return True
                 else:
                     # Same fields but different weights - outdated, needs recreate
@@ -203,12 +198,6 @@ async def ensure_text_index(collection: AsyncIOMotorCollection) -> bool:
             language_override=REQUIRED_TEXT_INDEX["language_override"],
         )
         
-        logger.info(
-            f"Text index created successfully on '{collection_name}'",
-            index_name=REQUIRED_TEXT_INDEX["name"],
-            fields=[f for f, _ in REQUIRED_TEXT_INDEX["fields"]],
-            weights=REQUIRED_TEXT_INDEX["weights"]
-        )
         return True
         
     except OperationFailure as e:
@@ -249,7 +238,7 @@ async def create_indexes() -> bool:
         True if indexes created successfully, False otherwise
     """
     try:
-        db = await get_database()
+        db = await get_async_db()
         return await _create_all_indexes_safe(db)
     except Exception as e:
         logger.error(
@@ -270,8 +259,6 @@ async def _create_all_indexes_safe(db: AsyncIOMotorDatabase) -> bool:
     Returns:
         True if all indexes created/verified successfully
     """
-    logger.info("Starting database index creation...")
-    
     try:
         await _create_users_indexes(db)
         await _create_notes_indexes(db)
@@ -282,8 +269,8 @@ async def _create_all_indexes_safe(db: AsyncIOMotorDatabase) -> bool:
         await _create_constants_indexes(db)
         await _create_departments_indexes(db)
         await _create_icd_codes_indexes(db)
+        await _create_chats_indexes(db)
         
-        logger.info("All database indexes created/verified successfully!")
         return True
         
     except Exception as e:
@@ -302,158 +289,114 @@ async def _create_all_indexes_safe(db: AsyncIOMotorDatabase) -> bool:
 
 async def _create_users_indexes(db: AsyncIOMotorDatabase) -> None:
     """Create indexes for users collection."""
-    logger.info("Creating indexes for 'users' collection...")
-    
     # uid: Firebase UID (unique, primary lookup)
-    await _ensure_index_safe(db.users, [("uid", 1)], unique=True, background=True)
-    logger.info("Verified/Created: users.uid (unique)")
+    # Using sparse=True because multiple nulls/missing uids exist in current DB
+    await _ensure_index_safe(db.users, [("uid", 1)], unique=True, background=True, sparse=True)
     
     # email: User email (unique, login lookup)
     await _ensure_index_safe(db.users, [("email", 1)], unique=True, background=True)
-    logger.info("Verified/Created: users.email (unique)")
     
     # role: Role-based queries
     await _ensure_index_safe(db.users, [("role", 1)], background=True)
-    logger.info("Verified/Created: users.role")
     
     # is_active + role: Active users by role
     await _ensure_index_safe(db.users, [("is_active", 1), ("role", 1)], background=True)
-    logger.info("Verified/Created: users.is_active + role")
     
     # created_at: User activity analytics
     await _ensure_index_safe(db.users, [("created_at", -1)], background=True)
-    logger.info("Verified/Created: users.created_at")
 
 
 async def _create_notes_indexes(db: AsyncIOMotorDatabase) -> None:
     """Create indexes for notes collection."""
-    logger.info("Creating indexes for 'notes' collection...")
-    
     # user_id (user reference)
     await _ensure_index_safe(db.notes, [("user_id", 1)], background=True)
-    logger.info("Verified/Created: notes.user_id")
     
     # extraction_status: Status-based queries
     await _ensure_index_safe(db.notes, [("extraction_status", 1)], background=True)
-    logger.info("Verified/Created: notes.extraction_status")
     
     # created_at: Note listing and analytics
     await _ensure_index_safe(db.notes, [("created_at", -1)], background=True)
-    logger.info("Verified/Created: notes.created_at")
     
     # created_by + created_at: User's notes by date
     await _ensure_index_safe(db.notes, [("created_by", 1), ("created_at", -1)], background=True)
-    logger.info("Verified/Created: notes.created_by + created_at")
 
 
 async def _create_extractions_indexes(db: AsyncIOMotorDatabase) -> None:
     """Create indexes for extractions collection."""
-    logger.info("Creating indexes for 'extractions' collection...")
-    
     # note_id: Link extraction to note
     await _ensure_index_safe(db.extractions, [("note_id", 1)], background=True)
-    logger.info("Verified/Created: extractions.note_id")
     
     # note_id + note_text: Deduplication
     await _ensure_index_safe(db.extractions, [("note_id", 1), ("note_text", 1)], unique=True, background=True)
-    logger.info("Verified/Created: extractions.note_id + note_text (unique)")
     
     # user_id: User's extractions
     await _ensure_index_safe(db.extractions, [("user_id", 1)], background=True)
-    logger.info("Verified/Created: extractions.user_id")
     
     # requires_review: Auditor queue
     await _ensure_index_safe(db.extractions, [("requires_review", 1)], background=True)
-    logger.info("Verified/Created: extractions.requires_review")
     
     # created_at: Extraction analytics
     await _ensure_index_safe(db.extractions, [("created_at", -1)], background=True)
-    logger.info("Verified/Created: extractions.created_at")
 
 
 async def _create_jobs_indexes(db: AsyncIOMotorDatabase) -> None:
     """Create indexes for jobs collection."""
-    logger.info("Creating indexes for 'jobs' collection...")
-    
     # job_id: Primary lookup (unique)
     await _ensure_index_safe(db.jobs, [("job_id", 1)], unique=True, background=True)
-    logger.info("Verified/Created: jobs.job_id (unique)")
     
     # status: Job state queries
     await _ensure_index_safe(db.jobs, [("status", 1)], background=True)
-    logger.info("Verified/Created: jobs.status")
     
     # status + updated_at: Stuck job detection
     await _ensure_index_safe(db.jobs, [("status", 1), ("updated_at", 1)], background=True)
-    logger.info("Verified/Created: jobs.status + updated_at")
     
     # created_at: Job history
     await _ensure_index_safe(db.jobs, [("created_at", -1)], background=True)
-    logger.info("Verified/Created: jobs.created_at (descending)")
     
     # user_id + status: User's job status
     await _ensure_index_safe(db.jobs, [("user_id", 1), ("status", 1)], background=True)
-    logger.info("Verified/Created: jobs.user_id + status")
 
 
 async def _create_audit_logs_indexes(db: AsyncIOMotorDatabase) -> None:
     """Create indexes for audit_logs collection."""
-    logger.info("Creating indexes for 'audit_logs' collection...")
-    
     # user: User activity
     await _ensure_index_safe(db.audit_logs, [("user", 1)], background=True)
-    logger.info("Verified/Created: audit_logs.user")
     
     # action: Action-based queries
     await _ensure_index_safe(db.audit_logs, [("action", 1)], background=True)
-    logger.info("Verified/Created: audit_logs.action")
     
     # timestamp: Log retention and queries
     await _ensure_index_safe(db.audit_logs, [("timestamp", -1)], background=True)
-    logger.info("Verified/Created: audit_logs.timestamp (descending)")
     
     # user + timestamp: User activity by date
     await _ensure_index_safe(db.audit_logs, [("user", 1), ("timestamp", -1)], background=True)
-    logger.info("Verified/Created: audit_logs.user + timestamp")
 
 
 async def _create_llm_cache_indexes(db: AsyncIOMotorDatabase) -> None:
     """Create indexes for llm_cache collection."""
-    logger.info("Creating indexes for 'llm_cache' collection...")
-    
     # note_hash: Cache lookup
     await _ensure_index_safe(db.llm_cache, [("note_hash", 1)], unique=True, background=True)
-    logger.info("Verified/Created: llm_cache.note_hash (unique)")
     
     # created_at: Cache cleanup
     await _ensure_index_safe(db.llm_cache, [("created_at", 1)], background=True)
-    logger.info("Verified/Created: llm_cache.created_at")
 
 
 async def _create_constants_indexes(db: AsyncIOMotorDatabase) -> None:
     """Create indexes for constants collection."""
-    logger.info("Creating indexes for 'constants' collection...")
-    
     # key: Constant lookup (unique)
     await _ensure_index_safe(db.constants, [("key", 1)], unique=True, background=True)
-    logger.info("Verified/Created: constants.key (unique)")
 
 
 async def _create_departments_indexes(db: AsyncIOMotorDatabase) -> None:
     """Create indexes for departments collection."""
-    logger.info("Creating indexes for 'departments' collection...")
-    
     # name: Department lookup (unique)
     await _ensure_index_safe(db.departments, [("name", 1)], unique=True, background=True)
-    logger.info("Verified/Created: departments.name (unique)")
     
     # code: Code lookup (unique)
     await _ensure_index_safe(db.departments, [("code", 1)], unique=True, background=True)
-    logger.info("Verified/Created: departments.code (unique)")
     
     # is_active: Active departments filter
     await _ensure_index_safe(db.departments, [("is_active", 1)], background=True)
-    logger.info("Verified/Created: departments.is_active")
 
 
 async def _create_icd_codes_indexes(db: AsyncIOMotorDatabase) -> None:
@@ -461,23 +404,17 @@ async def _create_icd_codes_indexes(db: AsyncIOMotorDatabase) -> None:
     Create indexes for icd_codes collection.
     CRITICAL: Uses ensure_text_index for text index management.
     """
-    logger.info("Creating indexes for 'icd_codes' collection...")
-    
     # code: ICD code lookup (unique)
     await _ensure_index_safe(db.icd_codes, [("code", 1)], unique=True, background=True)
-    logger.info("Verified/Created: icd_codes.code (unique)")
     
     # parent_code: Hierarchy traversal
     await _ensure_index_safe(db.icd_codes, [("parent_code", 1)], background=True)
-    logger.info("Verified/Created: icd_codes.parent_code")
     
     # level: Hierarchy level
     await _ensure_index_safe(db.icd_codes, [("level", 1)], background=True)
-    logger.info("Verified/Created: icd_codes.level")
     
     # parent_code + level: Hierarchy traversal
     await _ensure_index_safe(db.icd_codes, [("parent_code", 1), ("level", 1)], background=True)
-    logger.info("Verified/Created: icd_codes.parent_code + level")
     
     # Compound text index for search - uses intelligent conflict resolution
     text_index_ok = await ensure_text_index(db.icd_codes)
@@ -485,6 +422,21 @@ async def _create_icd_codes_indexes(db: AsyncIOMotorDatabase) -> None:
         logger.info("Verified/Created: icd_codes (compound text search)")
     else:
         logger.error("Failed to create text index for icd_codes - search may not work")
+
+
+async def _create_chats_indexes(db: AsyncIOMotorDatabase) -> None:
+    """Create indexes for chats collection."""
+    # user_id: User's chat history
+    await _ensure_index_safe(db.chats, [("user_id", 1)], background=True)
+    
+    # session_id: Session grouping lookup
+    await _ensure_index_safe(db.chats, [("session_id", 1)], background=True)
+    
+    # created_at: Time-based sorting and retention
+    await _ensure_index_safe(db.chats, [("created_at", -1)], background=True)
+    
+    # user_id + session_id: Find specific user session
+    await _ensure_index_safe(db.chats, [("user_id", 1), ("session_id", 1)], background=True)
 
 
 async def _ensure_index_safe(
@@ -544,6 +496,7 @@ async def verify_indexes(db: AsyncIOMotorDatabase) -> dict:
         "constants": ["key"],
         "departments": ["name", "code"],
         "icd_codes": ["code", "parent_code"],
+        "chats": ["user_id", "session_id", "created_at"],
     }
     
     status = {}

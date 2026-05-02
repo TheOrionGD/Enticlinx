@@ -1,9 +1,9 @@
 from typing import Dict, Any, Optional
-from database.mongodb import get_db
+from database.mongodb import get_async_db
 
 async def get_system_settings() -> Dict[str, Any]:
     """Get global platform settings from MongoDB."""
-    db = get_db()
+    db = await get_async_db()
     settings = await db.settings.find_one({"key": "global_config"}, {"_id": 0})
     
     if not settings:
@@ -22,7 +22,7 @@ async def get_system_settings() -> Dict[str, Any]:
 
 async def update_system_settings(settings: Dict[str, Any]) -> bool:
     """Update global platform settings in MongoDB."""
-    db = get_db()
+    db = await get_async_db()
     # Ensure mandatory fields are present
     settings["key"] = "global_config"
     

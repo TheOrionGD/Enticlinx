@@ -1,7 +1,7 @@
 """
 Production-Ready WebSocket Module
-- Firebase JWT authentication
-- Role-based access (admin, clinician, auditor)
+- Session-based authentication
+- Role-based access (admin, doctor, nurse, patient, staff)
 - AI chat integration (Gemini)
 - Clinical note sharing
 - Proper error handling & 403 prevention
@@ -16,8 +16,9 @@ import structlog  # type: ignore
 
 from middleware.websocket_auth import (  # type: ignore
     WebSocketAuthError,
-    authenticate_and_authorize_user_id_websocket
+    authenticate_and_authorize_websocket
 )
+from services.presence_service import get_presence_service  # type: ignore
 
 logger = structlog.get_logger()
 
@@ -105,8 +106,8 @@ async def broadcast_audit_update(extraction_id: str, action: str):
         "action": action,
         "timestamp": datetime.now(timezone.utc).isoformat()
     }
-    # Broadcast to auditors
-    await manager.broadcast(message, role_filter="auditor")
+    # Broadcast to staff
+    await manager.broadcast(message, role_filter="staff")
     # Also broadcast to admins
     await manager.broadcast(message, role_filter="admin")
 
@@ -115,30 +116,43 @@ router = APIRouter(prefix="/ws", tags=["WebSocket"])
 # ── Generic Multi-Role WebSocket Endpoint ─────────────────────────────────────
 
 @router.websocket("/{role}")
-async def websocket_endpoint(websocket: WebSocket, role: str, token: Optional[str] = None):
+async def websocket_endpoint(websocket: WebSocket, role: str):
     """
-    Generic WebSocket for admin, clinician, auditor.
-    Connect via: ws://host:port/ws/admin or ws://host:port/ws/clinician
+    Generic WebSocket for admin, doctor, nurse, patient, staff.
+    Connect via: ws://host:port/ws/admin or ws://host:port/ws/doctor
+    
+    Handles:
+    - Real-time presence tracking
+    - Chat messaging
+    - AI chat integration
+    - Typing indicators
     """
     client_host = websocket.client.host if websocket.client else "unknown"
-    logger.info("WebSocket connection attempt", role=role, client=client_host, has_token=bool(token))
+    logger.info("WebSocket connection attempt", role=role, client=client_host)
     
     await websocket.accept()  # Accept first to prevent 403
     user_id = None
     user = None
+    presence_service = get_presence_service()
 
     try:
-        # Extract user_id from query params
-        user_id = websocket.query_params.get("user_id")
+        # Authenticate & authorize via Session (Single Authority)
+        user = await authenticate_and_authorize_websocket(websocket, required_role=role)
         
-        logger.info("Auth extraction result", role=role, user_id_present=bool(user_id))
-
-        # Authenticate & authorize via MongoDB user_id
-        user = await authenticate_and_authorize_user_id_websocket(websocket, required_role=role, user_id=user_id)
-        
-        # Use MongoDB _id as the primary reference
+        # Use MongoDB _id as the primary reference for the connection manager
         mongodb_id = str(user.get("_id"))
+        user_id = mongodb_id  # For tracking in finally block
         await manager.connect_user(websocket, mongodb_id, role)
+        
+        # Register user as online in presence service
+        email = user.get("email", "unknown")
+        display_name = user.get("name", email.split("@")[0])
+        presence_info = presence_service.user_joined(
+            user_id=mongodb_id,
+            email=email,
+            display_name=display_name,
+            role=role
+        )
 
         # Send welcome message
         await websocket.send_text(json.dumps({
@@ -146,10 +160,27 @@ async def websocket_endpoint(websocket: WebSocket, role: str, token: Optional[st
             "status": "success",
             "role": role,
             "user_id": mongodb_id,
-            "email": user.get("email"),
-            "display_name": user.get("name"),
+            "email": email,
+            "display_name": display_name,
             "timestamp": datetime.now(timezone.utc).isoformat(),
-            "message": f"Connected to {role} realtime channel via MongoDB Auth"
+            "message": f"Connected to {role} realtime channel"
+        }))
+        
+        # Broadcast presence update to all users in role
+        presence_msg = {
+            "type": "user_online",
+            "user": presence_info.to_dict(),
+            "timestamp": datetime.now(timezone.utc).isoformat()
+        }
+        await manager.broadcast(presence_msg, role_filter=role)
+        
+        # Send current online users list
+        online_users = presence_service.get_role_presence(role)
+        await websocket.send_text(json.dumps({
+            "type": "online_users",
+            "users": [u.to_dict() for u in online_users],
+            "count": len(online_users),
+            "timestamp": datetime.now(timezone.utc).isoformat()
         }))
 
     except WebSocketAuthError as e:
@@ -176,8 +207,14 @@ async def websocket_endpoint(websocket: WebSocket, role: str, token: Optional[st
             msg_type = msg.get("type")
             if msg_type == "ping":
                 await websocket.send_text(json.dumps({"type": "pong", "timestamp": datetime.now(timezone.utc).isoformat()}))
+            elif msg_type == "presence_update":
+                await _handle_presence_update(websocket, msg, user, manager, presence_service)
+            elif msg_type == "typing":
+                await _handle_typing_indicator(websocket, msg, user, manager)
             elif msg_type == "ai_chat":
-                await _handle_ai_chat(websocket, msg, user, manager)
+                await _handle_ai_chat(websocket, msg, user, manager, presence_service)
+            elif msg_type == "chat_message":
+                await _handle_chat_message(websocket, msg, user, manager)
             else:
                 await websocket.send_text(json.dumps({"type": "error", "code": 4000, "message": f"Unknown type: {msg_type}"}))
 
@@ -186,6 +223,51 @@ async def websocket_endpoint(websocket: WebSocket, role: str, token: Optional[st
     finally:
         if user_id and isinstance(user_id, str):
             await manager.disconnect_user(user_id)
+            
+            # Mark user as offline in presence service
+            presence_service.user_left(user_id)
+            
+            # Broadcast presence update to all users in role
+            offline_msg = {
+                "type": "user_offline",
+                "user_id": user_id,
+                "email": user.get("email", "unknown") if user else "unknown",
+                "timestamp": datetime.now(timezone.utc).isoformat()
+            }
+            if role:
+                await manager.broadcast(offline_msg, role_filter=role)
+
+# ── Presence Handlers ───────────────────────────────────────────────────────
+
+async def _handle_presence_update(
+    websocket: WebSocket,
+    msg: dict,
+    user: dict,
+    ws_manager: ConnectionManager,
+    presence_service
+):
+    """Handle presence status updates"""
+    user_id = str(user.get("_id"))
+    activity = msg.get("activity")  # e.g., "viewing_note", "extracting", "reading_audit"
+    
+    if activity:
+        # Update activity in presence service
+        presence_info = presence_service.update_activity(user_id, activity)
+        
+        # Broadcast activity update to all users in role
+        if presence_info:
+            activity_msg = {
+                "type": "user_activity",
+                "user": presence_info.to_dict(),
+                "timestamp": datetime.now(timezone.utc).isoformat()
+            }
+            await ws_manager.broadcast(activity_msg, role_filter=user.get("role"))
+            
+            logger.debug(
+                "Activity updated",
+                user_id=user_id,
+                activity=activity
+            )
 
 # ── Chat Handlers ────────────────────────────────────────────────────────────
 
@@ -221,11 +303,17 @@ async def _handle_chat_message(websocket: WebSocket, msg: dict, user: dict, ws_m
     delivered = await ws_manager.send_to_user(target_user_id, chat_msg)  # type: ignore
     await websocket.send_text(json.dumps({"type": "message_sent", "target_user_id": target_user_id, "delivered": delivered, "timestamp": datetime.now(timezone.utc).isoformat()}))
 
-async def _handle_ai_chat(websocket: WebSocket, msg: dict, user: dict, ws_manager: ConnectionManager):
+async def _handle_ai_chat(websocket: WebSocket, msg: dict, user: dict, ws_manager: ConnectionManager, presence_service=None):
     content = msg.get("content")
     if not content:
         await websocket.send_text(json.dumps({"type": "error", "code": 4000, "message": "Content required"}))
         return
+    
+    # Update presence to show AI interaction
+    if presence_service:
+        user_id = str(user.get("_id"))
+        presence_service.update_activity(user_id, "chatting_with_ai")
+    
     from services.ai_chat_service import ai_chat_service, ValidationError, AIChatServiceError  # type: ignore
     await websocket.send_text(json.dumps({"type": "ai_processing", "status": "processing", "timestamp": datetime.now(timezone.utc).isoformat()}))
     try:

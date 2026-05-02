@@ -8,6 +8,7 @@ export interface ClinicalNote {
   status: 'pending' | 'processing' | 'processed' | 'error';
   entities: Entity[];
   confidence: number | null;
+  modelVersion?: string;
   processedAt: string | null;
   latencyMs: number | null;
   created_at: string;
@@ -85,7 +86,7 @@ export interface AuditLogResponse {
   role: string;
   action: string;
   status: 'success' | 'failure';
-  details?: string;
+  details?: any;
 }
 
 export interface WSMessage {

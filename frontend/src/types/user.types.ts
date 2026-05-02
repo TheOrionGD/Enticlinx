@@ -1,6 +1,4 @@
-import { ROLES } from '../config/constants';
-
-export type UserRole = typeof ROLES[keyof typeof ROLES];
+export type UserRole = string;
 
 export interface User {
   id: string;

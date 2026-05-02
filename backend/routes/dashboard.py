@@ -4,46 +4,49 @@ Role-based dashboard endpoints with standardized response format.
 """
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from database.mongodb import get_db
+from database.mongodb import get_async_db
 from core.response import success_response, error_response
 from middleware.auth_middleware import get_current_user
 
 router = APIRouter(tags=["Dashboard"])
 
-from services.dashboard_service import (
-    get_admin_dashboard,
-    get_clinician_dashboard,
-    get_auditor_dashboard,
-)
-
-
-@router.get("/dashboard")
-async def get_dashboard(request: Request, db=Depends(get_db)):
+@router.get("/stats")
+async def get_dashboard(request: Request, db=Depends(get_async_db), current_user: dict = Depends(get_current_user)):
     """
     Get role-based dashboard data.
     
     Returns different data based on user role:
     - ADMIN: System-wide statistics
-    - CLINICIAN: Personal statistics
+    - DOCTOR: Personal statistics
     - AUDITOR: Review queue statistics
+    - NURSE: Entity validation statistics
     """
     if not hasattr(request.state, "user") or not request.state.user:
         raise HTTPException(status_code=401, detail="Unauthorized")
 
     user_data = request.state.user
     role = user_data.get("role", "").upper()
-    uid = user_data.get("uid", "")
+    uid = str(user_data.get("_id", ""))
+
+    from services.dashboard_service import (
+        get_admin_dashboard,
+        get_clinician_dashboard,
+        get_auditor_dashboard,
+        get_nurse_dashboard,
+    )
 
     if role == "ADMIN":
         data = await get_admin_dashboard(db)
-    elif role == "CLINICIAN":
+    elif role == "DOCTOR":
         if not uid:
-            raise HTTPException(status_code=400, detail="User ID missing from token mapping")
+            raise HTTPException(status_code=400, detail="User ID missing from session context")
         data = await get_clinician_dashboard(db, uid)
-    elif role == "AUDITOR":
+    elif role == "AUDITOR" or role == "STAFF":
         data = await get_auditor_dashboard(db)
+    elif role == "NURSE":
+        data = await get_nurse_dashboard(db)
     else:
-        raise HTTPException(status_code=403, detail="Forbidden")
+        raise HTTPException(status_code=403, detail=f"No dashboard defined for role: {role}")
 
     return success_response(
         data={
@@ -63,14 +66,14 @@ from services.static_data_service import (
 
 
 @router.get("/constants")
-async def api_get_constants(db=Depends(get_db)):
+async def api_get_constants(db=Depends(get_async_db)):
     """Get all system constants (roles, colors, etc.) - replaces frontend static data."""
     constants = await get_constants(db)
     return success_response(data=constants, message="Constants retrieved")
 
 
 @router.get("/constants/{key}")
-async def api_get_constant(key: str, db=Depends(get_db)):
+async def api_get_constant(key: str, db=Depends(get_async_db)):
     """Get specific constant by key."""
     const = await get_constant_by_key(db, key)
     if not const:
@@ -82,14 +85,14 @@ async def api_get_constant(key: str, db=Depends(get_db)):
 
 
 @router.get("/departments")
-async def api_get_departments(db=Depends(get_db)):
+async def api_get_departments(db=Depends(get_async_db)):
     """Get active departments for dashboards/charts."""
     departments = await get_active_departments(db)
     return success_response(data=departments, message="Departments retrieved")
 
 
 @router.get("/icd-codes/search")
-async def api_search_icd_codes(q: str, limit: int = 50, db=Depends(get_db)):
+async def api_search_icd_codes(q: str, limit: int = 50, db=Depends(get_async_db)):
     """ICD-11 code search - replaces CSV usage."""
     if len(q) < 2:
         return error_response(
@@ -101,7 +104,7 @@ async def api_search_icd_codes(q: str, limit: int = 50, db=Depends(get_db)):
 
 
 @router.get("/icd-codes/{code}")
-async def api_get_icd_code(code: str, db=Depends(get_db)):
+async def api_get_icd_code(code: str, db=Depends(get_async_db)):
     """Get specific ICD code by code identifier."""
     icd = await get_icd_code_by_code(db, code)
     if not icd:

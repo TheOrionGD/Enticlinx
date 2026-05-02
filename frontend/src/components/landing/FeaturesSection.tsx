@@ -6,17 +6,17 @@ import { Brain, Clock, Shield, Database } from 'lucide-react';
 
 const features = [
   {
-    title: 'Medical-Grade NLP',
-    description: 'BioBERT + Hierarchical Attention Networks for superior clinical entity recognition',
+    title: 'Zero-Illusion NLP',
+    description: 'Noise-free HAN + Transformer pipeline for deterministic clinical entity extraction',
     icon: Brain,
-    badge: '99.2% F1',
+    badge: 'Production-Ready',
     color: 'text-gold-dark bg-gold-light border-gold-medium/20',
   },
   {
-    title: 'ICD-11 Native',
-    description: 'Direct semantic mapping to international standards without keyword lookup',
+    title: 'MongoDB Clinical Truth',
+    description: 'Dynamic ICD-11 mapping and clinical metadata served exclusively via MongoDB',
     icon: Database,
-    badge: 'Enterprise',
+    badge: 'Database-Native',
     color: 'text-silver-dark bg-silver-light border-silver-medium/40',
   },
   {
@@ -27,10 +27,10 @@ const features = [
     color: 'text-gold-medium bg-gold-light border-gold-medium/30',
   },
   {
-    title: 'Secure Processing',
-    description: 'Firebase Auth + RBAC + Redis rate limiting + structured audit trails',
+    title: 'Secure Sessions',
+    description: 'Stateless session-based auth + MongoDB RBAC + strict audit trails',
     icon: Shield,
-    badge: 'HIPAA-Ready',
+    badge: 'Zero-Firebase',
     color: 'text-text-primary bg-silver-medium/10 border-silver-medium/30',
   },
 ];

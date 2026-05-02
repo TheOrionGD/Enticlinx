@@ -25,6 +25,5 @@ filterwarnings = [
 ]
 
 markers = [
-    "asyncio: marks tests as async",
-    "docker: marks tests requiring docker services"
+    "asyncio: marks tests as async"
 ]

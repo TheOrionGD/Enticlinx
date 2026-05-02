@@ -1,140 +1,56 @@
+"""
+Audit Service for EntityEase
+Comprehensive audit logging for all system events.
+"""
+
 from typing import List, Dict, Any, Optional
 from datetime import datetime, timezone
-from database.mongodb import get_db
-from models.extraction import ExtractionResponse
-from core.roles import Role
+import structlog
+import csv
+import io
+import json
 
+# Note: get_db will be renamed to get_async_db globally in the next step.
+# For now, we use the current name to ensure code compiles.
+from database.mongodb import get_async_db
+from models.audit_log import AuditLogInDB, AuditEventType
 
-async def log_audit_event(action: str, user_email: str, details: dict = None) -> None:
-    """Log an audit event to the audit_logs collection."""
-    db = get_db()
+logger = structlog.get_logger(__name__)
+
+async def log_audit_event(
+    event_type: str,
+    user_email: str = "",
+    details: Dict[str, Any] = None,
+    user_id: Optional[str] = None,
+    ip_address: Optional[str] = None,
+    user_agent: Optional[str] = None,
+    severity: str = "INFO"
+) -> None:
+    """
+    Log an audit event to the audit_logs collection.
+    Ensures no events are silently lost.
+    """
+    db = await get_async_db()
+    if db is None:
+        logger.error("Audit logging failed: Database connection unavailable", event_type=event_type)
+        return
+
     try:
-        await db.audit_logs.insert_one({
-            "action": action,
-            "user": user_email,
-            "details": details or {},
-            "timestamp": datetime.now(timezone.utc),
-        })
-    except Exception:
-        pass  # Non-blocking audit log
+        audit_entry = AuditLogInDB(
+            event_type=event_type,
+            user_id=user_id,
+            user_email=user_email,
+            details=details or {},
+            ip_address=ip_address,
+            user_agent=user_agent,
+            timestamp=datetime.now(timezone.utc),
+            severity=severity
+        )
 
-
-async def get_pending_reviews(limit: int = 20, skip: int = 0) -> List[dict]:
-    """Get pending review extractions for auditor"""
-    db = get_db()
-    pipeline = [
-        {"$match": {
-            "requires_review": True,
-            "audit_status": "pending"
-        }},
-        {"$sort": {"created_at": -1}},
-        {"$skip": skip},
-        {"$limit": limit},
-        {"$lookup": {
-            "from": "notes",
-            "localField": "note_id",
-            "foreignField": "_id",
-            "as": "note"
-        }},
-        {"$unwind": {"path": "$note", "preserveNullAndEmptyArrays": True}},
-        {"$project": {
-            "id": {"$toString": "$_id"},
-            "note_id": 1,
-            "note": {"title": 1, "content": 1, "created_by": 1},
-            "entities": 1,
-            "icd_codes": 1,
-            "confidence_scores": 1,
-            "average_confidence": 1,
-            "created_at": 1,
-            "audit_status": 1
-        }}
-    ]
-    results = await db.extractions.aggregate(pipeline).to_list(length=limit)
-    # Convert ObjectId and datetimes
-    for r in results:
-        if "_id" in r:
-            r.pop("_id", None)
-        if "created_at" in r and isinstance(r["created_at"], datetime):
-            r["created_at"] = r["created_at"].isoformat()
-    return results
-
-
-async def review_extraction(
-    extraction_id: str,
-    action: str,
-    corrections: Optional[Dict[str, str]] = None,
-    user_id: str = None
-) -> Dict[str, Any]:
-    """Process audit review"""
-    from bson import ObjectId
-    db = get_db()
-
-    query = {"_id": ObjectId(extraction_id)} if ObjectId.is_valid(extraction_id) else {"_id": extraction_id}
-    extraction = await db.extractions.find_one(query)
-    if not extraction:
-        raise ValueError("Extraction not found")
-
-    if extraction.get("audit_status") != "pending":
-        raise ValueError("Extraction already reviewed")
-
-    timestamp = datetime.now(timezone.utc)
-
-    audit_entry = {
-        "user_id": user_id,
-        "action": action,
-        "timestamp": timestamp,
-        "corrections": corrections or {}
-    }
-
-    new_status = "approved" if action == "approve" else "rejected" if action == "reject" else "edited"
-
-    update_doc: Dict[str, Any] = {
-        "$set": {"audit_status": new_status},
-        "$push": {"audit_history": audit_entry}
-    }
-    if corrections:
-        update_doc["$set"]["user_corrections"] = corrections
-
-    result = await db.extractions.update_one(query, update_doc)
-
-    if result.modified_count:
-        try:
-            from routes.ws import broadcast_audit_update
-            await broadcast_audit_update(extraction_id, action)
-        except Exception:
-            pass
-
-    return {"success": True, "action": action, "extraction_id": extraction_id}
-
-
-async def get_extraction_reviews(extraction_id: str) -> List[Dict]:
-    """Get audit history for extraction"""
-    from bson import ObjectId
-    db = get_db()
-    query = {"_id": ObjectId(extraction_id)} if ObjectId.is_valid(extraction_id) else {"_id": extraction_id}
-    extraction = await db.extractions.find_one(query, {"audit_history": 1})
-    history = extraction.get("audit_history", []) if extraction else []
-    for entry in history:
-        if "timestamp" in entry and isinstance(entry["timestamp"], datetime):
-            entry["timestamp"] = entry["timestamp"].isoformat()
-    return history
-
-
-async def get_my_reviews(user_id: str) -> List[Dict]:
-    """Get reviews done by specific auditor"""
-    db = get_db()
-    pipeline = [
-        {"$match": {"audit_history.user_id": user_id}},
-        {"$unwind": "$audit_history"},
-        {"$match": {"audit_history.user_id": user_id}},
-        {"$sort": {"audit_history.timestamp": -1}},
-        {"$limit": 50}
-    ]
-    results = await db.extractions.aggregate(pipeline).to_list(length=50)
-    for r in results:
-        if "_id" in r:
-            r["id"] = str(r.pop("_id"))
-    return results
+        await db.audit_logs.insert_one(audit_entry.model_dump(by_alias=True))
+    except Exception as e:
+        logger.error("Audit logging failed: Execution error", error=str(e), event_type=event_type)
+        # TODO: Implement local buffer or retry queue if persistent failure persists
 
 
 async def get_audit_logs(
@@ -146,42 +62,33 @@ async def get_audit_logs(
     resource: str = None,
     start_date: datetime = None,
     end_date: datetime = None,
-    search: str = None
+    search: str = None,
+    event_types: Optional[List[str]] = None,
+    severity: Optional[str] = None
 ) -> Dict[str, Any]:
-    """Get system-wide audit logs (admin) with advanced filtering and pagination.
-    
-    Args:
-        limit: Maximum number of logs to return (default 50)
-        skip: Number of logs to skip for pagination (default 0)
-        role_filter: Filter by user role (clinician, admin, auditor)
-        user: Filter by username/email (partial match)
-        action: Filter by action type
-        resource: Filter by resource type (e.g., 'note', 'extraction', 'user')
-        start_date: Filter logs from this date onwards
-        end_date: Filter logs up to this date
-        search: Full-text search in action descriptions
-    
-    Returns:
-        Dict containing 'logs' (list of audit entries) and 'total' (count for pagination)
     """
-    db = get_db()
+    Authoritative implementation of audit log retrieval with advanced filtering.
+    Merges both legacy and new filtering capabilities.
+    """
+    db = await get_async_db()
+    if db is None:
+        return {"logs": [], "total": 0}
+
     query: Dict[str, Any] = {}
     
-    # Role filter
+    # Advanced Filtering
     if role_filter and role_filter != "all":
         query["role"] = role_filter
-    
-    # User filter (partial match, case-insensitive)
     if user:
         query["user"] = {"$regex": user, "$options": "i"}
-    
-    # Action filter
     if action:
         query["action"] = {"$regex": action, "$options": "i"}
-    
-    # Resource filter
     if resource:
         query["resource"] = resource
+    if severity:
+        query["severity"] = severity
+    if event_types:
+        query["event_type"] = {"$in": event_types}
     
     # Date range filter
     if start_date or end_date:
@@ -191,7 +98,7 @@ async def get_audit_logs(
         if end_date:
             query["timestamp"]["$lte"] = end_date
     
-    # Full-text search in details
+    # Full-text search
     if search:
         query["$or"] = [
             {"action": {"$regex": search, "$options": "i"}},
@@ -200,109 +107,161 @@ async def get_audit_logs(
             {"details.message": {"$regex": search, "$options": "i"}},
         ]
     
-    # Get total count for pagination
-    total = await db.audit_logs.count_documents(query)
-    
-    # Execute query with pagination and sorting
-    cursor = db.audit_logs.find(query).sort("timestamp", -1).skip(skip).limit(limit)
-    logs = await cursor.to_list(length=limit)
-    
-    # Convert ObjectId and datetimes
-    for log in logs:
-        if "_id" in log:
-            log["id"] = str(log.pop("_id"))
-        if "timestamp" in log and isinstance(log["timestamp"], datetime):
-            log["timestamp"] = log["timestamp"].isoformat()
-    
-    return {"logs": logs, "total": total}
+    try:
+        total = await db.audit_logs.count_documents(query)
+        cursor = db.audit_logs.find(query).sort("timestamp", -1).skip(skip).limit(limit)
+        logs = await cursor.to_list(length=limit)
+        
+        for log in logs:
+            if "_id" in log:
+                log["id"] = str(log.pop("_id"))
+            if "timestamp" in log and isinstance(log["timestamp"], datetime):
+                log["timestamp"] = log["timestamp"].isoformat()
+        
+        return {"logs": logs, "total": total}
+    except Exception as e:
+        logger.error("Failed to retrieve audit logs", error=str(e))
+        return {"logs": [], "total": 0}
 
 
-async def get_audit_log_stats(
-    start_date: datetime = None,
-    end_date: datetime = None
-) -> Dict[str, Any]:
-    """Get aggregated statistics for audit logs.
-    
-    Args:
-        start_date: Start date for statistics period
-        end_date: End date for statistics period
-    
-    Returns:
-        Dict containing aggregated statistics by role, action, and time
+async def generate_audit_export() -> str:
     """
-    db = get_db()
-    match_stage: Dict[str, Any] = {}
+    Authoritative implementation of CSV audit log export.
+    """
+    db = await get_async_db()
+    if db is None:
+        return "error,no database connection\n"
     
+    try:
+        cursor = db.audit_logs.find().sort("timestamp", -1)
+        logs = await cursor.to_list(length=10000)
+        
+        output = io.StringIO()
+        writer = csv.writer(output)
+        writer.writerow(["Timestamp", "User", "Role", "Action", "Resource", "Severity", "Details"])
+        
+        for log in logs:
+            writer.writerow([
+                log.get("timestamp").isoformat() if isinstance(log.get("timestamp"), datetime) else log.get("timestamp"),
+                log.get("user", log.get("user_email", "")),
+                log.get("role", ""),
+                log.get("action", log.get("event_type", "")),
+                log.get("resource", ""),
+                log.get("severity", "INFO"),
+                json.dumps(log.get("details", {}))
+            ])
+        
+        return output.getvalue()
+    except Exception as e:
+        logger.error("Failed to generate audit export", error=str(e))
+        return f"error,{str(e)}\n"
+
+
+async def get_audit_stats(start_date: datetime = None, end_date: datetime = None) -> Dict[str, Any]:
+    """Get aggregated statistics for audit logs."""
+    db = await get_async_db()
+    if db is None: return {}
+    
+    match_stage: Dict[str, Any] = {}
     if start_date or end_date:
         match_stage["timestamp"] = {}
-        if start_date:
-            match_stage["timestamp"]["$gte"] = start_date
-        if end_date:
-            match_stage["timestamp"]["$lte"] = end_date
+        if start_date: match_stage["timestamp"]["$gte"] = start_date
+        if end_date: match_stage["timestamp"]["$lte"] = end_date
     
-    # Role activity aggregation
-    role_pipeline = [
-        {"$match": match_stage} if match_stage else {"$match": {}},
-        {"$group": {"_id": "$role", "count": {"$sum": 1}}},
-        {"$sort": {"count": -1}}
-    ]
-    role_stats = await db.audit_logs.aggregate(role_pipeline).to_list(length=100)
-    
-    # Action type aggregation
-    action_pipeline = [
-        {"$match": match_stage} if match_stage else {"$match": {}},
-        {"$group": {"_id": "$action", "count": {"$sum": 1}}},
-        {"$sort": {"count": -1}},
-        {"$limit": 20}
-    ]
-    action_stats = await db.audit_logs.aggregate(action_pipeline).to_list(length=20)
-    
-    # Daily activity trend
-    daily_pipeline = [
-        {"$match": match_stage} if match_stage else {"$match": {}},
-        {
-            "$group": {
-                "_id": {
-                    "$dateToString": {"format": "%Y-%m-%d", "date": "$timestamp"}
-                },
-                "count": {"$sum": 1}
-            }
-        },
-        {"$sort": {"_id": -1}},
-        {"$limit": 30}
-    ]
-    daily_stats = await db.audit_logs.aggregate(daily_pipeline).to_list(length=30)
-    
-    # Total count
-    total_count = await db.audit_logs.count_documents(match_stage if match_stage else {})
-    
-    return {
-        "total": total_count,
-        "by_role": [{"role": r["_id"] or "unknown", "count": r["count"]} for r in role_stats],
-        "by_action": [{"action": a["_id"], "count": a["count"]} for a in action_stats],
-        "daily_trend": [{"date": d["_id"], "count": d["count"]} for d in daily_stats]
-    }
-async def generate_audit_export() -> str:
-    """Generate a CSV export of all audit logs."""
-    import csv
-    import io
-    import json
-    db = get_db()
-    cursor = db.audit_logs.find().sort("timestamp", -1)
-    logs = await cursor.to_list(length=10000)
-    
-    output = io.StringIO()
-    writer = csv.writer(output)
-    writer.writerow(["Timestamp", "User", "Role", "Action", "Resource", "Details"])
-    
-    for log in logs:
-        writer.writerow([
-            log.get("timestamp").isoformat() if isinstance(log.get("timestamp"), datetime) else log.get("timestamp"),
-            log.get("user"),
-            log.get("role"),
-            log.get("action"),
-            log.get("resource"),
-            json.dumps(log.get("details", {}))
-        ])
-    
-    return output.getvalue()
+    try:
+        # Role activity
+        role_pipeline = [{"$match": match_stage}, {"$group": {"_id": "$role", "count": {"$sum": 1}}}, {"$sort": {"count": -1}}]
+        role_stats = await db.audit_logs.aggregate(role_pipeline).to_list(length=100)
+        
+        # Action type
+        action_pipeline = [{"$match": match_stage}, {"$group": {"_id": "$action", "count": {"$sum": 1}}}, {"$sort": {"count": -1}}, {"$limit": 20}]
+        action_stats = await db.audit_logs.aggregate(action_pipeline).to_list(length=20)
+        
+        # Daily activity
+        daily_pipeline = [
+            {"$match": match_stage},
+            {"$group": {"_id": {"$dateToString": {"format": "%Y-%m-%d", "date": "$timestamp"}}, "count": {"$sum": 1}}},
+            {"$sort": {"_id": -1}}, {"$limit": 30}
+        ]
+        daily_stats = await db.audit_logs.aggregate(daily_pipeline).to_list(length=30)
+        
+        total_count = await db.audit_logs.count_documents(match_stage)
+        
+        return {
+            "total": total_count,
+            "by_role": [{"role": r["_id"] or "unknown", "count": r["count"]} for r in role_stats],
+            "by_action": [{"action": a["_id"], "count": a["count"]} for a in action_stats],
+            "daily_trend": [{"date": d["_id"], "count": d["count"]} for d in daily_stats]
+        }
+    except Exception as e:
+        logger.error("Failed to get audit stats", error=str(e))
+        return {}
+
+
+async def review_extraction(extraction_id: str, action: str, corrections: Optional[Dict[str, str]] = None, user_id: str = None) -> Dict[str, Any]:
+    """Process audit review for clinical extractions."""
+    from bson import ObjectId
+    db = await get_async_db()
+    if db is None: return {"success": False, "error": "DB Unavailable"}
+
+    try:
+        query = {"_id": ObjectId(extraction_id)} if ObjectId.is_valid(extraction_id) else {"_id": extraction_id}
+        extraction = await db.extractions.find_one(query)
+        if not extraction: raise ValueError("Extraction not found")
+
+        timestamp = datetime.now(timezone.utc)
+        audit_entry = {"user_id": user_id, "action": action, "timestamp": timestamp, "corrections": corrections or {}}
+        new_status = "approved" if action == "approve" else "rejected" if action == "reject" else "edited"
+
+        update_doc = {"$set": {"audit_status": new_status, "updated_at": timestamp}, "$push": {"audit_history": audit_entry}}
+        if corrections: update_doc["$set"]["user_corrections"] = corrections
+
+        result = await db.extractions.update_one(query, update_doc)
+        return {"success": True, "action": action, "extraction_id": extraction_id}
+    except Exception as e:
+        logger.error("Failed to review extraction", error=str(e), extraction_id=extraction_id)
+        return {"success": False, "error": str(e)}
+
+# Re-alias for backward compatibility
+get_audit_log_stats = get_audit_stats
+
+async def get_extraction_reviews(extraction_id: str) -> List[Dict[str, Any]]:
+    """Get the full review history for a specific extraction."""
+    from bson import ObjectId
+    db = await get_async_db()
+    if db is None: return []
+
+    try:
+        query = {"_id": ObjectId(extraction_id)} if ObjectId.is_valid(extraction_id) else {"_id": extraction_id}
+        extraction = await db.extractions.find_one(query)
+        return extraction.get("audit_history", []) if extraction else []
+    except Exception as e:
+        logger.error("Failed to get extraction reviews", error=str(e), extraction_id=extraction_id)
+        return []
+
+async def get_my_reviews(user_id: str) -> List[Dict[str, Any]]:
+    """Get the reviews submitted by the current auditor (or admin)."""
+    db = await get_async_db()
+    if db is None: return []
+
+    try:
+        # Search for extractions where the user is in the audit history
+        cursor = db.extractions.find({"audit_history.user_id": user_id}).sort("updated_at", -1)
+        return await cursor.to_list(length=100)
+    except Exception as e:
+        logger.error("Failed to get user reviews", error=str(e), user_id=user_id)
+        return []
+
+async def get_pending_reviews(limit: int = 20, skip: int = 0) -> List[Dict[str, Any]]:
+    """List extractions pending auditor review (status=SUBMITTED)."""
+    from models.extraction import WorkflowStatus
+    db = await get_async_db()
+    if db is None: return []
+
+    try:
+        # Extractions in SUBMITTED state are ready for review
+        cursor = db.extractions.find({"audit_status": WorkflowStatus.SUBMITTED}).sort("created_at", -1).skip(skip).limit(limit)
+        return await cursor.to_list(length=limit)
+    except Exception as e:
+        logger.error("Failed to get pending reviews", error=str(e))
+        return []

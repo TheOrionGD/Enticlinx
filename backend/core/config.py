@@ -20,47 +20,28 @@ class Settings(BaseSettings):
 
     # ── Gemini AI ──────────────────────────────────────────────────────────────
     GEMINI_API_KEY: str = ""
-    GEMINI_MODEL: str = "gemini-flash-lite-latest"
-    GEMINI_FALLBACK_MODEL: str = "gemini-flash-lite-latest"
+    GEMINI_MODEL: str = "gemini-1.5-flash-latest"
+    GEMINI_FALLBACK_MODEL: str = "gemini-1.5-flash-latest"
+
+    # ── Groq AI ───────────────────────────────────────────────────────────────
+    GROQ_API_KEY: str = ""
+    GROQ_MODEL: str = "llama3-70b-8192"
 
     # ── Redis ──────────────────────────────────────────────────────────────────
-    REDIS_HOST: str = "redis"
+    REDIS_HOST: str = "localhost"
     REDIS_PORT: int = 6379
     REDIS_PASSWORD: str = ""
     REDIS_URI: str = ""
 
-    # ── Firebase Admin ─────────────────────────────────────────────────────────
-    FIREBASE_CLIENT_EMAIL: str = ""
-    FIREBASE_PRIVATE_KEY: str = ""
-    GOOGLE_APPLICATION_CREDENTIALS: str = "./serviceAccountKey.json"
-
-    # ── Firebase Config ────────────────────────────────────────────────────────
-    FIREBASE_PROJECT_ID: str = ""
-    FIREBASE_API_KEY: str = ""
-    FIREBASE_AUTH_DOMAIN: str = ""
-    FIREBASE_STORAGE_BUCKET: str = ""
-    FIREBASE_MESSAGING_SENDER_ID: str = ""
-    FIREBASE_APP_ID: str = ""
-
     # ── Backend Config ─────────────────────────────────────────────────────────
-    PORT: int = 8000
+    PORT: int = 6789
     NODE_ENV: str = "development"
-    ALLOWED_ORIGINS: str = "http://localhost:5173,http://localhost:3000"
-
-    # ── JWT ────────────────────────────────────────────────────────────────────
-    JWT_SECRET: str = ""
+    ALLOWED_ORIGINS: str = "http://localhost:4567,http://127.0.0.1:4567"
 
     # ──────────────────────────────────────────────────────────────────────────
     # Field Validators - Fail fast for critical configs
     # ──────────────────────────────────────────────────────────────────────────
 
-    @field_validator("JWT_SECRET", mode="before")
-    @classmethod
-    def validate_jwt_secret(cls, v: str) -> str:
-        """JWT_SECRET cannot be empty - fail fast at startup."""
-        if v is None or (isinstance(v, str) and not v.strip()):
-            raise ValueError("JWT_SECRET cannot be empty. Set VITE_JWT_SECRET environment variable.")
-        return v
 
     @field_validator("GEMINI_API_KEY", mode="before")
     @classmethod
@@ -75,7 +56,7 @@ class Settings(BaseSettings):
     ML_SERVICE_API_KEY: str = ""
 
     # ── Frontend ───────────────────────────────────────────────────────────────
-    API_URL: str = "http://localhost:8000/api"
+    API_URL: str = "http://localhost:6789/api/v1"
 
     # ── Internal ───────────────────────────────────────────────────────────────
     API_PREFIX: str = "/api/v1"
@@ -96,9 +77,6 @@ class Settings(BaseSettings):
         if not self.MONGODB_URI:
             raise ValueError("MONGODB_URI is required")
 
-        if not self.JWT_SECRET:
-            raise ValueError("JWT_SECRET is required")
-
         # Build Redis URI with password
         if not self.REDIS_URI:
             if self.REDIS_PASSWORD:
@@ -112,10 +90,6 @@ class Settings(BaseSettings):
                 raise RuntimeError("Missing required environment variable: GEMINI_API_KEY")
             if not self.REDIS_PASSWORD:
                 raise RuntimeError("Missing required environment variable: REDIS_PASSWORD")
-            if not self.FIREBASE_PROJECT_ID:
-                raise RuntimeError("Missing required environment variable: FIREBASE_PROJECT_ID")
-            if not self.JWT_SECRET:
-                raise RuntimeError("Missing required environment variable: JWT_SECRET")
             # Grafana password validation for consistency with other secrets
             if not getattr(self, 'GRAFANA_PASSWORD', None):
                 raise RuntimeError("Missing required environment variable: GRAFANA_PASSWORD")
@@ -139,10 +113,6 @@ class Settings(BaseSettings):
     def CORS_ORIGINS(self) -> list[str]:
         return [o.strip() for o in self.ALLOWED_ORIGINS.split(",") if o.strip()]
 
-    @computed_field  # type: ignore
-    @property
-    def FIREBASE_PRIVATE_KEY_PARSED(self) -> str:
-        return self.FIREBASE_PRIVATE_KEY.replace("\\n", "\n")
 
     @computed_field  # type: ignore
     @property

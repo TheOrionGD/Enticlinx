@@ -4,27 +4,51 @@ Clinical entity extraction endpoints with standardized response format.
 """
 
 from fastapi import APIRouter, Body, Depends, HTTPException
-from middleware.auth_middleware import require_role
+from middleware.auth_middleware import require_permission, require_authenticated
 from core.roles import Role
 from core.response import success_response, error_response
-from models.extraction import ExtractionRequest
+from models.extraction import ExtractionRequest, WorkflowStatus
 import services.extraction_service as extraction_service
 from services.note_service import get_note_by_id
 from services.rate_limiter_service import check_rate_limit
+import structlog
+
+logger = structlog.get_logger()
 
 router = APIRouter(tags=["Extraction"])
 
 
 @router.post("")
+@router.post("/")
 async def extract(
     request: ExtractionRequest,
-    user: dict = Depends(require_role(Role.CLINICIAN))
+    user: dict = Depends(require_permission("notes.submit"))
 ):
     """
     Trigger clinical entity extraction for a note.
-    
-    Returns a job_id for tracking extraction progress.
     """
+    # ROUTE VALIDATION: Reject invalid path parameters
+    if request.note_id is not None:
+        # Check for undefined/null/invalid IDs
+        if request.note_id == "undefined" or request.note_id == "null" or not request.note_id.strip():
+            logger.warning("Invalid note_id parameter", note_id=request.note_id)
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid note_id parameter: cannot be undefined, null, or empty"
+            )
+        
+        # Validate ObjectId format if it's supposed to be MongoDB ObjectId
+        try:
+            from bson import ObjectId
+            ObjectId(request.note_id)
+        except Exception:
+            logger.warning("Invalid ObjectId format", note_id=request.note_id)
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid note_id format: must be valid ObjectId"
+            )
+
+    logger.info("Extraction endpoint reached", note_id=request.note_id, user=user.get("email"))
     user_email = user.get("email", "unknown")
 
     # Rate limit check
@@ -37,32 +61,40 @@ async def extract(
             detail=f"Rate limit exceeded. {current_count}/10 requests per minute. Try again after {reset_timestamp}."
         )
 
-    # Use note_text directly if provided
-    note_content = request.note_text if request.note_text else None
-    if not note_content:
+    if request.note_id:
+        # If note_id is provided, it MUST exist in the DB.
         note = await get_note_by_id(request.note_id)
         if not note:
+            logger.warning("Extraction failed: Note not found", note_id=request.note_id)
             raise HTTPException(
                 status_code=404,
                 detail="Note not found"
             )
-        note_content = note["content"]
+        # Use DB content.
+        note_content = note.get("content")
+    else:
+        # Only use provided text if no note_id was specified.
+        note_content = request.note_text
+
+    if not note_content:
+        raise HTTPException(
+            status_code=400,
+            detail="Either note_id or note_text must be provided"
+        )
 
     try:
+        logger.info("Triggering extraction service", note_id=request.note_id)
         result = await extraction_service.trigger_extraction_async(
             request.note_id,
             note_content,
             user_email
         )
         
-        # Handle service-level errors returned as dict (e.g., broker failure)
-        # Return 200 with success: False to allow graceful degradation
         if isinstance(result, dict) and not result.get("success", True):
             return error_response(
                 error=result.get("error", result.get("message", "Extraction failed"))
             )
         
-        # Standardize response format
         return success_response(
             data={
                 "job_id": result.get("job_id"),
@@ -74,11 +106,6 @@ async def extract(
         
     except HTTPException:
         raise
-    except ValueError as e:
-        raise HTTPException(
-            status_code=422,
-            detail=str(e)
-        )
     except Exception as e:
         raise HTTPException(
             status_code=422,
@@ -89,58 +116,44 @@ async def extract(
 @router.get("/{extraction_id}")
 async def get_extraction(
     extraction_id: str,
-    user: dict = Depends(require_role(Role.CLINICIAN))
+    user: dict = Depends(require_permission("results.view"))
 ):
     """
     Get extraction result by ID.
+    
+    Required permission: 'results.view' (DOCTOR, NURSE, AUDITOR, ADMIN)
     """
     extraction = await extraction_service.get_extraction_by_id(extraction_id)
     if not extraction:
-        raise HTTPException(
-            status_code=404,
-            detail="Extraction not found"
-        )
+        raise HTTPException(status_code=404, detail="Extraction not found")
     
-    return success_response(
-        data=extraction,
-        message="Extraction retrieved"
-    )
+    return success_response(data=extraction, message="Extraction retrieved")
 
 
 @router.get("/job/{job_id}")
 async def get_extraction_by_job(
     job_id: str,
-    user: dict = Depends(require_role(Role.CLINICIAN))
+    user: dict = Depends(require_permission("results.view"))
 ):
-    """
-    Get extraction result by job ID.
-    """
+    """Get extraction result by job ID."""
     extraction = await extraction_service.get_extraction_by_job_id(job_id)
     if not extraction:
-        raise HTTPException(
-            status_code=404,
-            detail="Extraction not found for this job"
-        )
+        raise HTTPException(status_code=404, detail="Extraction not found for this job")
     
-    return success_response(
-        data=extraction,
-        message="Extraction retrieved"
-    )
+    return success_response(data=extraction, message="Extraction retrieved")
+
+
 @router.post("/{extraction_id}/review")
 async def review_extraction_entity(
     extraction_id: str,
     review_data: dict = Body(..., example={"action": "approve", "entityIndex": 0}),
-    user: dict = Depends(require_role([Role.CLINICIAN, Role.AUDITOR]))
+    user: dict = Depends(require_permission("entity.review"))
 ):
     """
     Submit a review decision for a specific extracted entity.
+    
+    Required permission: 'entity.review' (NURSE, ADMIN)
     """
-    # If clinician, verify ownership
-    if user["role"] == Role.CLINICIAN:
-        extraction = await extraction_service.get_extraction_by_id(extraction_id)
-        if not extraction or extraction.get("user_id") != str(user["_id"]):
-             raise HTTPException(status_code=403, detail="Not authorized to review this extraction")
-
     action = review_data.get("action")
     entity_index = review_data.get("entityIndex")
     
@@ -150,14 +163,32 @@ async def review_extraction_entity(
     if entity_index is None or not isinstance(entity_index, int):
         raise HTTPException(status_code=400, detail="entityIndex is required and must be an integer")
         
-    user_email = user.get("email", "unknown")
-    result = await extraction_service.review_entity(extraction_id, entity_index, action, user_email)
+    result = await extraction_service.review_entity(extraction_id, entity_index, action, user)
     
     if not result.get("success"):
-        raise HTTPException(status_code=404, detail=result.get("error"))
+        raise HTTPException(status_code=403 if "Insufficient" in result.get("error", "") else 404, detail=result.get("error"))
         
     return success_response(data=result, message="Entity review recorded")
 
 
-# Import Body for review data
-from fastapi import Body
+@router.post("/{extraction_id}/transition")
+async def transition_extraction(
+    extraction_id: str,
+    transition_data: dict = Body(..., example={"next_status": WorkflowStatus.REVIEWED}),
+    user: dict = Depends(require_authenticated())
+):
+    """
+    Transition extraction through the workflow.
+    Ownership is enforced within the service layer.
+    """
+    next_status = transition_data.get("next_status")
+    if not next_status:
+        raise HTTPException(status_code=400, detail="next_status is required")
+        
+    result = await extraction_service.transition_workflow(extraction_id, next_status, user)
+    
+    if not result.get("success"):
+        status_code = 403 if "Ownership" in result.get("error", "") else 400
+        raise HTTPException(status_code=status_code, detail=result.get("error"))
+        
+    return success_response(data=result, message="Workflow transitioned successfully")

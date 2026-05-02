@@ -3,22 +3,22 @@ import { motion } from 'motion/react';
 
 const testimonials = [
   {
-    quote: "Reduced documentation time by 73%. Our clinicians can now focus on patient care rather than data entry.",
-    author: "Dr. Sarah Chen",
-    title: "Chief Medical Officer, Regional Health System",
-    company: "500+ Beds"
+    quote: "The HAN-based extraction is significantly more accurate than our previous LLM-based solutions for clinical coding.",
+    author: "Dr. Gangash",
+    title: "Senior Clinical Physician",
+    company: "Lead Doctor"
   },
   {
-    quote: "ICD-11 mapping accuracy is unmatched. Finally, billing and compliance in one workflow.",
-    author: "Mark Rivera",
-    title: "VP Clinical Operations",
-    company: "Multi-Site Network"
+    quote: "ICD-11 semantic mapping has cut our audit review time in half. The precision engine is a game changer for compliance.",
+    author: "Devicharan",
+    title: "Clinical Data Auditor",
+    company: "Audit Lead"
   },
   {
-    quote: "Scales effortlessly during peak hours. Zero dropped requests, perfect for our volume.",
-    author: "Priya Patel, MD",
-    title: "Head of Cardiology",
-    company: "Tertiary Care Center"
+    quote: "Native MongoDB session isolation and RBAC provide the enterprise-grade security we require for patient data.",
+    author: "Godfrey T R",
+    title: "System Administrator",
+    company: "EntityEase Core"
   },
 ];
 

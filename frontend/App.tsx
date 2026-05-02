@@ -1,14 +1,15 @@
+import { useEffect } from 'react';
 import AppRouter from './src/router';
-import { ToastContainer } from './src/components/ui/Toast';
-import { useToastStore } from './src/store/toastStore';
+import { useConstantsStore } from './src/store/constantsStore';
 
 export default function App() {
-  const { toasts, removeToast } = useToastStore();
+  const { fetchConstants } = useConstantsStore();
+
+  useEffect(() => {
+    fetchConstants();
+  }, [fetchConstants]);
 
   return (
-    <>
-      <AppRouter />
-      <ToastContainer toasts={toasts} onRemove={removeToast} />
-    </>
+    <AppRouter />
   );
 }

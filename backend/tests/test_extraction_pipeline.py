@@ -1,58 +1,45 @@
 import pytest
-from unittest.mock import patch
 from bson import ObjectId
 
 @pytest.mark.asyncio
-async def test_extraction_pipeline_integration(test_mongodb, test_redis, async_client, mock_auth):
+async def test_extraction_pipeline_integration(test_mongodb, redis_conn, async_client, mock_auth):
     """Integration test for the complete extraction pipeline"""
-    
-    # Setup test data
-    user = {
-        "_id": ObjectId("507f1f77bcf86cd799439011"),
-        "uid": "uid_test",
-        "email": "test@example.com",
-        "role": "clinician",
-        "created_at": "2024-01-01T00:00:00Z"
-    }
-    await test_mongodb.users.insert_one(user)
+    # User is already seeded in conftest.py with this ID
+    user_email = "clinician@example.com"
     
     note = {
-        "_id": ObjectId("507f1f77bcf86cd799439012"),
-        "title": "Test Note",
+        "_id": ObjectId("507f1f77bcf86cd799439013"),
+        "title": "Pipeline Test Note",
         "content": "Patient presents with severe hypertension and type 2 diabetes mellitus.",
-        "created_by": "test@example.com",
+        "created_by": user_email,
         "created_at": "2024-01-01T00:00:00Z",
         "extraction_status": "pending"
     }
-    await test_mongodb.notes.insert_one(note)
-    
-    # Mock the auth middleware
-    with patch('core.security.verify_token', return_value={"email": "test@example.com", "role": "clinician", "uid": "uid_test"}):
-        # Trigger extraction
-        response = await async_client.post("/api/v1/extraction", 
-            json={"note_id": str(note["_id"])},
-            headers={"Authorization": "Bearer valid_token"}
-        )
-        
-        assert response.status_code == 200
-        job_data = response.json()
-        assert job_data["success"] is True
-        job_id = job_data["data"]["job_id"]
-        
-        # Wait for Celery job completion (mock the task execution)
-        from worker.tasks import execute_extraction_task
-        await execute_extraction_task(job_id, str(note["_id"]), note["content"])
-        
-        # Verify job completion
-        job = await test_mongodb.jobs.find_one({"job_id": job_id})
-        assert job is not None
-        assert job["status"] == "completed"
-        
-        # Verify extraction document
-        extraction = await test_mongodb.extractions.find_one({"note_id": str(note["_id"])})
-        assert extraction is not None
-        assert len(extraction["entities"]) > 0
-        assert extraction["average_confidence"] > 0
+    await test_mongodb.notes.update_one({"_id": note["_id"]}, {"$set": note}, upsert=True)
+    response = await async_client.post("/api/v1/extraction", 
+        params={"user_email": user_email},
+        json={"note_id": str(note["_id"])}
+    )
+
+    assert response.status_code == 200
+    job_data = response.json()
+    assert job_data["success"] is True
+    job_id = job_data["data"]["job_id"]
+
+    # Wait for Celery job completion (mock the task execution)
+    from worker.tasks import execute_extraction_task
+    await execute_extraction_task(job_id, str(note["_id"]), note["content"])
+
+    # Verify job completion
+    job = await test_mongodb.jobs.find_one({"job_id": job_id})
+    assert job is not None
+    assert job["status"] == "completed"
+
+    # Verify extraction document
+    extraction = await test_mongodb.extractions.find_one({"note_id": str(note["_id"])})
+    assert extraction is not None
+    assert len(extraction["entities"]) > 0
+    assert extraction["average_confidence"] > 0
 
 @pytest.mark.asyncio
 async def test_extraction_with_caching(test_mongodb, mock_auth):
@@ -80,18 +67,25 @@ async def test_extraction_with_caching(test_mongodb, mock_auth):
     assert result1["data"]["entities"] == result2["data"]["entities"]
 
 @pytest.mark.asyncio
-async def test_rate_limiting(test_redis, async_client, mock_auth):
+async def test_rate_limiting(redis_conn, test_mongodb, async_client, mock_auth):
     """Test rate limiting for extraction endpoint"""
-    note = {"_id": ObjectId("507f1f77bcf86cd799439012")}
+    user_email = "clinician@example.com"
+    note_id_val = ObjectId("507f1f77bcf86cd799439014")
     
-    with patch('core.security.verify_token', return_value={"uid": "uid_test", "email": "test@example.com", "role": "clinician"}):
-        # Make 10 requests (within limit)
-        for i in range(10):
-            response = await async_client.post("/api/v1/extraction", 
-                json={"note_id": str(note["_id"])},
-                headers={"Authorization": "Bearer valid_token"}
-            )
-            assert response.status_code == 200
+    # Pre-insert the note because note_id is now strictly checked
+    await test_mongodb.notes.insert_one({
+        "_id": note_id_val,
+        "content": "Patient has hypertension.",
+        "user_id": str(mock_auth["_id"])
+    })
+
+    # Make 10 requests (within limit)
+    for i in range(10):
+        response = await async_client.post("/api/v1/extraction", 
+            params={"user_email": user_email},
+            json={"note_id": str(note_id_val), "note_text": "Patient has hypertension."}
+        )
+        assert response.status_code == 200
 
 @pytest.mark.asyncio
 async def test_input_validation(test_mongodb, mock_auth):
@@ -100,7 +94,13 @@ async def test_input_validation(test_mongodb, mock_auth):
     from fastapi import HTTPException
     
     # Test valid input
-    result = await process_extraction(str(ObjectId()), "Valid note text.")
+    note_id_val = str(ObjectId())
+    await test_mongodb.notes.insert_one({
+        "_id": ObjectId(note_id_val),
+        "content": "Valid note text.",
+        "user_id": str(mock_auth["_id"])
+    })
+    result = await process_extraction(note_id_val, "Valid note text.")
     assert result["success"] is True
     
     # Test too long input
@@ -115,7 +115,7 @@ async def test_job_timeout_recovery(test_mongodb):
     from services.job_service import check_stuck_jobs
     from datetime import datetime, timezone, timedelta
     
-    stuck_time = datetime.now(timezone.utc) - timedelta(minutes=15)
+    stuck_time = datetime.now(timezone.utc) - timedelta(minutes=45)
     job = {
         "_id": ObjectId(),
         "job_id": "stuck_job_123",

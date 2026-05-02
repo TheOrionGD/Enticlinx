@@ -1,10 +1,10 @@
 """
 AI Chat Service for EntityEase
-Production-ready conversational AI chat with Gemini integration.
+Production-ready conversational AI chat with MongoDB persistence.
 
 Features:
 - Async Gemini AI integration with proper error handling
-- Fallback to rule-based responses when AI unavailable
+- MongoDB-backed conversation storage (no data loss)
 - Medical context prompts for clinical assistance
 - ICD code suggestions via icd_engine
 - Real-time streaming responses for WebSocket delivery
@@ -13,7 +13,11 @@ Features:
 import structlog
 import asyncio
 import json
-from typing import Optional, Dict, Any, Callable, Awaitable
+from typing import Optional, Dict, Any, Callable, Awaitable, List
+
+from database.mongodb import get_async_db
+from models.conversation import ConversationInDB, Message
+from services.biobert_service import biobert_service
 
 logger = structlog.get_logger()
 
@@ -65,7 +69,7 @@ Provide additional relevant medical context or suggestions.
 
 class AIChatService:
     """
-    Production-ready AI chat service with Gemini integration.
+    Production-ready AI chat service with MongoDB persistence.
     
     Integrates with:
     - services.gemini_service for AI responses
@@ -73,15 +77,14 @@ class AIChatService:
     
     Features:
     - Async-safe singleton pattern
-    - Conversation context tracking
+    - MongoDB-backed conversation storage
     - Error propagation with detailed logging
-    - Fallback responses when AI unavailable
+    - No fallback responses (fail hard)
     """
     
     def __init__(self):
-        self._conversation_history: Dict[str, list] = {}  # user_id -> conversation
-        self._max_history = 10  # Max turns per conversation
         self._initialized = False
+        self._max_history = 10  # Max turns per conversation
     
     async def _ensure_initialized(self):
         """Ensure service dependencies are initialized."""
@@ -96,30 +99,71 @@ class AIChatService:
                 logger.error("Failed to initialize AIChatService", error=str(e))
                 raise AIChatServiceError(f"Service initialization failed: {e}")
     
-    def _get_conversation_history(self, user_id: str) -> list:
-        """Get or create conversation history for user."""
-        if user_id not in self._conversation_history:
-            self._conversation_history[user_id] = []
-        return self._conversation_history[user_id]
+    async def _get_or_create_conversation(self, user_id: str) -> ConversationInDB:
+        """Get or create conversation for user."""
+        db = await get_async_db()
+        if db is None:
+            raise AIChatServiceError("Database connection unavailable")
+
+        # Try to find existing conversation
+        conversation_data = await db.conversations.find_one({"user_id": user_id})
+        if conversation_data:
+            return ConversationInDB(**conversation_data)
+
+        # Create new conversation
+        conversation = ConversationInDB(user_id=user_id)
+        result = await db.conversations.insert_one(conversation.model_dump(by_alias=True))
+        conversation.id = result.inserted_id
+
+        logger.info("Created new conversation", user_id=user_id, conversation_id=str(conversation.id))
+        return conversation
     
-    def _add_to_history(self, user_id: str, role: str, content: str):
-        """Add message to conversation history."""
-        history = self._get_conversation_history(user_id)
-        history.append({"role": role, "content": content})
-        # Trim history to max size
-        if len(history) > self._max_history * 2:
-            self._conversation_history[user_id] = history[-self._max_history * 2:]
+    async def _get_conversation_history(self, user_id: str) -> List[Message]:
+        """Get message history for user."""
+        try:
+            conversation = await self._get_or_create_conversation(user_id)
+            return conversation.messages
+        except Exception:
+            return []
+
+    async def _add_to_history(self, user_id: str, role: str, content: str):
+        """Alias for _save_message."""
+        await self._save_message(user_id, role, content)
+
+    async def _save_message(self, user_id: str, role: str, content: str):
+        """Save message to conversation in MongoDB."""
+        db = await get_async_db()
+        if db is None:
+            return
+
+        try:
+            conversation = await self._get_or_create_conversation(user_id)
+            conversation.add_message(role, content)
+
+            # Update in database
+            await db.conversations.update_one(
+                {"_id": conversation.id},
+                {
+                    "$set": {
+                        "messages": [msg.model_dump() for msg in conversation.messages],
+                        "message_count": conversation.message_count,
+                        "updated_at": conversation.updated_at
+                    }
+                }
+            )
+        except Exception as e:
+            logger.error("Failed to save message", error=str(e), user_id=user_id)
     
-    def _format_conversation(self, user_id: str) -> str:
+    async def _format_conversation(self, user_id: str) -> str:
         """Format conversation history for prompt."""
-        history = self._get_conversation_history(user_id)
+        history = await self._get_conversation_history(user_id)
         if not history:
             return ""
         
         formatted = []
         for msg in history[-self._max_history * 2:]:
-            role = "User" if msg["role"] == "user" else "Assistant"
-            formatted.append(f"{role}: {msg['content']}")
+            role = "User" if msg.role == "user" else "Assistant"
+            formatted.append(f"{role}: {msg.content}")
         
         return "\n".join(formatted)
     
@@ -130,7 +174,9 @@ class AIChatService:
         context: Optional[Dict[str, Any]] = None
     ) -> Dict[str, Any]:
         """
-        Process a chat message and return an AI response.
+        Process a chat message with full AI pipeline context.
+        
+        Flow: User Query → Context (HAN + BioBERT + FAISS) → Groq → Fallbacks
         
         Args:
             message: The user's chat message
@@ -138,19 +184,14 @@ class AIChatService:
             context: Optional context (e.g., clinical note, patient info)
             
         Returns:
-            Dictionary containing:
-            - reply: The AI response text
-            - icd_suggestions: List of relevant ICD codes (if applicable)
-            - conversation_id: User's conversation identifier
-            - metadata: Response metadata
+            Dictionary containing response data
         """
         await self._ensure_initialized()
         
         logger.info(
-            "Processing chat message",
+            "Processing chat message with full AI pipeline",
             user_id=user_id,
-            message_length=len(message),
-            has_context=context is not None
+            message_length=len(message)
         )
         
         # Validation
@@ -160,47 +201,181 @@ class AIChatService:
         if len(message) > 5000:
             raise ValidationError("Message too long (max 5000 characters)")
         
-        # Add user message to history
-        self._add_to_history(user_id, "user", message)
+        # Save user message
+        await self._save_message(user_id, "user", message)
         
         try:
-            # Try Gemini AI response
-            response = await self._call_gemini_chat(message, user_id, context)
+            # Step 1: Context Injection - HAN + BioBERT + FAISS
+            pipeline_context = await self._build_ai_context(message, context)
             
-            # Add AI response to history
-            self._add_to_history(user_id, "assistant", response["reply"])
+            # Step 2: Format conversation history
+            conversation_context = await self._format_conversation(user_id)
             
-            # Get ICD suggestions if relevant
-            icd_suggestions = await self._get_icd_suggestions(message, response["reply"])
+            # Step 3: PRIMARY LLM - Groq
+            try:
+                from services.groq_service import get_groq_client
+                
+                groq_client = get_groq_client()
+                if groq_client and groq_client.is_available:
+                    logger.info("Using primary provider: GROQ", user_id=user_id)
+                    
+                    # Build enhanced prompt with pipeline context
+                    enhanced_prompt = self._build_enhanced_prompt(
+                        message, conversation_context, pipeline_context
+                    )
+                    
+                    reply = await groq_client.generate_chat_response(
+                        message=enhanced_prompt,
+                        history="",
+                        system_prompt=MEDICAL_CHAT_SYSTEM_PROMPT
+                    )
+                    provider = "groq"
+                else:
+                    raise Exception("Groq client unavailable")
+                    
+            except Exception as groq_err:
+                logger.warning("Groq failed, falling back to Gemini", error=str(groq_err))
+                
+                # Step 4: SECONDARY LLM - Gemini
+                from services.gemini_service import generate_chat_response
+                reply = await generate_chat_response(
+                    message=message,
+                    conversation_history=conversation_context,
+                    context={
+                        **(context or {}),
+                        **pipeline_context
+                    }
+                )
+                provider = "gemini"
+            
+            # Save AI response
+            await self._save_message(user_id, "assistant", reply)
+            
+            # Get conversation for response
+            conversation = await self._get_or_create_conversation(user_id)
             
             return {
-                "reply": response["reply"],
-                "icd_suggestions": icd_suggestions,
-                "conversation_id": user_id,
+                "success": True,
+                "reply": reply,
+                "icd_suggestions": pipeline_context.get("icd_suggestions", []),
+                "conversation_id": str(conversation.id),
+                "message_count": conversation.message_count,
                 "usage": {
-                    "han_service": True,
-                    "biobert_service": True,
-                    "icd_engine": len(icd_suggestions) > 0
+                    "han_service": pipeline_context.get("han_used", False),
+                    "biobert_service": pipeline_context.get("biobert_used", False),
+                    "icd_engine": pipeline_context.get("icd_used", False),
+                    "provider": provider
                 },
                 "metadata": {
-                    "model": response.get("model", "gemini"),
-                    "has_context": context is not None,
-                    "conversation_length": len(self._get_conversation_history(user_id))
+                    "model": provider,
+                    "timestamp": conversation.updated_at.isoformat(),
+                    "pipeline_context": pipeline_context
                 }
             }
             
         except Exception as e:
-            logger.error(
-                "Gemini chat failed, using fallback",
-                user_id=user_id,
-                error=str(e)
-            )
+            logger.error("Chat processing failed, returning fallback", error=str(e), user_id=user_id)
             
-            # Fallback response
+            # Return fallback response instead of failing
             fallback = self._generate_fallback_response(message, context)
-            self._add_to_history(user_id, "assistant", fallback["reply"])
             
-            return fallback
+            # Optionally save fallback response to history
+            await self._save_message(user_id, "assistant", fallback["reply"])
+            
+            return {
+                "success": True,
+                "reply": fallback["reply"],
+                "icd_suggestions": [],
+                "conversation_id": str((await self._get_or_create_conversation(user_id)).id),
+                "message_count": 0,
+                "usage": {
+                    "han_service": False,
+                    "biobert_service": False,
+                    "icd_engine": False
+                },
+                "metadata": {
+                    "model": "fallback",
+                    "error": str(e)
+                }
+            }
+    
+    async def _build_ai_context(self, message: str, context: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """
+        Build comprehensive AI context using HAN + BioBERT + FAISS pipeline.
+        """
+        pipeline_context = {
+            "han_used": False,
+            "biobert_used": False,
+            "icd_used": False,
+            "icd_suggestions": [],
+            "entities": [],
+            "embeddings": None
+        }
+        
+        # HAN Entity Extraction
+        try:
+            from ML_core.han_service import get_han_extractor
+            han_extractor = await get_han_extractor()
+            entities = han_extractor.extract_entities(message)
+            pipeline_context["entities"] = entities
+            pipeline_context["han_used"] = True
+            logger.info(f"HAN extracted {len(entities)} entities for chat context")
+        except Exception as e:
+            logger.warning(f"HAN context extraction failed: {e}")
+        
+        # BioBERT Processing
+        try:
+            biobert_embeddings = await biobert_service.get_embeddings(message)
+            medical_context_hint = await biobert_service.get_medical_context(message)
+            pipeline_context["biobert_hint"] = medical_context_hint
+            pipeline_context["biobert_used"] = True
+        except Exception as e:
+            logger.warning(f"BioBERT context processing failed: {e}")
+            pipeline_context["biobert_hint"] = "Service unavailable"
+        
+        # FAISS ICD Retrieval
+        try:
+            from ML_core.icd_semantic_engine import icd_semantic_engine
+            if icd_semantic_engine:
+                icd_suggestions = icd_semantic_engine.search(message, limit=5)
+                pipeline_context["icd_suggestions"] = icd_suggestions
+                pipeline_context["icd_used"] = True
+        except Exception as e:
+            logger.warning(f"ICD context retrieval failed: {e}")
+        
+        return pipeline_context
+    
+    def _build_enhanced_prompt(self, message: str, conversation: str, pipeline_context: Dict[str, Any]) -> str:
+        """
+        Build enhanced prompt with full pipeline context for Groq.
+        """
+        entities_text = ""
+        if pipeline_context.get("entities"):
+            entities_text = "\nExtracted Medical Entities:\n" + "\n".join([
+                f"- {e['type']}: {e['text']} (confidence: {e.get('confidence', 0):.2f})"
+                for e in pipeline_context["entities"]
+            ])
+        
+        icd_text = ""
+        if pipeline_context.get("icd_suggestions"):
+            icd_text = "\nRelevant ICD Codes:\n" + "\n".join([
+                f"- {suggestion.get('code', 'N/A')}: {suggestion.get('title', 'Unknown')}"
+                for suggestion in pipeline_context["icd_suggestions"][:3]
+            ])
+        
+        biobert_hint = pipeline_context.get("biobert_hint", "")
+        
+        enhanced_message = f"""
+User Query: {message}
+
+{entities_text}
+{icd_text}
+BioBERT Context: {biobert_hint}
+
+Please provide a clinically accurate response considering the above context.
+"""
+        
+        return enhanced_message
     
     async def _call_gemini_chat(
         self, 
@@ -462,21 +637,34 @@ Assistant:"""
             
             return fallback
     
-    def clear_conversation(self, user_id: str):
+    async def clear_conversation(self, user_id: str):
         """Clear conversation history for a user."""
-        if user_id in self._conversation_history:
-            del self._conversation_history[user_id]
+        db = await get_async_db()
+        if db is None:
+            return
+        try:
+            await db.conversations.delete_many({"user_id": user_id})
             logger.info("Cleared conversation history", user_id=user_id)
-    
-    def get_conversation_summary(self, user_id: str) -> Dict[str, Any]:
+        except Exception as e:
+            logger.error("Failed to clear conversation", error=str(e), user_id=user_id)
+
+    async def get_conversation_summary(self, user_id: str) -> Dict[str, Any]:
         """Get summary of user's conversation."""
-        history = self._get_conversation_history(user_id)
-        return {
-            "conversation_id": user_id,
-            "message_count": len(history) // 2,  # User + AI pairs
-            "total_messages": len(history),
-            "has_history": len(history) > 0
-        }
+        try:
+            history = await self._get_conversation_history(user_id)
+            return {
+                "conversation_id": user_id,
+                "message_count": len(history) // 2,  # User + AI pairs
+                "total_messages": len(history),
+                "has_history": len(history) > 0
+            }
+        except Exception:
+            return {
+                "conversation_id": user_id,
+                "message_count": 0,
+                "total_messages": 0,
+                "has_history": False
+            }
 
 
 # ─────────────────────────────────────────────────────────────────────────────

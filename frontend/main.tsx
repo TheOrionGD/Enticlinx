@@ -4,13 +4,7 @@ import App from './App.tsx';
 import './index.css';
 import { useAuthStore } from './src/store/authStore';
 
-// Initialize auth on app start
-const initializeApp = () => {
-  const { initializeAuth } = useAuthStore.getState();
-  initializeAuth();
-};
-
-initializeApp();
+// initializeApp(); // Disabled automatic startup check to prevent request bursts
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

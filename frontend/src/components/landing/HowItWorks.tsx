@@ -16,8 +16,8 @@ const steps = [
     color: 'from-silver-medium to-silver-dark'
   },
   {
-    title: '3. NLP Pipeline',
-    description: 'BioBERT + HAN models execute hierarchical entity extraction',
+    title: '3. ML Core Processing',
+    description: 'HAN + Transformer models execute hierarchical entity extraction with clinical precision',
     icon: '🧠',
     color: 'from-gold-dark to-gold-medium'
   },
