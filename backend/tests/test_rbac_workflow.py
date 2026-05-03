@@ -13,6 +13,11 @@ ADMIN_USER = {
     "password": "AdminPassword123!"
 }
 
+DOCTOR_USER = {
+    "email": "doctor@example.com",
+    "password": "DoctorPassword123!"
+}
+
 # -----------------------------------------------------------------------------
 # Fixtures
 # -----------------------------------------------------------------------------
@@ -37,6 +42,17 @@ async def admin_auth(client):
     }
     response = await client.post("/auth/login", json=login_payload)
     assert response.status_code == 200, f"Admin login failed: {response.text}"
+    return client
+
+@pytest.fixture
+async def doctor_auth(client):
+    """Ensure doctor credentials are valid and return in-memory client."""
+    login_payload = {
+        "username_or_email": DOCTOR_USER["email"],
+        "password": DOCTOR_USER["password"]
+    }
+    response = await client.post("/auth/login", json=login_payload)
+    assert response.status_code == 200, f"Doctor login failed: {response.text}"
     return client
 
 # -----------------------------------------------------------------------------
@@ -96,7 +112,7 @@ test_context = {
 }
 
 @pytest.mark.asyncio
-async def test_full_workflow_integration(admin_auth):
+async def test_full_workflow_integration(doctor_auth):
     """Full End-to-End Workflow Integration Test (Combined to avoid DB cleanup)"""
     
     # ── Step 1: Create a clinical note ──
@@ -105,17 +121,17 @@ async def test_full_workflow_integration(admin_auth):
         "content": "Patient presents with severe headache and hypertension for 3 days.",
         "patient_name": "John Doe"
     }
-    r = await admin_auth.post("/notes", params={"user_email": ADMIN_USER["email"]}, json=payload)
+    r = await doctor_auth.post("/notes", params={"user_email": DOCTOR_USER["email"]}, json=payload)
     assert r.status_code in [200, 201]
     note_id = r.json()["data"]["id"]
     
     # ── Step 2: Trigger AI extraction ──
     payload = {"note_id": note_id}
-    r = await admin_auth.post("/extraction", params={"user_email": ADMIN_USER["email"]}, json=payload)
+    r = await doctor_auth.post("/extraction", params={"user_email": DOCTOR_USER["email"]}, json=payload)
     assert r.status_code in [200, 201, 202]
     
     # ── Step 3: Verify results retrieval ──
-    r = await admin_auth.get(f"/extraction/results/{note_id}", params={"user_email": ADMIN_USER["email"]})
+    r = await doctor_auth.get(f"/extraction/results/{note_id}", params={"user_email": DOCTOR_USER["email"]})
     # If using async jobs, it might be 404 until done, but in integration tests we often mock or wait.
     # Given the existing tests, we assert 200 or 404 (if job-based)
     assert r.status_code in [200, 404] 
@@ -125,19 +141,19 @@ async def test_full_workflow_integration(admin_auth):
         "note_text": "Patient has hypertension.",
         "note_id": note_id
     }
-    r = await admin_auth.post("/icd/generate", params={"user_email": ADMIN_USER["email"]}, json=payload)
+    r = await doctor_auth.post("/icd/generate", params={"user_email": DOCTOR_USER["email"]}, json=payload)
     assert r.status_code == 200
     assert "icd_codes" in r.json()["data"]
 
-    sr = await admin_auth.get("/icd/search", params={"user_email": ADMIN_USER["email"], "q": "headache"})
+    sr = await doctor_auth.get("/icd/search", params={"user_email": DOCTOR_USER["email"], "q": "headache"})
     assert sr.status_code == 200
 
 
 @pytest.mark.asyncio
-async def test_ai_chat_interaction(admin_auth):
+async def test_ai_chat_interaction(doctor_auth):
     """Validate conversational AI assistant."""
     payload = {"message": "What is the ICD-11 code for Type 2 Diabetes?"}
-    r = await admin_auth.post("/chat", params={"user_email": ADMIN_USER["email"]}, json=payload)
+    r = await doctor_auth.post("/chat", params={"user_email": DOCTOR_USER["email"]}, json=payload)
     assert r.status_code == 200
     assert "reply" in r.json()["data"]
 
@@ -157,7 +173,12 @@ async def test_system_constants(admin_auth):
     """Validate static data/constants retrieval."""
     r = await admin_auth.get("/dashboard/constants")
     assert r.status_code == 200
-    assert "roles" in r.json()["data"]
+    data = r.json()["data"]
+    if isinstance(data, list):
+        keys = [item["key"] for item in data]
+        assert "roles" in keys
+    else:
+        assert "roles" in data
 
 # -----------------------------------------------------------------------------
 # Audit & Security

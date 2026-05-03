@@ -16,15 +16,18 @@ export function getRoleRedirectPath(role: UserRole): string {
   const normRole = role?.toLowerCase();
   switch (normRole) {
     case 'admin': return '/admin';
-    case 'doctor': return '/clinician'; // Map doctor to clinician dashboard for now or separate later
-    case 'nurse': return '/clinician';
-    case 'staff': return '/cser'; // Map staff to CSER dashboard
+    case 'doctor': return '/doctor';
+    case 'nurse': return '/nurse';
+    case 'coder': return '/coder';
     case 'auditor': return '/auditor';
+    case 'staff': return '/staff';
+    case 'patient': return '/patient';
     default:
       console.warn('Unknown role for redirect:', role, '- redirecting to login');
       return '/login';
   }
 }
+
 
 export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
   user: null,

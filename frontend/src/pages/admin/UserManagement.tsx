@@ -134,31 +134,31 @@ export const UserManagement = () => {
     <div className="space-y-6">
       <div className="flex items-end justify-between">
         <div>
-          <h1 className="text-3xl font-display font-black text-gold-dark tracking-widest uppercase">Clinical Directory</h1>
-          <p className="text-[10px] font-black text-silver-dark mt-2 tracking-[0.2em] uppercase opacity-70">Node Provisioning & Access Governance</p>
+          <h1 className="text-3xl font-display font-black text-jet-black tracking-widest uppercase">Clinical Directory</h1>
+          <p className="text-[10px] font-black text-cool-steel mt-2 tracking-[0.2em] uppercase opacity-70">Node Provisioning & Access Governance</p>
         </div>
         <button 
           onClick={() => setIsAddModalOpen(true)}
-          className="flex items-center gap-3 bg-gold-medium text-silver-dark px-8 py-4 font-black tracking-[0.2em] text-xs hover:bg-gold-dark hover:text-white transition-all shadow-lg active:scale-95 rounded-none"
+          className="flex items-center gap-3 bg-blue-slate text-cool-steel px-8 py-4 font-black tracking-[0.2em] text-xs hover:bg-jet-black hover:text-white transition-all shadow-lg active:scale-95 rounded-none"
         >
           <UserPlus className="h-4 w-4" />
           ADD USER NODE
         </button>
       </div>
 
-      <div className="bg-white border border-silver-medium p-6 flex gap-4 shadow-sm">
+      <div className="bg-white border border-cool-steel p-6 flex gap-4 shadow-sm">
         <div className="relative flex-1">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-silver-dark" />
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-cool-steel" />
           <input 
             type="text" 
             placeholder="Search clinical directory..." 
-            className="w-full bg-silver-light/30 border border-silver-medium py-3 pl-12 pr-4 text-text-primary focus:border-gold-medium focus:outline-none transition-all placeholder:text-silver-dark/60 font-medium"
+            className="w-full bg-light-cyan/30 border border-cool-steel py-3 pl-12 pr-4 text-text-primary focus:border-blue-slate focus:outline-none transition-all placeholder:text-cool-steel/60 font-medium"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
         </div>
         <select 
-          className="bg-silver-light/30 border border-silver-medium px-6 py-3 text-text-primary focus:border-gold-medium focus:outline-none font-black uppercase text-[10px] tracking-widest"
+          className="bg-light-cyan/30 border border-cool-steel px-6 py-3 text-text-primary focus:border-blue-slate focus:outline-none font-black uppercase text-[10px] tracking-widest"
           value={roleFilter}
           onChange={(e) => setRoleFilter(e.target.value)}
         >
@@ -169,11 +169,11 @@ export const UserManagement = () => {
         </select>
       </div>
 
-      <div className="bg-white border border-silver-medium overflow-hidden shadow-lg">
+      <div className="bg-white border border-cool-steel overflow-hidden shadow-lg">
         {isLoading ? (
           <div className="flex flex-col items-center justify-center py-24 gap-6">
             <Spinner size="lg" />
-            <p className="text-silver-dark font-black uppercase tracking-[0.3em] text-[10px] animate-pulse">Synchronizing clinical directory...</p>
+            <p className="text-cool-steel font-black uppercase tracking-[0.3em] text-[10px] animate-pulse">Synchronizing clinical directory...</p>
           </div>
         ) : error ? (
           <div className="flex flex-col items-center justify-center py-24 text-red-600">
@@ -185,24 +185,24 @@ export const UserManagement = () => {
         ) : (
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-silver-medium bg-silver-light/50">
-                <th className="px-8 py-5 text-[10px] font-black tracking-[0.35em] text-silver-dark uppercase">User Identity</th>
-                <th className="px-8 py-5 text-[10px] font-black tracking-[0.35em] text-silver-dark uppercase">Access Level</th>
-                <th className="px-8 py-5 text-[10px] font-black tracking-[0.35em] text-silver-dark uppercase">Node Activity</th>
-                <th className="px-8 py-5 text-[10px] font-black tracking-[0.35em] text-silver-dark uppercase text-right">Operations</th>
+              <tr className="border-b border-cool-steel bg-light-cyan/50">
+                <th className="px-8 py-5 text-[10px] font-black tracking-[0.35em] text-cool-steel uppercase">User Identity</th>
+                <th className="px-8 py-5 text-[10px] font-black tracking-[0.35em] text-cool-steel uppercase">Access Level</th>
+                <th className="px-8 py-5 text-[10px] font-black tracking-[0.35em] text-cool-steel uppercase">Node Activity</th>
+                <th className="px-8 py-5 text-[10px] font-black tracking-[0.35em] text-cool-steel uppercase text-right">Operations</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-silver-medium/50 text-text-primary">
+            <tbody className="divide-y divide-cool-steel/50 text-text-primary">
               {filteredUsers.map((user) => (
-                <tr key={user.id || user.email} className="hover:bg-silver-light/30 transition-colors group">
+                <tr key={user.id || user.email} className="hover:bg-light-cyan/30 transition-colors group">
                   <td className="px-8 py-6">
                     <div className="flex items-center gap-4">
-                      <div className="h-10 w-10 bg-white flex items-center justify-center text-gold-dark font-black border border-silver-medium shadow-sm group-hover:border-gold-medium transition-colors">
+                      <div className="h-10 w-10 bg-white flex items-center justify-center text-jet-black font-black border border-cool-steel shadow-sm group-hover:border-blue-slate transition-colors">
                         {(user.name || user.email || 'U')[0].toUpperCase()}
                       </div>
                       <div>
                         <p className="text-sm font-black text-text-primary uppercase tracking-tight">{user.name || 'External User'}</p>
-                        <p className="text-[10px] font-bold text-silver-dark tracking-wider">{user.email}</p>
+                        <p className="text-[10px] font-bold text-cool-steel tracking-wider">{user.email}</p>
                       </div>
                     </div>
                   </td>
@@ -212,7 +212,7 @@ export const UserManagement = () => {
                     </Badge>
                   </td>
                   <td className="px-8 py-6">
-                    <span className="text-[10px] text-silver-dark font-black tracking-widest uppercase">
+                    <span className="text-[10px] text-cool-steel font-black tracking-widest uppercase">
                       {user.last_login ? new Date(user.last_login).toLocaleDateString() : 'Inactive'}
                     </span>
                   </td>
@@ -220,13 +220,13 @@ export const UserManagement = () => {
                     <div className="flex justify-end gap-2">
                       <button 
                         onClick={() => openEditModal(user)}
-                        className="p-2 text-silver-dark hover:text-gold-dark hover:bg-gold-light transition-all shadow-sm border border-transparent hover:border-gold-medium/30" title="Edit Permissions"
+                        className="p-2 text-cool-steel hover:text-jet-black hover:bg-light-blue transition-all shadow-sm border border-transparent hover:border-blue-slate/30" title="Edit Permissions"
                       >
                         <Edit2 className="h-4 w-4" />
                       </button>
                       <button 
                         onClick={() => handleDeleteUser(user.email)}
-                        className="p-2 text-silver-dark hover:text-red-700 hover:bg-red-50 transition-all shadow-sm border border-transparent hover:border-red-200" title="Decommission User"
+                        className="p-2 text-cool-steel hover:text-red-700 hover:bg-red-50 transition-all shadow-sm border border-transparent hover:border-red-200" title="Decommission User"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -237,9 +237,9 @@ export const UserManagement = () => {
               {filteredUsers.length === 0 && (
                 <tr>
                   <td colSpan={4} className="px-8 py-20 text-center">
-                    <div className="border-2 border-dashed border-silver-medium p-12 bg-silver-light/10">
-                      <Search className="h-10 w-10 text-silver-medium mx-auto mb-4" />
-                      <p className="text-[10px] font-black uppercase tracking-[0.3em] text-silver-dark">No entries found in clinical directory matching criteria.</p>
+                    <div className="border-2 border-dashed border-cool-steel p-12 bg-light-cyan/10">
+                      <Search className="h-10 w-10 text-cool-steel mx-auto mb-4" />
+                      <p className="text-[10px] font-black uppercase tracking-[0.3em] text-cool-steel">No entries found in clinical directory matching criteria.</p>
                     </div>
                   </td>
                 </tr>
@@ -251,15 +251,15 @@ export const UserManagement = () => {
 
       {/* Add User Modal */}
       {(isAddModalOpen || isEditModalOpen) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-silver-dark/40 backdrop-blur-md transition-all duration-300">
-          <div className="bg-white border-2 border-silver-medium w-full max-w-lg shadow-[0_32px_64px_-12px_rgba(0,0,0,0.14)] scale-in-center rounded-none overflow-hidden">
-            <div className="flex border-b border-silver-medium p-8 bg-silver-light/40 justify-between items-center">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-cool-steel/40 backdrop-blur-md transition-all duration-300">
+          <div className="bg-white border-2 border-cool-steel w-full max-w-lg shadow-[0_32px_64px_-12px_rgba(0,0,0,0.14)] scale-in-center rounded-none overflow-hidden">
+            <div className="flex border-b border-cool-steel p-8 bg-light-cyan/40 justify-between items-center">
               <h2 className="text-sm font-black text-text-primary tracking-[0.3em] uppercase">
                 {isAddModalOpen ? 'Identify New Clinical Node' : 'Initialize Access Revision'}
               </h2>
               <button 
                 onClick={() => { setIsAddModalOpen(false); setIsEditModalOpen(false); }}
-                className="text-silver-dark hover:text-text-primary transition-colors p-1"
+                className="text-cool-steel hover:text-text-primary transition-colors p-1"
               >
                 <X className="h-6 w-6" />
               </button>
@@ -267,12 +267,12 @@ export const UserManagement = () => {
             
             <form onSubmit={isAddModalOpen ? handleAddUser : handleUpdateRole} className="p-10 space-y-8">
               <div className="space-y-3">
-                <label className="text-[10px] font-black text-gold-dark uppercase tracking-[0.4em]">Node Identifier (Email)</label>
+                <label className="text-[10px] font-black text-jet-black uppercase tracking-[0.4em]">Node Identifier (Email)</label>
                 <input 
                   type="email"
                   required
                   disabled={isEditModalOpen}
-                  className="w-full bg-silver-light/20 border-2 border-silver-medium p-4 text-sm text-text-primary focus:border-gold-medium focus:outline-none transition-all disabled:opacity-50 font-black uppercase tracking-widest placeholder:text-silver-medium"
+                  className="w-full bg-light-cyan/20 border-2 border-cool-steel p-4 text-sm text-text-primary focus:border-blue-slate focus:outline-none transition-all disabled:opacity-50 font-black uppercase tracking-widest placeholder:text-cool-steel"
                   placeholder="USER@HOSPITAL.ORG"
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
@@ -280,7 +280,7 @@ export const UserManagement = () => {
               </div>
 
               <div className="space-y-3">
-                <label className="text-[10px] font-black text-gold-dark uppercase tracking-[0.4em]">Security Permission Level</label>
+                <label className="text-[10px] font-black text-jet-black uppercase tracking-[0.4em]">Security Permission Level</label>
                 <div className="grid grid-cols-3 gap-3">
                   {['clinician', 'auditor', 'admin'].map(role => (
                     <button
@@ -290,8 +290,8 @@ export const UserManagement = () => {
                       className={cn(
                         "py-4 text-[10px] font-black uppercase tracking-widest border-2 transition-all shadow-sm",
                         formData.role === role 
-                          ? "bg-gold-medium text-silver-dark border-gold-dark" 
-                          : "bg-silver-light/10 border-silver-medium text-silver-dark hover:border-gold-medium/50"
+                          ? "bg-blue-slate text-cool-steel border-jet-black" 
+                          : "bg-light-cyan/10 border-cool-steel text-cool-steel hover:border-blue-slate/50"
                       )}
                     >
                       {role}
@@ -304,14 +304,14 @@ export const UserManagement = () => {
                 <button 
                   type="button"
                   onClick={() => { setIsAddModalOpen(false); setIsEditModalOpen(false); }}
-                  className="flex-1 border-2 border-silver-medium text-silver-dark py-4 font-black tracking-[0.3em] text-[10px] uppercase hover:bg-silver-light transition-colors"
+                  className="flex-1 border-2 border-cool-steel text-cool-steel py-4 font-black tracking-[0.3em] text-[10px] uppercase hover:bg-light-cyan transition-colors"
                 >
                   ABORT
                 </button>
                 <button 
                   type="submit"
                   disabled={isSubmitting}
-                  className="flex-1 bg-gold-medium text-silver-dark py-4 font-black tracking-[0.3em] text-[10px] uppercase hover:bg-gold-dark hover:text-white transition-all flex items-center justify-center gap-3 shadow-lg"
+                  className="flex-1 bg-blue-slate text-cool-steel py-4 font-black tracking-[0.3em] text-[10px] uppercase hover:bg-jet-black hover:text-white transition-all flex items-center justify-center gap-3 shadow-lg"
                 >
                   {isSubmitting ? <Spinner size="sm" /> : <Check className="h-4 w-4" />}
                   {isAddModalOpen ? 'PROVISION' : 'AUTHORIZE'}

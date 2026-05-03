@@ -41,7 +41,7 @@ export const DepartmentBottleneckMap = () => {
 
   if (loading) {
     return (
-      <div className="bg-white border border-silver-medium p-6 h-[400px] flex items-center justify-center">
+      <div className="bg-white border border-cool-steel p-6 h-[400px] flex items-center justify-center">
         <div className="text-base-500 animate-pulse">Loading live data...</div>
       </div>
     );
@@ -49,7 +49,7 @@ export const DepartmentBottleneckMap = () => {
 
   if (error) {
     return (
-      <div className="bg-white border border-silver-medium p-6 h-[400px] flex items-center justify-center">
+      <div className="bg-white border border-cool-steel p-6 h-[400px] flex items-center justify-center">
         <div className="text-red-600 text-sm">{error}</div>
       </div>
     );
@@ -64,7 +64,7 @@ export const DepartmentBottleneckMap = () => {
   ));
 
   return (
-    <div className="bg-white border border-silver-medium p-6 h-[400px]">
+    <div className="bg-white border border-cool-steel p-6 h-[400px]">
       <div className="mb-6 flex justify-between items-start">
          <div>
             <h3 className="text-sm font-bold tracking-widest text-text-primary uppercase">Validation Queue Density</h3>

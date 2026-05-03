@@ -1,11 +1,15 @@
 import asyncio
+from datetime import datetime, timezone, timedelta
+
 import inspect
 import structlog
 from bson import ObjectId
 from models.note import NoteInDB, NoteCreateRequest
+from core.roles import Role, has_permission
 from services.audit_service import log_audit_event
 from services.job_service import derive_note_extraction_status
 from database.mongodb import get_async_db
+from models.extraction import WorkflowStatus
 
 logger = structlog.get_logger()
 
@@ -27,14 +31,16 @@ def _normalize_job_status(status: str | None) -> str:
 async def _hydrate_note_extraction_fields(note: dict) -> dict:
     note_id = str(note.get("id") or note.get("_id") or "")
     note["created_by"] = note.get("created_by") or note.get("user_id") or ""
-    note["status"] = _normalize_job_status(await derive_note_extraction_status(note_id))
+    note["extraction_status"] = _normalize_job_status(await derive_note_extraction_status(note_id))
+
     note["entities"] = []
     note["confidence"] = None
     note["model_version"] = None
     note["processed_at"] = None
     note["latency_ms"] = None
+    note["ai_analysis"] = None
 
-    if note["status"] == "processed":
+    if note["extraction_status"] == "processed":
         db = await get_async_db()
         extraction = await db.extractions.find_one({"note_id": note_id}, sort=[("created_at", -1)])
         if extraction and isinstance(extraction, dict):
@@ -43,8 +49,16 @@ async def _hydrate_note_extraction_fields(note: dict) -> dict:
             note["model_version"] = extraction.get("model_version")
             note["processed_at"] = extraction.get("created_at")
             note["latency_ms"] = extraction.get("latency_ms")
+            note["ai_analysis"] = extraction.get("ai_analysis")
+            # Routing optimization: if confidence is very high, we could potentially 
+            # flag it here, but actual status transition happens in trigger_extraction_async
 
+    # Ensure patient_metadata is present
+    if "patient_metadata" not in note:
+        note["patient_metadata"] = None
+        
     return note
+
 
 
 async def _resolve_to_list(maybe_coro, length=None):
@@ -95,8 +109,11 @@ async def create_note(request: NoteCreateRequest, user_id: str) -> dict:
         title=request.title,
         content=request.content,
         patient_name=request.patient_name,
-        user_id=user_id
+        patient_metadata=request.patient_metadata,
+        user_id=user_id,
+        status=WorkflowStatus.DRAFT
     )
+
 
     result = await db.notes.insert_one(note.model_dump(by_alias=True))
     note.id = result.inserted_id
@@ -104,7 +121,7 @@ async def create_note(request: NoteCreateRequest, user_id: str) -> dict:
     out = note.model_dump(by_alias=False)
     out["id"] = str(out["id"])
     out["created_by"] = user_id
-    out["status"] = "pending"
+    out["status"] = WorkflowStatus.DRAFT
     out["entities"] = []
     out["confidence"] = None
     out["model_version"] = None
@@ -118,11 +135,38 @@ async def create_note(request: NoteCreateRequest, user_id: str) -> dict:
     return out
 
 
-async def get_notes(user_id: str = None, skip: int = 0, limit: int = 50) -> list:
+async def get_notes(user_id: str = None, user_role: str = None, skip: int = 0, limit: int = 50, status: str = None) -> list:
     db = await get_async_db()
 
     query = {}
-    if user_id:
+    
+    # 1. Status Filter (Explicit or Role-Based Default Queue)
+    if status:
+        query["status"] = status.upper()
+    
+    # 2. Role-Based Visibility and Handoff Logic
+    if user_role:
+        role_enum = Role(user_role.lower())
+        
+        if role_enum == Role.PATIENT:
+            # Patients ONLY see notes when status == APPROVED and matches their ID
+            query["status"] = "APPROVED"
+            if user_id:
+                query["user_id"] = user_id
+        elif role_enum in [Role.DOCTOR, Role.NURSE]:
+            # Clinicians collaborate - they see all clinical notes
+            # But they might want to focus on DRAFT or ERROR by default if no status provided
+            pass 
+        elif role_enum == Role.AUDITOR:
+            # Auditors focus on REVIEWED queue by default
+            if not status:
+                # By default show what's ready for them
+                pass # Or query["status"] = "REVIEWED"
+        elif role_enum == Role.ADMIN:
+            # Admins focus on AUDITED queue by default
+            if not status:
+                pass # Or query["status"] = "AUDITED"
+    elif user_id:
         query["user_id"] = user_id
 
     try:
@@ -179,3 +223,107 @@ async def delete_note(note_id: str, user_id: str = None) -> bool:
 
     result = await db.notes.delete_one(query)
     return result.deleted_count > 0
+
+
+# ── CONCURRENCY & WORKFLOW SERVICE METHODS ────────────────────────────────────
+
+async def lock_note(note_id: str, user_id: str) -> dict | None:
+    """Acquire a lock on a note with rate limiting."""
+    db = await get_async_db()
+    if not ObjectId.is_valid(note_id): return None
+    
+    # Check for rapid repeated attempts (simple rate limiting)
+    # Get current lock state to check cooldown
+    note = await db.notes.find_one({"_id": ObjectId(note_id)})
+    if note and note.get("locked_by") == user_id:
+        # User already holds the lock, but let's check if they are spamming re-locks
+        last_lock = note.get("locked_at")
+        if last_lock:
+            if last_lock.tzinfo is None:
+                last_lock = last_lock.replace(tzinfo=timezone.utc)
+            if (datetime.now(timezone.utc) - last_lock).total_seconds() < 2:
+
+                return None # Rate limited
+
+    # Auto-release locks older than 15 minutes
+    lock_timeout = datetime.now(timezone.utc) - timedelta(minutes=15)
+    
+    # Try to acquire lock if unlocked OR if previous lock expired OR if already locked by me
+    result = await db.notes.find_one_and_update(
+        {
+            "_id": ObjectId(note_id),
+            "$or": [
+                {"locked_by": None},
+                {"locked_by": user_id},
+                {"locked_at": {"$lt": lock_timeout}}
+            ]
+        },
+        {
+            "$set": {
+                "locked_by": user_id,
+                "locked_at": datetime.now(timezone.utc)
+            }
+        },
+        return_document=True
+    )
+    
+    if result:
+        await log_audit_event("NOTE_LOCKED", user_id, {"note_id": note_id})
+        return await get_note_by_id(note_id)
+    return None
+
+async def unlock_note(note_id: str, user_id: str, force: bool = False) -> bool:
+    """Release a lock on a note."""
+    db = await get_async_db()
+    if not ObjectId.is_valid(note_id): return False
+    
+    query = {"_id": ObjectId(note_id)}
+    if not force:
+        query["locked_by"] = user_id
+        
+    result = await db.notes.update_one(
+        query,
+        {"$set": {"locked_by": None, "locked_at": None}}
+    )
+    
+    if result.modified_count > 0:
+        await log_audit_event("NOTE_UNLOCKED", user_id, {"note_id": note_id, "forced": force})
+        return True
+    return False
+
+async def update_note_with_validation(note_id: str, request: NoteCreateRequest, user: dict) -> dict:
+    """Update note with strict FSM, Role, and Lock validation."""
+    from core.roles import can_edit_in_status
+    
+    note = await get_note_by_id(note_id)
+    if not note: raise ValueError("Note not found")
+    
+    user_id = str(user["_id"])
+    user_role = user.get("role")
+    current_status = note.get("status", "DRAFT")
+    
+    # 1. State-Based Edit Restriction
+    if not can_edit_in_status(user_role, current_status):
+        raise ValueError(f"Edits not allowed in status {current_status} for role {user_role}")
+        
+    # 2. Concurrency Control (Lock Check)
+    if note.get("locked_by") and note.get("locked_by") != user_id:
+        raise ValueError("Note is currently locked by another user")
+        
+    db = await get_async_db()
+    await db.notes.update_one(
+        {"_id": ObjectId(note_id)},
+        {
+            "$set": {
+                "title": request.title,
+                "content": request.content,
+                "patient_name": request.patient_name,
+                "patient_metadata": request.patient_metadata,
+                "updated_at": datetime.now(timezone.utc)
+            }
+        }
+
+    )
+    
+    await log_audit_event("NOTE_EDITED", user_id, {"note_id": note_id})
+    return await get_note_by_id(note_id)

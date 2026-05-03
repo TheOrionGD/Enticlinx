@@ -23,10 +23,10 @@ export const GlassCard: React.FC<GlassCardProps> = ({
 
   const variantMap = {
     default:
-      'bg-white/10 border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.12)]',
-    dark: 'bg-black/20 border-white/5 shadow-[0_8px_32px_rgba(0,0,0,0.24)]',
+      'bg-white/10 border-white/10 shadow-jet-black/10',
+    dark: 'bg-jet-black/20 border-white/5 shadow-jet-black/20',
     accent:
-      'bg-violet-500/10 border-violet-400/20 shadow-[0_8px_32px_rgba(167,139,250,0.15)]',
+      'bg-blue-slate/10 border-light-blue/20 shadow-blue-slate/15',
   };
 
   return (

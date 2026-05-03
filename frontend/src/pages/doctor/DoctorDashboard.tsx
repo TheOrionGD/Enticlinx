@@ -1,31 +1,30 @@
-import { useEffect, useState, useCallback } from 'react';
-import { FileText, Clock, CheckCircle, TrendingUp } from 'lucide-react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
 import { useNoteStore } from '../../store/noteStore';
-import { dashboardApi, RoleDashboardStats } from '../../api/dashboardApi';
-import { useConstantsStore } from '../../store/constantsStore';
-import { Spinner } from '../../components/ui/Spinner';
-import { Badge } from '../../components/ui/Badge';
+import { dashboardApi } from '../../api/dashboardApi';
+import { 
+  ClipboardList, 
+  MessageSquare, 
+  BadgeCheck,
+  Search,
+  Users,
+  RefreshCw
+} from 'lucide-react';
 
-export const ClinicianDashboard = () => {
+export const DoctorDashboard: React.FC = () => {
   const { user } = useAuthStore();
-  const { notes, fetchNotes, isLoading: isLoadingNotes } = useNoteStore();
-  const [stats, setStats] = useState<RoleDashboardStats | null>(null);
-  const [isLoadingStats, setIsLoadingStats] = useState(false);
+  const { notes, fetchNotes, isLoading } = useNoteStore();
+  const [stats, setStats] = useState<any>(null);
   const navigate = useNavigate();
-  const { roles } = useConstantsStore();
 
   const fetchData = useCallback(async () => {
-    setIsLoadingStats(true);
     try {
-      const dashboardStats = await dashboardApi.getStats(roles.CLINICIAN || 'doctor');
-      setStats(dashboardStats);
       await fetchNotes();
+      const s = await dashboardApi.getStats('doctor');
+      setStats(s);
     } catch (error) {
-      console.error('Failed to fetch clinician dashboard data:', error);
-    } finally {
-      setIsLoadingStats(false);
+      console.error('Failed to fetch doctor dashboard data:', error);
     }
   }, [fetchNotes]);
 
@@ -33,137 +32,152 @@ export const ClinicianDashboard = () => {
     fetchData();
   }, [fetchData]);
 
-  const recentNotes = notes.slice(0, 3);
-
-  if (isLoadingStats && !stats) {
-    return (
-      <div className="flex h-[60vh] items-center justify-center">
-        <Spinner size="lg" />
-      </div>
-    );
-  }
+  // Active cases for a doctor are those processed by AI but not yet audited by doctor
+  const activeCases = notes.filter(n => n.status === 'REVIEWED' || n.status === 'PROCESSING');
+  const recentActivity = notes.slice(0, 5);
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-display font-medium text-text-primary tracking-wide">Welcome, {user?.name}</h1>
-          <p className="text-text-secondary mt-1 font-medium">Your clinical workspace and recent activity</p>
-        </div>
-        <button 
-          onClick={fetchData}
-          className="p-2 text-base-500 hover:text-text-primary transition-colors"
-          title="Refresh Dashboard"
-        >
-          <TrendingUp className="h-5 w-5 rotate-90" />
-        </button>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="bg-white border border-silver-medium p-6 shadow-sm border-t-2 border-t-gold-medium/30 transition-all hover:shadow-md">
-          <div className="flex items-center gap-4">
-            <div className="h-12 w-12 flex items-center justify-center bg-gold-light border border-gold-medium/20 text-gold-dark">
-              <FileText className="h-6 w-6" />
-            </div>
-            <div>
-              <p className="text-sm font-bold tracking-widest text-text-secondary uppercase">Total Notes</p>
-              <h3 className="text-2xl font-display font-bold text-text-primary">{stats?.notes_created || 0}</h3>
-            </div>
+    <div className="min-h-screen bg-slate-50 p-6 lg:p-10 font-sans">
+      <div className="max-w-7xl mx-auto">
+        <header className="mb-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-4xl font-extrabold text-slate-900 tracking-tight">Doctor Workspace</h1>
+            <p className="text-lg text-slate-600 mt-2 italic font-medium">Medical validation and clinical reasoning portal</p>
           </div>
-        </div>
-        
-        <div className="bg-white border border-silver-medium p-6 shadow-sm border-t-2 border-t-gold-medium/30 transition-all hover:shadow-md">
-          <div className="flex items-center gap-4">
-            <div className="h-12 w-12 flex items-center justify-center bg-gold-medium shadow-[0_0_15px_rgba(255,215,0,0.15)] text-silver-dark">
-              <Clock className="h-6 w-6" />
-            </div>
-            <div>
-              <p className="text-sm font-bold tracking-widest text-text-secondary uppercase">Pending Review</p>
-              <h3 className="text-2xl font-display font-bold text-text-primary">{stats?.pending_notes || 0}</h3>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white border border-silver-medium p-6 shadow-sm border-t-2 border-t-gold-medium/30 transition-all hover:shadow-md">
-          <div className="flex items-center gap-4">
-            <div className="h-12 w-12 flex items-center justify-center bg-silver-medium border border-silver-dark/20 text-text-primary">
-              <CheckCircle className="h-6 w-6" />
-            </div>
-            <div>
-              <p className="text-sm font-bold tracking-widest text-text-secondary uppercase">Patients</p>
-              <h3 className="text-2xl font-display font-bold text-text-primary">{stats?.patients_handled || 0}</h3>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white border border-silver-medium p-6 shadow-sm border-t-2 border-t-gold-medium/30 transition-all hover:shadow-md">
-          <div className="flex items-center gap-4">
-            <div className="h-12 w-12 flex items-center justify-center bg-gold-light border border-gold-medium/20 text-gold-dark">
-              <TrendingUp className="h-6 w-6" />
-            </div>
-            <div>
-              <p className="text-sm font-bold tracking-widest text-text-secondary uppercase">Notes Today</p>
-              <h3 className="text-2xl font-display font-bold text-text-primary">{stats?.notes_today || 0}</h3>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white border border-silver-medium p-6 shadow-sm">
-          <div className="flex justify-between items-center mb-6 border-b border-silver-medium pb-4">
-            <h2 className="text-sm font-bold tracking-widest text-gold-dark uppercase">Recent Notes</h2>
+          <div className="flex items-center space-x-3">
             <button 
-              onClick={() => navigate('/clinician/notes')}
-              className="text-xs font-bold text-gold-medium hover:text-gold-dark uppercase tracking-widest transition-colors"
+              onClick={fetchData}
+              className="p-3 bg-white border border-slate-200 rounded-2xl text-slate-500 hover:text-primary-600 hover:border-primary-200 transition-all shadow-sm"
             >
-              View All
+              <RefreshCw className={`w-6 h-6 ${isLoading ? 'animate-spin text-primary-600' : ''}`} />
             </button>
+            <div className="bg-white border border-slate-200 rounded-2xl px-5 py-3 shadow-sm">
+              <span className="text-sm font-bold text-slate-400 uppercase tracking-widest block">Role</span>
+              <span className="text-primary-700 font-bold">Clinical Specialist</span>
+            </div>
           </div>
-          <div className="space-y-4">
-            {recentNotes.length > 0 ? (
-              recentNotes.map((note) => (
-                <div 
-                  key={note.id} 
-                  onClick={() => navigate(`/notes/${note.id}`)}
-                  className="flex justify-between items-center group cursor-pointer border border-silver-medium p-3 hover:border-gold-medium transition-colors bg-silver-light/20"
-                >
-                  <div className="flex items-center gap-3">
-                    <FileText className="h-5 w-5 text-text-secondary group-hover:text-gold-medium transition-colors" />
+        </header>
+
+        {/* Stats Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-12">
+          {[
+            { label: 'Active Cases', value: activeCases.length, icon: ClipboardList, color: 'bg-amber-50 text-amber-600' },
+            { label: 'Validated Today', value: stats?.notes_today || 0, icon: BadgeCheck, color: 'bg-emerald-50 text-emerald-600' },
+            { label: 'Chat Contexts', value: 14, icon: MessageSquare, color: 'bg-blue-50 text-blue-600' },
+            { label: 'Total Patients', value: stats?.patients_handled || 0, icon: Users, color: 'bg-indigo-50 text-indigo-600' },
+          ].map((stat, i) => (
+            <div key={i} className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 flex items-center space-x-4">
+              <div className={`p-4 rounded-2xl ${stat.color}`}>
+                <stat.icon className="w-7 h-7" />
+              </div>
+              <div>
+                <p className="text-sm font-bold text-slate-400 uppercase tracking-wider">{stat.label}</p>
+                <p className="text-3xl font-black text-slate-900">{stat.value}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
+          {/* Active Cases Table */}
+          <div className="lg:col-span-2">
+            <section className="bg-white rounded-3xl shadow-md border border-slate-200 overflow-hidden h-full">
+              <div className="p-8 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                <h2 className="text-2xl font-bold text-slate-900 flex items-center">
+                  <Search className="w-7 h-7 mr-3 text-slate-400" />
+                  Active Cases Awaiting Validation
+                </h2>
+                <Link to="/doctor/notes" className="text-sm font-bold text-primary-600 uppercase tracking-widest hover:text-primary-700">View All</Link>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left">
+                  <thead className="bg-slate-50 text-slate-500 uppercase text-xs font-black tracking-widest">
+                    <tr>
+                      <th className="px-8 py-4">Patient / Case</th>
+                      <th className="px-8 py-4">Status</th>
+                      <th className="px-8 py-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {activeCases.length > 0 ? (
+                      activeCases.map((caseItem) => (
+                        <tr key={caseItem.id} className="hover:bg-slate-50/80 transition-colors group">
+                          <td className="px-8 py-6">
+                            <div className="flex items-center space-x-4">
+                              <div className="w-12 h-12 bg-primary-50 rounded-xl flex items-center justify-center text-primary-600 font-bold text-lg">
+                                {caseItem.patient_name?.charAt(0) || 'P'}
+                              </div>
+                              <div>
+                                <p className="font-bold text-slate-900 group-hover:text-primary-600 transition-colors">{caseItem.patient_name || 'Anonymous'}</p>
+                                <p className="text-xs text-slate-400 font-mono mt-1 uppercase">ID: {caseItem.id.substring(0, 8)} • {caseItem.title}</p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-8 py-6">
+                            <span className={`px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest ${
+                              caseItem.status === 'REVIEWED' ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-700 animate-pulse'
+                            }`}>
+                              {caseItem.status}
+                            </span>
+                          </td>
+                          <td className="px-8 py-6 text-right">
+                            <button 
+                              onClick={() => navigate(`/doctor/review/${caseItem.id}`)}
+                              className="px-6 py-2.5 bg-slate-900 text-white rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-primary-600 transition-all shadow-sm active:scale-95"
+                            >
+                              Review & Validate
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={3} className="px-8 py-20 text-center text-slate-400 italic">
+                          No active cases awaiting validation. Great work!
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          {/* Quick Actions & AI Chat Panel */}
+          <div className="space-y-8">
+            <section className="bg-gradient-to-br from-indigo-600 to-blue-700 p-8 rounded-3xl shadow-xl text-white">
+              <h3 className="text-2xl font-bold mb-6 flex items-center">
+                <MessageSquare className="w-7 h-7 mr-3 text-indigo-200" />
+                AI Assistant
+              </h3>
+              <p className="text-indigo-100 mb-8 leading-relaxed">
+                Need help with clinical reasoning or ICD-11 coding guidelines? Ask the EntityEase Assistant.
+              </p>
+              <button 
+                onClick={() => navigate('/chat')}
+                className="w-full py-4 bg-white text-indigo-700 rounded-2xl font-black uppercase tracking-widest hover:bg-indigo-50 transition-all shadow-lg transform active:scale-95"
+              >
+                Launch Assistant
+              </button>
+            </section>
+
+            <section className="bg-white p-8 rounded-3xl shadow-md border border-slate-200">
+              <h3 className="text-xl font-bold text-slate-900 mb-6">Recent Activity</h3>
+              <div className="space-y-6">
+                {recentActivity.map((activity, i) => (
+                  <div key={i} className="flex items-start space-x-4">
+                    <div className={`mt-1 h-2 w-2 rounded-full flex-shrink-0 ${activity.status === 'AUDITED' ? 'bg-green-500' : 'bg-slate-300'}`} />
                     <div>
-                      <p className="text-sm font-bold text-text-primary">{note.patient_name || 'Anonymous Patient'}</p>
-                      <p className="text-xs text-text-secondary tracking-wider font-mono">
-                        {(note.id || '').split('-')[0].toUpperCase()} • {new Date(note.created_at).toLocaleDateString()}
-                      </p>
+                      <p className="text-sm font-bold text-slate-800">{activity.title}</p>
+                      <p className="text-xs text-slate-400 mt-1">{new Date(activity.created_at).toLocaleDateString()}</p>
                     </div>
                   </div>
-                  <Badge variant={note.status === 'processed' ? 'processed' : 'pending'}>
-                    {note.status}
-                  </Badge>
-                </div>
-              ))
-            ) : (
-              <div className="py-10 text-center text-sm text-text-secondary italic">
-                No recent notes found.
+                ))}
               </div>
-            )}
+            </section>
           </div>
-        </div>
-        
-        <div className="bg-white border border-silver-medium p-6 flex flex-col items-center justify-center text-center space-y-4 min-h-[300px] shadow-sm">
-          <div className="h-16 w-16 rounded-full border border-silver-medium bg-silver-light flex flex-col items-center justify-center text-silver-dark shadow-inner">
-            <div className="h-2 w-2 rounded-full bg-gold-medium shadow-[0_0_8px_rgba(255,215,0,0.6)] animate-pulse mb-1"></div>
-            <span className="text-[10px] font-bold uppercase tracking-widest text-gold-dark">AI</span>
-          </div>
-          <p className="text-sm font-bold text-text-secondary max-w-sm cursor-default">
-            Create a new clinical note to let the Neural Extraction Engine assist you with ICD coding points and entity breakdowns.
-          </p>
-          <Link to="/notes/new" className="inline-block border border-gold-medium/50 hover:border-gold-medium bg-gold-medium text-silver-dark px-6 py-2.5 text-xs font-bold tracking-widest uppercase transition-all shadow-md active:scale-95">
-            Draft New Note
-          </Link>
         </div>
       </div>
     </div>
   );
 };
-

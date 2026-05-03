@@ -45,34 +45,34 @@ export const AuditReports = () => {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-white border border-silver-medium p-6">
-          <div className="flex justify-between items-center mb-6 border-b border-silver-medium pb-4">
+        <div className="bg-white border border-cool-steel p-6">
+          <div className="flex justify-between items-center mb-6 border-b border-cool-steel pb-4">
             <h2 className="text-sm font-bold tracking-widest text-base-500 uppercase">Model Accuracy</h2>
-            <TrendingUp className="h-5 w-5 text-gold-dark" />
+            <TrendingUp className="h-5 w-5 text-jet-black" />
           </div>
           <div className="flex justify-between items-end mb-4">
             <h3 className="text-5xl font-display font-bold text-text-primary">{modelAccuracy > 0 ? modelAccuracy : 94.2}%</h3>
-            <span className="text-sm font-bold text-gold-dark">Live</span>
+            <span className="text-sm font-bold text-jet-black">Live</span>
           </div>
-          <div className="h-2 w-full bg-silver-light">
-            <div className="h-full bg-gold-dark" style={{ width: `${modelAccuracy > 0 ? modelAccuracy : 94.2}%` }}></div>
+          <div className="h-2 w-full bg-light-cyan">
+            <div className="h-full bg-jet-black" style={{ width: `${modelAccuracy > 0 ? modelAccuracy : 94.2}%` }}></div>
           </div>
         </div>
 
-        <div className="bg-white border border-silver-medium p-6">
-          <div className="flex justify-between items-center mb-6 border-b border-silver-medium pb-4">
+        <div className="bg-white border border-cool-steel p-6">
+          <div className="flex justify-between items-center mb-6 border-b border-cool-steel pb-4">
             <h2 className="text-sm font-bold tracking-widest text-base-500 uppercase">Total Reviews</h2>
-            <CheckCircle className="h-5 w-5 text-gold-500" />
+            <CheckCircle className="h-5 w-5 text-blue-slate" />
           </div>
           <div className="flex justify-between items-end mb-4">
             <h3 className="text-5xl font-display font-bold text-text-primary">{totalReviews}</h3>
-            <span className="text-sm font-bold text-gold-500">Global</span>
+            <span className="text-sm font-bold text-blue-slate">Global</span>
           </div>
           <p className="text-xs text-base-500 font-bold uppercase tracking-widest mt-3">Pending: {analytics?.pending_reviews || 0}</p>
         </div>
 
-        <div className="bg-white border border-silver-medium p-6">
-          <div className="flex justify-between items-center mb-6 border-b border-silver-medium pb-4">
+        <div className="bg-white border border-cool-steel p-6">
+          <div className="flex justify-between items-center mb-6 border-b border-cool-steel pb-4">
             <h2 className="text-sm font-bold tracking-widest text-base-500 uppercase">Auto-Approval Rate</h2>
             <BarChart3 className="h-5 w-5 text-clinical-slate" />
           </div>
@@ -80,20 +80,20 @@ export const AuditReports = () => {
             <h3 className="text-5xl font-display font-bold text-text-primary">{approvalRate}%</h3>
             <span className="text-sm font-bold text-base-500">Calculated</span>
           </div>
-          <div className="h-2 w-full bg-silver-light flex">
+          <div className="h-2 w-full bg-light-cyan flex">
             <div className="h-full bg-clinical-slate" style={{ width: `${approvalRate}%` }}></div>
-            <div className="h-full bg-silver-medium/50" style={{ width: `${100 - approvalRate}%` }}></div>
+            <div className="h-full bg-cool-steel/50" style={{ width: `${100 - approvalRate}%` }}></div>
           </div>
         </div>
       </div>
 
-      <div className="bg-white border border-silver-medium p-6 mt-8">
-        <h2 className="text-sm font-bold tracking-widest text-text-primary uppercase pb-4 border-b border-silver-medium mb-6">Error Typology Distribution (Simulated)</h2>
+      <div className="bg-white border border-cool-steel p-6 mt-8">
+        <h2 className="text-sm font-bold tracking-widest text-text-primary uppercase pb-4 border-b border-cool-steel mb-6">Error Typology Distribution (Simulated)</h2>
         <div className="space-y-6 max-w-4xl">
           {[
             { label: 'Incorrect ICD-10 Assignment', value: 45, color: 'bg-red-600' },
             { label: 'Missed Medication Dosage', value: 28, color: 'bg-clinical-amber' },
-            { label: 'False Positive Problem Extraction', value: 15, color: 'bg-gold-dark' },
+            { label: 'False Positive Problem Extraction', value: 15, color: 'bg-jet-black' },
             { label: 'Anatomical Mapping Error', value: 12, color: 'bg-clinical-violet' },
           ].map((stat, i) => (
             <div key={i}>
@@ -101,7 +101,7 @@ export const AuditReports = () => {
                 <span className="text-xs font-bold tracking-widest text-base-400 uppercase">{stat.label}</span>
                 <span className="text-sm font-bold text-text-primary">{stat.value}%</span>
               </div>
-              <div className="h-1.5 w-full bg-silver-light">
+              <div className="h-1.5 w-full bg-light-cyan">
                 <div className={`h-full ${stat.color}`} style={{ width: `${stat.value}%` }}></div>
               </div>
             </div>

@@ -7,6 +7,7 @@ in tests that rely on module-level patching behavior.
 
 from . import gemini_service  # noqa: F401
 from . import ai_chat_service  # noqa: F401
+from . import clinical_assistant_service  # noqa: F401
 from . import ai_pipeline  # noqa: F401
 from . import analytics_service  # noqa: F401
 from . import audit_service  # noqa: F401

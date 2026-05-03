@@ -46,27 +46,27 @@ export const Profile = () => {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="md:col-span-1 border border-silver-medium bg-white p-6 flex flex-col items-center top-0 space-y-4">
-          <div className="h-24 w-24 bg-silver-light border border-silver-medium flex items-center justify-center text-gold-500 text-3xl font-display font-bold">
+        <div className="md:col-span-1 border border-cool-steel bg-white p-6 flex flex-col items-center top-0 space-y-4">
+          <div className="h-24 w-24 bg-light-cyan border border-cool-steel flex items-center justify-center text-blue-slate text-3xl font-display font-bold">
             {user?.name?.charAt(0) || 'U'}
           </div>
           <div className="text-center">
             <h2 className="text-lg font-bold text-text-primary">{user?.name}</h2>
-            <p className="text-xs font-bold tracking-widest text-gold-500 uppercase mt-1">{user?.role}</p>
+            <p className="text-xs font-bold tracking-widest text-blue-slate uppercase mt-1">{user?.role}</p>
           </div>
           
-          <div className="w-full h-px bg-silver-medium my-4" />
+          <div className="w-full h-px bg-cool-steel my-4" />
           
           <div className="w-full space-y-3">
-            <div className="flex items-center text-xs font-bold tracking-widest text-base-500 bg-silver-light border border-silver-medium p-2.5">
+            <div className="flex items-center text-xs font-bold tracking-widest text-base-500 bg-light-cyan border border-cool-steel p-2.5">
               <Mail className="h-4 w-4 mr-3 shrink-0" />
               <span className="truncate">{user?.email}</span>
             </div>
-            <div className="flex items-center text-xs font-bold tracking-widest text-base-500 bg-silver-light border border-silver-medium p-2.5">
+            <div className="flex items-center text-xs font-bold tracking-widest text-base-500 bg-light-cyan border border-cool-steel p-2.5">
               <User className="h-4 w-4 mr-3 shrink-0" />
               <span className="truncate">UID: {user?.id.substring(0,8)}...</span>
             </div>
-            <div className="flex items-center text-xs font-bold tracking-widest text-gold-dark bg-silver-light border border-silver-medium p-2.5">
+            <div className="flex items-center text-xs font-bold tracking-widest text-jet-black bg-light-cyan border border-cool-steel p-2.5">
               <ShieldCheck className="h-4 w-4 mr-3 shrink-0" />
               <span>Status: Active</span>
             </div>
@@ -74,37 +74,37 @@ export const Profile = () => {
         </div>
 
         <div className="md:col-span-2 space-y-6">
-          <div className="bg-white border border-silver-medium p-6">
+          <div className="bg-white border border-cool-steel p-6">
             <h3 className="text-sm font-bold tracking-widest text-text-primary uppercase mb-6 flex items-center gap-2">
-              <User className="h-4 w-4 text-gold-500" />
+              <User className="h-4 w-4 text-blue-slate" />
               Personal Information
             </h3>
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[10px] font-bold text-base-500 tracking-widest uppercase mb-1.5">First Name</label>
-                  <input type="text" value={firstName} onChange={e => { setFirstName(e.target.value); setDisplayName(`${e.target.value} ${lastName}`.trim()); }} className="w-full bg-silver-light border border-silver-medium px-4 py-2.5 text-sm text-text-primary focus:border-gold-500 focus:outline-none" />
+                  <input type="text" value={firstName} onChange={e => { setFirstName(e.target.value); setDisplayName(`${e.target.value} ${lastName}`.trim()); }} className="w-full bg-light-cyan border border-cool-steel px-4 py-2.5 text-sm text-text-primary focus:border-blue-slate focus:outline-none" />
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold text-base-500 tracking-widest uppercase mb-1.5">Last Name</label>
-                  <input type="text" value={lastName} onChange={e => { setLastName(e.target.value); setDisplayName(`${firstName} ${e.target.value}`.trim()); }} className="w-full bg-silver-light border border-silver-medium px-4 py-2.5 text-sm text-text-primary focus:border-gold-500 focus:outline-none" />
+                  <input type="text" value={lastName} onChange={e => { setLastName(e.target.value); setDisplayName(`${firstName} ${e.target.value}`.trim()); }} className="w-full bg-light-cyan border border-cool-steel px-4 py-2.5 text-sm text-text-primary focus:border-blue-slate focus:outline-none" />
                 </div>
               </div>
               <div>
                 <label className="block text-[10px] font-bold text-base-500 tracking-widest uppercase mb-1.5">Display Name</label>
-                <input type="text" value={displayName} onChange={e => setDisplayName(e.target.value)} className="w-full bg-silver-light border border-silver-medium px-4 py-2.5 text-sm text-text-primary focus:border-gold-500 focus:outline-none" />
+                <input type="text" value={displayName} onChange={e => setDisplayName(e.target.value)} className="w-full bg-light-cyan border border-cool-steel px-4 py-2.5 text-sm text-text-primary focus:border-blue-slate focus:outline-none" />
               </div>
               <div className="pt-2">
-                <button onClick={handleSaveDetails} disabled={isLoading || displayName === user?.name} className="bg-silver-light border border-silver-medium text-text-primary px-6 py-2.5 font-bold tracking-widest text-xs uppercase hover:border-gold-500 hover:text-gold-500 transition-colors disabled:opacity-50">
+                <button onClick={handleSaveDetails} disabled={isLoading || displayName === user?.name} className="bg-light-cyan border border-cool-steel text-text-primary px-6 py-2.5 font-bold tracking-widest text-xs uppercase hover:border-blue-slate hover:text-blue-slate transition-colors disabled:opacity-50">
                   Save Details
                 </button>
               </div>
             </div>
           </div>
 
-          <div className="bg-white border border-silver-medium p-6">
+          <div className="bg-white border border-cool-steel p-6">
             <h3 className="text-sm font-bold tracking-widest text-text-primary uppercase mb-6 flex items-center gap-2">
-              <Key className="h-4 w-4 text-gold-500" />
+              <Key className="h-4 w-4 text-blue-slate" />
               Security Settings
             </h3>
             
@@ -121,19 +121,19 @@ export const Profile = () => {
                     placeholder="New Password" 
                     value={password}
                     onChange={e => setPassword(e.target.value)}
-                    className="w-full bg-silver-light border border-silver-medium px-4 py-2 text-sm focus:border-gold-500 focus:outline-none"
+                    className="w-full bg-light-cyan border border-cool-steel px-4 py-2 text-sm focus:border-blue-slate focus:outline-none"
                   />
                   <div className="flex gap-2">
-                    <button onClick={handleChangePassword} disabled={isLoading} className="border border-gold-500 bg-gold-500 text-white px-4 py-2 font-bold tracking-widest text-xs uppercase hover:bg-gold-600 transition-colors disabled:opacity-50">
+                    <button onClick={handleChangePassword} disabled={isLoading} className="border border-blue-slate bg-blue-slate text-white px-4 py-2 font-bold tracking-widest text-xs uppercase hover:bg-jet-black transition-colors disabled:opacity-50">
                       Save Password
                     </button>
-                    <button onClick={() => { setIsChangingPassword(false); setPassword(''); }} className="border border-silver-medium bg-silver-light text-text-primary px-4 py-2 font-bold tracking-widest text-xs uppercase hover:bg-silver-medium transition-colors">
+                    <button onClick={() => { setIsChangingPassword(false); setPassword(''); }} className="border border-cool-steel bg-light-cyan text-text-primary px-4 py-2 font-bold tracking-widest text-xs uppercase hover:bg-cool-steel transition-colors">
                       Cancel
                     </button>
                   </div>
                 </div>
               ) : (
-                <button onClick={() => setIsChangingPassword(true)} className="border border-silver-medium bg-silver-light text-text-primary px-4 py-2 font-bold tracking-widest text-xs uppercase hover:border-text-primary transition-colors">
+                <button onClick={() => setIsChangingPassword(true)} className="border border-cool-steel bg-light-cyan text-text-primary px-4 py-2 font-bold tracking-widest text-xs uppercase hover:border-text-primary transition-colors">
                   Change Password
                 </button>
               )}

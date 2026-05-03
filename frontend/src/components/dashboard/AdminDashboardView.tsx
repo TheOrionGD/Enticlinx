@@ -68,12 +68,12 @@ const AddUserModal = ({
         initial={{ scale: 0.95, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         exit={{ scale: 0.95, opacity: 0 }}
-        className="bg-white border-2 border-silver-medium rounded-none w-full max-w-md shadow-[0_32px_64px_-12px_rgba(0,0,0,0.14)]"
+        className="bg-white border-2 border-cool-steel rounded-none w-full max-w-md shadow-[0_32px_64px_-12px_rgba(0,0,0,0.14)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between p-8 border-b-2 border-silver-medium bg-silver-light/30">
+        <div className="flex items-center justify-between p-8 border-b-2 border-cool-steel bg-light-cyan/30">
           <h3 className="text-[11px] font-black tracking-[0.3em] text-text-primary uppercase">Provision New Access Node</h3>
-          <button onClick={onClose} className="text-silver-dark hover:text-red-600 transition-colors">
+          <button onClick={onClose} className="text-cool-steel hover:text-red-600 transition-colors">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -89,11 +89,11 @@ const AddUserModal = ({
             className="rounded-none border-2"
           />
           <div className="space-y-3">
-            <label className="text-[10px] font-black tracking-[0.3em] text-silver-dark uppercase">Governance Role</label>
+            <label className="text-[10px] font-black tracking-[0.3em] text-cool-steel uppercase">Governance Role</label>
             <select
               value={role}
               onChange={(e) => setRole(e.target.value)}
-              className="w-full bg-white border-2 border-silver-medium px-4 py-4 text-sm font-black text-text-primary focus:border-gold-medium focus:outline-none transition-all uppercase tracking-widest shadow-sm"
+              className="w-full bg-white border-2 border-cool-steel px-4 py-4 text-sm font-black text-text-primary focus:border-blue-slate focus:outline-none transition-all uppercase tracking-widest shadow-sm"
             >
               {roleOptions.map((r) => (
                 <option key={r} value={r}>{r.toUpperCase()}</option>
@@ -102,7 +102,7 @@ const AddUserModal = ({
           </div>
           <div className="flex gap-4 pt-4">
             <Button variant="outline" type="button" onClick={onClose} className="flex-1 rounded-none border-2 font-black tracking-widest text-[10px] uppercase h-12">Abort</Button>
-            <Button type="submit" isLoading={loading} className="flex-1 bg-gold-medium text-silver-dark hover:bg-gold-dark hover:text-white rounded-none font-black tracking-widest text-[10px] uppercase h-12 shadow-lg">
+            <Button type="submit" isLoading={loading} className="flex-1 bg-blue-slate text-cool-steel hover:bg-jet-black hover:text-white rounded-none font-black tracking-widest text-[10px] uppercase h-12 shadow-lg">
               <Plus className="h-4 w-4 mr-3" />
               Provision Node
             </Button>
@@ -148,15 +148,15 @@ const UserRow = ({
   };
 
   return (
-    <tr className="border-b border-silver-medium hover:bg-silver-light/20 transition-colors group">
+    <tr className="border-b border-cool-steel hover:bg-light-cyan/20 transition-colors group">
       <td className="px-8 py-5 text-[11px] font-black text-text-primary tracking-widest uppercase">{user.email}</td>
-      <td className="px-8 py-5 text-[10px] font-black text-silver-dark uppercase tracking-widest">{user.name || '—'}</td>
+      <td className="px-8 py-5 text-[10px] font-black text-cool-steel uppercase tracking-widest">{user.name || '—'}</td>
       <td className="px-8 py-5">
         {editing ? (
           <select
             value={selectedRole}
             onChange={(e) => setSelectedRole(e.target.value)}
-            className="bg-white border-2 border-gold-medium px-3 py-1.5 text-[10px] font-black text-text-primary focus:outline-none uppercase tracking-widest shadow-sm"
+            className="bg-white border-2 border-blue-slate px-3 py-1.5 text-[10px] font-black text-text-primary focus:outline-none uppercase tracking-widest shadow-sm"
             autoFocus
           >
             {roleOptions.map((r) => <option key={r} value={r}>{r.toUpperCase()}</option>)}
@@ -165,7 +165,7 @@ const UserRow = ({
           <Badge variant={user.role as any} className="px-3 py-1 border-2 font-black uppercase tracking-widest text-[9px]">{user.role}</Badge>
         )}
       </td>
-      <td className="px-8 py-5 text-[10px] text-silver-dark font-black tracking-widest uppercase">
+      <td className="px-8 py-5 text-[10px] text-cool-steel font-black tracking-widest uppercase">
         {user.created_at ? new Date(user.created_at).toLocaleDateString() : '—'}
       </td>
       <td className="px-8 py-5">
@@ -175,20 +175,20 @@ const UserRow = ({
               <button
                 onClick={handleSaveRole}
                 disabled={saving}
-                className="flex items-center justify-center h-8 w-8 bg-white border-2 border-silver-medium text-green-600 hover:bg-green-50 transition-colors shadow-sm"
+                className="flex items-center justify-center h-8 w-8 bg-white border-2 border-cool-steel text-green-600 hover:bg-green-50 transition-colors shadow-sm"
               >
                 {saving ? <Spinner size="sm" /> : <Check className="h-4 w-4" />}
               </button>
-              <button onClick={() => { setEditing(false); setSelectedRole(user.role); }} className="flex items-center justify-center h-8 w-8 bg-white border-2 border-silver-medium text-red-600 hover:bg-red-50 transition-colors shadow-sm">
+              <button onClick={() => { setEditing(false); setSelectedRole(user.role); }} className="flex items-center justify-center h-8 w-8 bg-white border-2 border-cool-steel text-red-600 hover:bg-red-50 transition-colors shadow-sm">
                 <X className="h-4 w-4" />
               </button>
             </>
           ) : (
             <>
-              <button onClick={() => setEditing(true)} className="flex items-center justify-center h-8 w-8 bg-white border-2 border-silver-medium text-silver-dark hover:text-gold-dark hover:border-gold-medium transition-all shadow-sm">
+              <button onClick={() => setEditing(true)} className="flex items-center justify-center h-8 w-8 bg-white border-2 border-cool-steel text-cool-steel hover:text-jet-black hover:border-blue-slate transition-all shadow-sm">
                 <Edit3 className="h-4 w-4" />
               </button>
-              <button onClick={handleDelete} disabled={deleting} className="flex items-center justify-center h-8 w-8 bg-white border-2 border-silver-medium text-silver-dark hover:text-red-600 hover:border-red-600 transition-all shadow-sm">
+              <button onClick={handleDelete} disabled={deleting} className="flex items-center justify-center h-8 w-8 bg-white border-2 border-cool-steel text-cool-steel hover:text-red-600 hover:border-red-600 transition-all shadow-sm">
                 {deleting ? <Spinner size="sm" /> : <Trash2 className="h-4 w-4" />}
               </button>
             </>
@@ -239,13 +239,13 @@ const HealthPanel = () => {
         {services.map(({ label, status, icon: Icon }) => (
           <div key={label} className={cn(
             'border-2 p-6 rounded-none flex items-center gap-6 shadow-sm transition-all',
-            status === 'healthy' ? 'bg-gold-light/10 border-gold-medium/30' : 'bg-red-50 border-red-200'
+            status === 'healthy' ? 'bg-light-blue/10 border-blue-slate/30' : 'bg-red-50 border-red-200'
           )}>
-            <div className={cn('flex h-12 w-12 items-center justify-center rounded-none border-2', status === 'healthy' ? 'border-gold-medium text-gold-dark bg-white' : 'border-red-300 text-red-600 bg-white')}>
+            <div className={cn('flex h-12 w-12 items-center justify-center rounded-none border-2', status === 'healthy' ? 'border-blue-slate text-jet-black bg-white' : 'border-red-300 text-red-600 bg-white')}>
               <Icon className="h-6 w-6" />
             </div>
             <div>
-              <p className="text-[10px] font-black text-silver-dark uppercase tracking-[0.3em] mb-1">{label}</p>
+              <p className="text-[10px] font-black text-cool-steel uppercase tracking-[0.3em] mb-1">{label}</p>
               <p className={cn('text-sm font-black uppercase tracking-widest', status === 'healthy' ? 'text-text-primary' : 'text-red-700')}>
                 {status.toUpperCase()}
               </p>
@@ -261,8 +261,8 @@ const HealthPanel = () => {
             { label: 'ML Extractions', value: health.total_extractions },
             { label: 'Quality Reviews', value: health.pending_reviews },
           ].map(({ label, value }) => (
-            <div key={label} className="bg-white border border-silver-medium p-6 rounded-none shadow-sm hover:border-gold-medium transition-all group">
-              <p className="text-[9px] font-black tracking-[0.3em] text-silver-dark uppercase group-hover:text-gold-dark transition-colors">{label}</p>
+            <div key={label} className="bg-white border border-cool-steel p-6 rounded-none shadow-sm hover:border-blue-slate transition-all group">
+              <p className="text-[9px] font-black tracking-[0.3em] text-cool-steel uppercase group-hover:text-jet-black transition-colors">{label}</p>
               <p className="text-3xl font-display font-black text-text-primary mt-3 tracking-tighter">{value}</p>
             </div>
           ))}
@@ -303,24 +303,24 @@ const LogsPanel = ({ roleOptions }: { roleOptions: string[] }) => {
     <div className="space-y-4">
       <div className="flex items-center gap-4 flex-wrap">
         <div className="relative flex-1 min-w-52">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-silver-dark" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-cool-steel" />
           <input
             type="text"
             placeholder="Filter by user or action..."
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            className="w-full bg-silver-light border border-silver-medium pl-9 pr-4 py-2.5 text-[11px] font-medium text-text-primary placeholder:text-silver-dark focus:border-gold-medium/50 focus:outline-none transition-all uppercase tracking-wider"
+            className="w-full bg-light-cyan border border-cool-steel pl-9 pr-4 py-2.5 text-[11px] font-medium text-text-primary placeholder:text-cool-steel focus:border-blue-slate/50 focus:outline-none transition-all uppercase tracking-wider"
           />
         </div>
         <select
           value={roleFilter}
           onChange={(e) => setRoleFilter(e.target.value)}
-          className="bg-silver-light border border-silver-medium px-4 py-2.5 text-[10px] font-bold text-text-primary focus:outline-none uppercase tracking-widest"
+          className="bg-light-cyan border border-cool-steel px-4 py-2.5 text-[10px] font-bold text-text-primary focus:outline-none uppercase tracking-widest"
         >
           <option value="all">All Roles</option>
           {roleOptions.map(r => <option key={r} value={r}>{r}</option>)}
         </select>
-        <button onClick={fetchLogs} className="flex items-center gap-2 border border-silver-medium bg-white px-4 py-2.5 text-[10px] font-bold text-base-600 hover:text-text-primary transition-colors uppercase tracking-widest">
+        <button onClick={fetchLogs} className="flex items-center gap-2 border border-cool-steel bg-white px-4 py-2.5 text-[10px] font-bold text-base-600 hover:text-text-primary transition-colors uppercase tracking-widest">
           <RefreshCw className="h-3.5 w-3.5" />
           Refresh
         </button>
@@ -330,23 +330,23 @@ const LogsPanel = ({ roleOptions }: { roleOptions: string[] }) => {
       ) : filtered.length === 0 ? (
         <EmptyState icon={Database} title="No Logs Found" description="No audit entries match the current filters." />
       ) : (
-        <div className="overflow-x-auto border border-silver-medium rounded-panel">
+        <div className="overflow-x-auto border border-cool-steel rounded-panel">
           <table className="w-full text-left">
             <thead className="bg-white/50">
               <tr>
                 {['Timestamp', 'User', 'Action', 'Details'].map(h => (
-                  <th key={h} className="px-6 py-4 text-[9px] font-bold text-silver-dark uppercase tracking-[0.2em]">{h}</th>
+                  <th key={h} className="px-6 py-4 text-[9px] font-bold text-cool-steel uppercase tracking-[0.2em]">{h}</th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-silver-medium">
+            <tbody className="divide-y divide-cool-steel">
               {filtered.map((log, i) => (
                 <tr key={log.id || i} className="hover:bg-white/30 transition-colors">
-                  <td className="px-6 py-4 text-[10px] font-bold text-silver-dark tracking-wider whitespace-nowrap">
+                  <td className="px-6 py-4 text-[10px] font-bold text-cool-steel tracking-wider whitespace-nowrap">
                     {log.timestamp ? new Date(log.timestamp).toLocaleString().toUpperCase() : '—'}
                   </td>
                   <td className="px-6 py-4 text-[11px] font-bold text-text-primary">{log.user || '—'}</td>
-                  <td className="px-6 py-4 text-[10px] font-medium text-gold-medium uppercase tracking-wide">
+                  <td className="px-6 py-4 text-[10px] font-medium text-blue-slate uppercase tracking-wide">
                     {(log.action || '').replace(/_/g, ' ')}
                   </td>
                   <td className="px-6 py-4 text-[10px] text-text-secondary truncate max-w-xs">
@@ -417,8 +417,8 @@ export const AdminDashboardView = ({ stats }: AdminDashboardViewProps) => {
     ), [users, userSearch]);
 
   const kpiCards = [
-    { label: 'Total Users', value: analytics?.total_users ?? stats?.total_users ?? 0, icon: Users, color: 'text-gold-medium' },
-    { label: 'Total Notes', value: stats?.total_notes ?? 0, icon: FileText, color: 'text-gold-dark' },
+    { label: 'Total Users', value: analytics?.total_users ?? stats?.total_users ?? 0, icon: Users, color: 'text-blue-slate' },
+    { label: 'Total Notes', value: stats?.total_notes ?? 0, icon: FileText, color: 'text-jet-black' },
     { label: 'AI Requests', value: analytics?.total_extractions ?? stats?.total_ai_requests ?? 0, icon: Activity, color: 'text-clinical-amber' },
   ];
 
@@ -443,14 +443,14 @@ export const AdminDashboardView = ({ stats }: AdminDashboardViewProps) => {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: idx * 0.08 }}
-            className="bg-white border-2 border-silver-medium p-8 rounded-none shadow-sm hover:border-gold-medium transition-all group"
+            className="bg-white border-2 border-cool-steel p-8 rounded-none shadow-sm hover:border-blue-slate transition-all group"
           >
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-[10px] font-black tracking-[0.4em] text-silver-dark uppercase mb-4 opacity-70">{card.label}</p>
+                <p className="text-[10px] font-black tracking-[0.4em] text-cool-steel uppercase mb-4 opacity-70">{card.label}</p>
                 <p className="text-5xl font-display font-black text-text-primary tracking-tighter">{card.value.toLocaleString()}</p>
               </div>
-              <div className={cn('p-3 bg-silver-light border-2 border-silver-medium rounded-none transition-all group-hover:bg-gold-light/20 group-hover:border-gold-medium', card.color.replace('text-clinical-', 'text-gold-'))}>
+              <div className={cn('p-3 bg-light-cyan border-2 border-cool-steel rounded-none transition-all group-hover:bg-light-blue/20 group-hover:border-blue-slate', card.color.replace('text-clinical-', 'text-gold-'))}>
                 <card.icon className="h-6 w-6" />
               </div>
             </div>
@@ -459,7 +459,7 @@ export const AdminDashboardView = ({ stats }: AdminDashboardViewProps) => {
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b-2 border-silver-medium gap-10">
+      <div className="flex border-b-2 border-cool-steel gap-10">
         {tabs.map(tab => (
           <button
             key={tab.key}
@@ -467,8 +467,8 @@ export const AdminDashboardView = ({ stats }: AdminDashboardViewProps) => {
             className={cn(
               'pb-5 text-[10px] font-black tracking-[0.3em] uppercase transition-all border-b-4 -mb-[2px]',
               activeTab === tab.key
-                ? 'border-gold-medium text-text-primary'
-                : 'border-transparent text-silver-dark hover:text-text-primary hover:border-silver-medium'
+                ? 'border-blue-slate text-text-primary'
+                : 'border-transparent text-cool-steel hover:text-text-primary hover:border-cool-steel'
             )}
           >
             {tab.label}
@@ -508,13 +508,13 @@ export const AdminDashboardView = ({ stats }: AdminDashboardViewProps) => {
           >
             <div className="flex items-center gap-4">
               <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-silver-dark" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-cool-steel" />
                 <input
                   type="text"
                   placeholder="Search users..."
                   value={userSearch}
                   onChange={(e) => setUserSearch(e.target.value)}
-                  className="w-full bg-silver-light border border-silver-medium pl-9 pr-4 py-2.5 text-[11px] font-medium text-text-primary placeholder:text-silver-dark focus:border-gold-medium/50 focus:outline-none transition-all"
+                  className="w-full bg-light-cyan border border-cool-steel pl-9 pr-4 py-2.5 text-[11px] font-medium text-text-primary placeholder:text-cool-steel focus:border-blue-slate/50 focus:outline-none transition-all"
                 />
               </div>
               <Button onClick={() => setShowAddModal(true)} size="sm">
@@ -527,12 +527,12 @@ export const AdminDashboardView = ({ stats }: AdminDashboardViewProps) => {
             ) : filteredUsers.length === 0 ? (
               <EmptyState icon={Users} title="No Users Found" description="Add your first user or adjust the search filter." />
             ) : (
-              <div className="overflow-x-auto border border-silver-medium rounded-panel">
+              <div className="overflow-x-auto border border-cool-steel rounded-panel">
                 <table className="w-full text-left">
                   <thead className="bg-white/50">
                     <tr>
                       {['Email', 'Name', 'Role', 'Created', 'Actions'].map(h => (
-                        <th key={h} className="px-6 py-4 text-[9px] font-bold text-silver-dark uppercase tracking-[0.2em]">{h}</th>
+                        <th key={h} className="px-6 py-4 text-[9px] font-bold text-cool-steel uppercase tracking-[0.2em]">{h}</th>
                       ))}
                     </tr>
                   </thead>

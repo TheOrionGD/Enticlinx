@@ -27,10 +27,10 @@ export const ROLES = {
  */
 export const ENTITY_COLORS: Record<string, string> = {
   PROBLEM: 'text-red-700 bg-red-50 border-red-100',
-  SYMPTOM: 'text-gold-dark bg-gold-light/50 border-gold-medium/20',
-  MEDICATION: 'text-silver-dark bg-silver-light border-silver-medium/30',
-  PROCEDURE: 'text-gold-medium bg-gold-light/30 border-gold-medium/20',
-  ANATOMY: 'text-text-secondary bg-silver-light border-silver-medium/20',
+  SYMPTOM: 'text-jet-black bg-light-blue/50 border-blue-slate/20',
+  MEDICATION: 'text-cool-steel bg-light-cyan border-cool-steel/30',
+  PROCEDURE: 'text-blue-slate bg-light-blue/30 border-blue-slate/20',
+  ANATOMY: 'text-text-secondary bg-light-cyan border-cool-steel/20',
 };
 
 /**

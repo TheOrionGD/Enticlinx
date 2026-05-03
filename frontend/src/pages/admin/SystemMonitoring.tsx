@@ -51,35 +51,35 @@ export const SystemMonitoring = () => {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="bg-white border border-silver-medium p-6 flex items-center justify-between">
+        <div className="bg-white border border-cool-steel p-6 flex items-center justify-between">
           <div>
             <p className="text-sm font-bold tracking-widest text-base-500 uppercase">API Status</p>
-            <p className={`text-2xl font-display font-bold mt-1 uppercase ${health?.api === 'healthy' ? 'text-gold-dark' : 'text-red-600'}`}>
+            <p className={`text-2xl font-display font-bold mt-1 uppercase ${health?.api === 'healthy' ? 'text-jet-black' : 'text-red-600'}`}>
               {health?.api || 'Unknown'}
             </p>
           </div>
-          <Server className="h-8 w-8 text-gold-dark" />
+          <Server className="h-8 w-8 text-jet-black" />
         </div>
-        <div className="bg-white border border-silver-medium p-6 flex items-center justify-between">
+        <div className="bg-white border border-cool-steel p-6 flex items-center justify-between">
           <div>
             <p className="text-sm font-bold tracking-widest text-base-500 uppercase">Queue Depth</p>
             <p className="text-2xl font-display font-bold text-text-primary mt-1">{health?.pending_reviews || 0}</p>
           </div>
-          <Database className="h-8 w-8 text-gold-500" />
+          <Database className="h-8 w-8 text-blue-slate" />
         </div>
-        <div className="bg-white border border-silver-medium p-6 flex items-center justify-between">
+        <div className="bg-white border border-cool-steel p-6 flex items-center justify-between">
           <div>
             <p className="text-sm font-bold tracking-widest text-base-500 uppercase">ML Engine</p>
-            <p className={`text-2xl font-display font-bold mt-1 uppercase ${health?.ml_engine === 'ready' ? 'text-gold-dark' : 'text-clinical-amber'}`}>
+            <p className={`text-2xl font-display font-bold mt-1 uppercase ${health?.ml_engine === 'ready' ? 'text-jet-black' : 'text-clinical-amber'}`}>
               {health?.ml_engine || 'Starting'}
             </p>
           </div>
           <Cpu className="h-8 w-8 text-clinical-amber" />
         </div>
-        <div className="bg-white border border-silver-medium p-6 flex items-center justify-between">
+        <div className="bg-white border border-cool-steel p-6 flex items-center justify-between">
           <div>
             <p className="text-sm font-bold tracking-widest text-base-500 uppercase">DB Core</p>
-            <p className={`text-2xl font-display font-bold mt-1 uppercase ${health?.database === 'connected' ? 'text-gold-dark' : 'text-red-600'}`}>
+            <p className={`text-2xl font-display font-bold mt-1 uppercase ${health?.database === 'connected' ? 'text-jet-black' : 'text-red-600'}`}>
               {health?.database || 'Offline'}
             </p>
           </div>
@@ -88,19 +88,19 @@ export const SystemMonitoring = () => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white border border-silver-medium">
-          <div className="px-6 py-4 border-b border-silver-medium flex justify-between items-center">
+        <div className="bg-white border border-cool-steel">
+          <div className="px-6 py-4 border-b border-cool-steel flex justify-between items-center">
             <h2 className="text-lg font-medium text-text-primary">Active Processing Jobs</h2>
-            <span className="text-xs tracking-widest text-gold-500 uppercase flex items-center gap-2">
-              <span className="h-2 w-2 bg-gold-500 rounded-full animate-pulse"></span> {health?.total_notes || 0} Total Notes
+            <span className="text-xs tracking-widest text-blue-slate uppercase flex items-center gap-2">
+              <span className="h-2 w-2 bg-blue-slate rounded-full animate-pulse"></span> {health?.total_notes || 0} Total Notes
             </span>
           </div>
           <div className="p-6">
             <div className="space-y-4">
-              <div className="border border-silver-medium p-4 bg-silver-light/20">
+              <div className="border border-cool-steel p-4 bg-light-cyan/20">
                 <div className="flex justify-between items-center mb-2">
                   <span className="text-sm font-bold tracking-wider text-text-primary uppercase">System Throughput</span>
-                  <span className="text-xs font-bold text-gold-500">{(health?.total_extractions || 0) > 0 ? 'Optimal' : 'Idle'}</span>
+                  <span className="text-xs font-bold text-blue-slate">{(health?.total_extractions || 0) > 0 ? 'Optimal' : 'Idle'}</span>
                 </div>
                 <div className="flex items-center gap-4 mt-2">
                   <div className="flex-1">

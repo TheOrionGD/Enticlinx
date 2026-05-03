@@ -9,6 +9,8 @@ export interface Entity {
   confidence: number;
   icd10Code?: string;
   icd10Description?: string;
+  reviewed?: boolean;
+  action?: 'approve' | 'reject';
 }
 
 export interface ICDResult {

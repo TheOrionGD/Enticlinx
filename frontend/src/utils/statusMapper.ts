@@ -12,7 +12,7 @@
 /**
  * Backend status types for notes, as defined in api.types.ts
  */
-export type NoteStatus = 'pending' | 'processing' | 'processed' | 'error';
+export type NoteStatus = 'DRAFT' | 'PROCESSING' | 'REVIEWED' | 'AUDITED' | 'APPROVED' | 'ERROR' | 'pending' | 'processing' | 'processed' | 'error';
 
 /**
  * Badge component variant types
@@ -40,6 +40,13 @@ export type NoteStatusString = Extract<NoteStatus, string>;
  * direct inline mappings to ensure consistency.
  */
 export const STATUS_VARIANT_MAP: Readonly<Record<NoteStatus, BadgeStatusVariant>> = {
+  DRAFT: 'pending',
+  PROCESSING: 'processing',
+  REVIEWED: 'processed',
+  AUDITED: 'processed',
+  APPROVED: 'success',
+  ERROR: 'error',
+  // Legacy mappings
   pending: 'pending',
   processing: 'processing',
   processed: 'success',
@@ -50,6 +57,13 @@ export const STATUS_VARIANT_MAP: Readonly<Record<NoteStatus, BadgeStatusVariant>
  * Readonly mapping from NoteStatus to human-readable display labels
  */
 export const STATUS_DISPLAY_LABELS: Readonly<Record<NoteStatus, string>> = {
+  DRAFT: 'Draft',
+  PROCESSING: 'Processing',
+  REVIEWED: 'Reviewed',
+  AUDITED: 'Audited',
+  APPROVED: 'Approved',
+  ERROR: 'Error',
+  // Legacy labels
   pending: 'Pending',
   processing: 'Processing',
   processed: 'Processed',
@@ -65,13 +79,6 @@ export const STATUS_DISPLAY_LABELS: Readonly<Record<NoteStatus, string>> = {
  * 
  * @param status - The NoteStatus to convert
  * @returns The corresponding BadgeStatusVariant for use with the Badge component
- * 
- * @example
- * ```typescript
- * const variant = getStatusVariant('pending'); // returns 'pending'
- * const variant = getStatusVariant('processed'); // returns 'success'
- * const variant = getStatusVariant('error'); // returns 'error'
- * ```
  */
 export function getStatusVariant(status: NoteStatus): BadgeStatusVariant {
   return STATUS_VARIANT_MAP[status];
@@ -79,38 +86,20 @@ export function getStatusVariant(status: NoteStatus): BadgeStatusVariant {
 
 /**
  * Type guard to validate if a value is a valid NoteStatus.
- * Useful for runtime validation of dynamic data from the backend.
- * 
- * @param value - The value to check
- * @returns True if the value is a valid NoteStatus, false otherwise
- * 
- * @example
- * ```typescript
- * if (isValidNoteStatus(someValue)) {
- *   // TypeScript narrows type to NoteStatus here
- *   const variant = getStatusVariant(someValue);
- * }
- * ```
  */
 export function isValidNoteStatus(value: unknown): value is NoteStatus {
   if (typeof value !== 'string') {
     return false;
   }
-  const validStatuses: readonly NoteStatus[] = ['pending', 'processing', 'processed', 'error'];
+  const validStatuses: readonly NoteStatus[] = [
+    'DRAFT', 'PROCESSING', 'REVIEWED', 'AUDITED', 'APPROVED', 'ERROR',
+    'pending', 'processing', 'processed', 'error'
+  ];
   return validStatuses.includes(value as NoteStatus);
 }
 
 /**
  * Returns a human-readable display label for a NoteStatus.
- * 
- * @param status - The NoteStatus to get a label for
- * @returns A human-readable string suitable for UI display
- * 
- * @example
- * ```typescript
- * const label = getStatusDisplayLabel('processing'); // returns 'Processing'
- * const label = getStatusDisplayLabel('pending'); // returns 'Pending'
- * ```
  */
 export function getStatusDisplayLabel(status: NoteStatus): string {
   return STATUS_DISPLAY_LABELS[status];
@@ -122,11 +111,6 @@ export function getStatusDisplayLabel(status: NoteStatus): string {
 
 /**
  * Safely gets a status variant with a fallback for invalid statuses.
- * Use this when you need to handle potentially invalid input gracefully.
- * 
- * @param status - The status to convert (may be invalid)
- * @param fallback - The fallback variant to use (defaults to 'default')
- * @returns The BadgeStatusVariant or fallback if status is invalid
  */
 export function safeGetStatusVariant(
   status: unknown, 
@@ -140,31 +124,21 @@ export function safeGetStatusVariant(
 
 /**
  * Checks if a NoteStatus represents an error state.
- * 
- * @param status - The NoteStatus to check
- * @returns True if the status is 'error', false otherwise
  */
 export function isErrorStatus(status: NoteStatus): boolean {
-  return status === 'error';
+  return status === 'ERROR' || status === 'error';
 }
 
 /**
  * Checks if a NoteStatus represents a completed state.
- * A completed state is one where processing has finished (successfully or with error).
- * 
- * @param status - The NoteStatus to check
- * @returns True if the status is 'processed' or 'error', false otherwise
  */
 export function isCompletedStatus(status: NoteStatus): boolean {
-  return status === 'processed' || status === 'error';
+  return status === 'APPROVED' || status === 'processed' || status === 'ERROR' || status === 'error';
 }
 
 /**
  * Checks if a NoteStatus represents an in-progress state.
- * 
- * @param status - The NoteStatus to check
- * @returns True if the status is 'pending' or 'processing', false otherwise
  */
 export function isInProgressStatus(status: NoteStatus): boolean {
-  return status === 'pending' || status === 'processing';
+  return ['DRAFT', 'PROCESSING', 'REVIEWED', 'AUDITED', 'pending', 'processing'].includes(status);
 }

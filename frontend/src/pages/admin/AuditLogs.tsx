@@ -82,7 +82,7 @@ export const AuditLogs = () => {
             <input 
               type="text" 
               placeholder="Search ledger..." 
-              className="bg-silver-light border border-silver-medium py-2 pl-10 pr-4 text-xs text-text-primary focus:border-gold-500 outline-none"
+              className="bg-light-cyan border border-cool-steel py-2 pl-10 pr-4 text-xs text-text-primary focus:border-blue-slate outline-none"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
             />
@@ -90,7 +90,7 @@ export const AuditLogs = () => {
           <PhiToggle isRedacted={isRedacted} onToggle={setIsRedacted} />
           <button 
             onClick={handleExport}
-            className="flex items-center gap-2 bg-white border border-silver-medium text-text-primary px-4 py-2 font-bold tracking-widest text-sm hover:text-gold-400 hover:border-gold-500/50 transition-colors"
+            className="flex items-center gap-2 bg-white border border-cool-steel text-text-primary px-4 py-2 font-bold tracking-widest text-sm hover:text-blue-slate hover:border-blue-slate/50 transition-colors"
           >
             <Download className="h-4 w-4" />
             EXPORT CSV
@@ -98,7 +98,7 @@ export const AuditLogs = () => {
         </div>
       </div>
 
-      <div className="bg-white border border-silver-medium overflow-x-auto min-h-[400px]">
+      <div className="bg-white border border-cool-steel overflow-x-auto min-h-[400px]">
         {isLoading ? (
           <div className="flex flex-col items-center justify-center py-40 gap-4">
             <Spinner size="lg" />
@@ -107,30 +107,30 @@ export const AuditLogs = () => {
         ) : (
           <table className="w-full text-left border-collapse font-mono text-sm">
             <thead>
-              <tr className="border-b border-silver-medium bg-silver-light/50">
+              <tr className="border-b border-cool-steel bg-light-cyan/50">
                 <th className="px-6 py-4 font-bold text-base-500 uppercase text-[10px]">Timestamp</th>
                 <th className="px-6 py-4 font-bold text-base-500 uppercase text-[10px]">User</th>
                 <th className="px-6 py-4 font-bold text-base-500 uppercase text-[10px]">Action</th>
                 <th className="px-6 py-4 font-bold text-base-500 uppercase text-[10px]">Details</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-silver-medium">
+            <tbody className="divide-y divide-cool-steel">
               {logs.map((log) => {
                 const detailsStr = getDetailsString(log.details);
                 const hasPhiMarkers = detailsStr.includes('patient') || detailsStr.includes('PHI');
                 
                 return (
-                  <tr key={log.id} className="hover:bg-silver-medium/50 transition-colors text-base-400">
+                  <tr key={log.id} className="hover:bg-cool-steel/50 transition-colors text-base-400">
                     <td className="px-6 py-4 whitespace-nowrap text-[11px]">{new Date(log.timestamp).toLocaleString()}</td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className="text-text-primary font-bold">{log.user}</span>
-                      <span className="ml-2 px-1.5 py-0.5 border border-silver-medium text-[9px] uppercase">{log.role}</span>
+                      <span className="ml-2 px-1.5 py-0.5 border border-cool-steel text-[9px] uppercase">{log.role}</span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`px-2 py-0.5 border text-[10px] bg-silver-light ${
-                        (log.action || '').includes('AUTH') ? 'border-gold-dark text-gold-dark' :
+                      <span className={`px-2 py-0.5 border text-[10px] bg-light-cyan ${
+                        (log.action || '').includes('AUTH') ? 'border-jet-black text-jet-black' :
                         (log.action || '').includes('SEC') || log.status === 'failure' ? 'border-red-600 text-red-600' :
-                        'border-silver-dark'
+                        'border-cool-steel'
                       }`}>
                         {(log.action || 'UNKNOWN').replace('_', ' ')}
                       </span>

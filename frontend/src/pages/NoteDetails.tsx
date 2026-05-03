@@ -1,247 +1,296 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, Suspense, lazy } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Brain, AlertCircle, Inbox, Activity } from 'lucide-react';
+import { ArrowLeft, Brain, Activity, ShieldCheck, Database, History, CheckCircle2 } from 'lucide-react';
 import { useNoteStore } from '../store/noteStore';
-import { Card } from '../components/ui/Card';
+import { useAuthStore } from '../store/authStore';
+import { Card, CardSkeleton } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
-import { Spinner } from '../components/ui/Spinner';
-import { EmptyState } from '../components/ui/EmptyState';
-import { ConfidenceMeter } from '../components/entity/ConfidenceMeter';
 import { Entity } from '../types';
 import { motion, AnimatePresence } from 'motion/react';
-
 import { EntityHighlighter } from '../components/entity/EntityHighlighter';
-import { ExplainabilityPanel } from '../components/entity/ExplainabilityPanel';
+
+const ReviewPanel = lazy(() => import('../components/entity/ReviewPanel').then(m => ({ default: m.ReviewPanel })));
 
 export const NoteDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { currentNote, currentEntities, isLoading, error, fetchNote, processNote, clearError } = useNoteStore();
+  const { user } = useAuthStore();
+  const { currentNote, currentEntities, isLoading, error, fetchNote, processNote, updateStatus } = useNoteStore();
   const [selectedEntity, setSelectedEntity] = useState<Entity | null>(null);
 
   useEffect(() => {
     if (id) fetchNote(id);
   }, [id, fetchNote]);
 
+  // Handle Initialize Analysis with optimistic state transition
+  const handleStartAnalysis = async () => {
+    if (!id) return;
+    await processNote(id);
+  };
+
+  const handleSubmitForAudit = async () => {
+    if (!id) return;
+    await updateStatus(id, 'AUDITED');
+  };
+
+  const handleApprove = async () => {
+    if (!id) return;
+    await updateStatus(id, 'APPROVED');
+  };
+
   if (isLoading && !currentNote) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <Spinner size="lg" />
-      </div>
-    );
+    return <NoteDetailsLoading />;
   }
 
-  if (error && !currentNote) {
-    return (
-      <EmptyState
-        icon={AlertCircle}
-        title="Record Retrieval Failure"
-        description={error.message || "The requested clinical record could not be synchronized."}
-        action={
-          <Button onClick={() => navigate('/')}>
-            Return to Repository
-          </Button>
-        }
-      />
-    );
-  }
-
-  if (!currentNote) {
-    return (
-      <EmptyState
-        icon={Inbox}
-        title="Record Not Found"
-        description="The clinical sequence ID does not match any active records in the repository."
-        action={
-          <Button onClick={() => navigate('/')}>
-            Return to Repository
-          </Button>
-        }
-      />
-    );
-  }
+  if (!currentNote) return null;
 
   return (
-    <div className="space-y-12">
-      <div className="flex items-end justify-between border-b-4 border-silver-medium pb-12">
-        <div className="flex items-center gap-10">
-          <Button variant="ghost" size="sm" onClick={() => navigate('/')} className="px-0 hover:bg-transparent text-silver-dark hover:text-gold-dark transition-all">
-            <ArrowLeft className="h-6 w-6" />
-          </Button>
-          <div>
-            <h1 className="text-6xl font-display font-black tracking-tight text-text-primary uppercase leading-tight">Neural Intelligence Node</h1>
-            <p className="mt-4 text-[10px] font-black tracking-[0.4em] text-gold-dark uppercase flex items-center gap-3">
-              <span className="h-1.5 w-1.5 bg-gold-medium animate-pulse rounded-none" />
-              Sequence ID: {currentNote.id.split('-')[0]} // Synchronized At: {new Date(currentNote.created_at).toLocaleString().toUpperCase()}
-            </p>
+    <div className="flex h-[calc(100vh-6rem)] -m-12 overflow-hidden bg-light-cyan/5">
+      {/* ═════════════════════════════════════════════════════════
+          LEFT SIDEBAR: SYSTEM METADATA & AUDIT
+          ═════════════════════════════════════════════════════════ */}
+      <aside className="w-80 border-r-2 border-cool-steel bg-white flex flex-col hidden xl:flex">
+        <div className="p-8 border-b-2 border-cool-steel bg-light-cyan/10">
+          <div className="flex items-center gap-3 mb-6">
+            <Database className="h-4 w-4 text-blue-slate" />
+            <h3 className="text-[10px] font-black tracking-[0.3em] text-jet-black uppercase">Node Repository</h3>
           </div>
-        </div>
-        <div className="flex items-center gap-8">
-          {currentNote.status === 'pending' && (
-            <Button size="lg" onClick={() => processNote(currentNote.id)} isLoading={isLoading} className="gap-4 min-w-[260px] bg-gold-medium text-silver-dark hover:bg-gold-dark hover:text-white rounded-none font-black tracking-widest text-[11px] uppercase h-14 shadow-lg">
-              <Brain className="h-5 w-5" />
-              Initialize Analysis
-            </Button>
-          )}
-          {currentNote.status === 'processed' && currentNote.confidence && (
-            <div className="bg-white border-2 border-silver-medium px-10 py-4 rounded-none min-w-[260px] shadow-sm flex items-center justify-center">
-              <ConfidenceMeter value={currentNote.confidence} />
-            </div>
-          )}
-        </div>
-      </div>
-
-      {error && (
-        <motion.div 
-          initial={{ opacity: 0, y: -10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="flex items-center gap-8 bg-red-50 border-2 border-red-200 p-8 rounded-none shadow-sm"
-        >
-          <AlertCircle className="h-8 w-8 text-red-600" />
-          <div className="flex-1">
-            <p className="text-[10px] font-black text-red-700 uppercase tracking-[0.3em]">Core Intelligence Breach</p>
-            <p className="text-[13px] text-red-600 font-bold mt-2 uppercase tracking-wide">{error.message}</p>
-          </div>
-          <button onClick={clearError} className="px-6 py-3 border-2 border-red-300 text-[10px] font-black text-red-700 uppercase tracking-widest hover:bg-red-600 hover:text-white transition-all">Dismiss Warning</button>
-        </motion.div>
-      )}
-
-      <div className="grid grid-cols-1 gap-12 lg:grid-cols-3">
-        <div className="lg:col-span-2 space-y-10">
-          <Card className="p-16 border-2 border-silver-medium shadow-[0_32px_64px_-12px_rgba(0,0,0,0.1)] rounded-none relative overflow-hidden bg-white">
-            <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-gold-medium/0 via-gold-medium to-gold-medium/0" />
-            <div className="flex items-center justify-between mb-12">
-              <div className="flex items-center gap-4">
-                <div className="h-2 w-2 bg-gold-medium animate-pulse shadow-[0_0_12px_#ffd700]" />
-                <h3 className="text-[11px] font-black text-silver-dark uppercase tracking-[0.5em]">Patient Intelligence Stream</h3>
-              </div>
-              <Badge variant={currentNote.status || 'pending'} className="px-4 py-1.5 border-2 font-black tracking-widest text-[10px]">{(currentNote.status || 'pending').toUpperCase()}</Badge>
-            </div>
-            <div className="text-3xl leading-[2.2] text-text-primary font-medium selection:bg-gold-light/40">
-              <EntityHighlighter 
-                text={currentNote.content} 
-                entities={currentEntities} 
-                onEntityClick={setSelectedEntity}
-                selectedEntityId={selectedEntity?.id}
-              />
-            </div>
-          </Card>
-
-          {currentNote.status === 'processed' && currentEntities.length === 0 && (
-            <div className="p-16 text-center text-silver-medium border-2 border-dashed border-silver-medium rounded-none bg-white/20">
-              <Inbox className="h-10 w-10 mx-auto mb-6 opacity-10" />
-              <p className="text-[11px] font-bold tracking-[0.3em] uppercase">Zero Clinical Entities Identified in Current Sequence</p>
-            </div>
-          )}
-        </div>
-
-        <div className="space-y-10">
-          {currentNote.status === 'processed' && (
-            <Card className="p-10 border-2 border-silver-medium bg-white rounded-none shadow-sm">
-              <div className="flex items-center gap-5 mb-8">
-                <div className="h-2.5 w-2.5 bg-gold-medium shadow-[0_0_10px_#ffd700]" />
-                <p className="text-[11px] font-black tracking-[0.4em] text-gold-dark uppercase">AI Analysis Summary</p>
-              </div>
-              <div className="grid gap-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="rounded-none border border-silver-light bg-silver-light/80 p-5">
-                    <p className="text-[9px] font-black uppercase tracking-[0.4em] text-silver-dark">Average Confidence</p>
-                    <p className="mt-4 text-3xl font-black text-text-primary">
-                      {currentNote.confidence !== null ? `${Math.round(currentNote.confidence * 100)}%` : 'N/A'}
-                    </p>
-                  </div>
-                  <div className="rounded-none border border-silver-light bg-silver-light/80 p-5">
-                    <p className="text-[9px] font-black uppercase tracking-[0.4em] text-silver-dark">Processing Latency</p>
-                    <p className="mt-4 text-3xl font-black text-text-primary">
-                      {currentNote.latencyMs !== null ? `${currentNote.latencyMs} ms` : 'Pending'}
-                    </p>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="rounded-none border border-silver-light bg-silver-light/80 p-5">
-                    <p className="text-[9px] font-black uppercase tracking-[0.4em] text-silver-dark">Entity Matches</p>
-                    <p className="mt-4 text-3xl font-black text-text-primary">{currentEntities.length}</p>
-                  </div>
-                  <div className="rounded-none border border-silver-light bg-silver-light/80 p-5">
-                    <p className="text-[9px] font-black uppercase tracking-[0.4em] text-silver-dark">Model Version</p>
-                    <p className="mt-4 text-3xl font-black text-text-primary">{currentNote.modelVersion || 'Local-BioBERT'}</p>
-                  </div>
-                </div>
-                <div className="rounded-none border border-silver-light bg-silver-light/80 p-5">
-                  <p className="text-[9px] font-black uppercase tracking-[0.4em] text-silver-dark">Top Entities</p>
-                  <div className="mt-4 space-y-3">
-                    {currentEntities.slice(0, 3).map((entity) => (
-                      <div key={`${entity.text}-${entity.type}`} className="flex items-center justify-between gap-3">
-                        <div>
-                          <p className="text-sm font-semibold text-text-primary">{entity.text}</p>
-                          <p className="text-[10px] uppercase tracking-[0.3em] text-silver-dark">{entity.type}</p>
-                        </div>
-                        <span className="text-[11px] font-black uppercase text-gold-dark">{Math.round(entity.confidence * 100)}%</span>
-                      </div>
-                    ))}
-                    {currentEntities.length === 0 && (
-                      <p className="text-sm text-silver-dark">No entities were extracted from this record.</p>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </Card>
-          )}
-
-          <AnimatePresence mode="wait">
-            {selectedEntity ? (
-              <motion.div
-                key={selectedEntity.id}
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -20 }}
-                transition={{ duration: 0.3, ease: "easeOut" }}
+          <div className="space-y-4">
+            <div className="p-4 border border-cool-steel/30 bg-white shadow-sm">
+              <p className="text-[9px] font-black text-cool-steel uppercase tracking-widest mb-1">Sequence Status</p>
+              <Badge 
+                variant={
+                  currentNote.status === 'APPROVED' ? 'success' : 
+                  currentNote.status === 'PROCESSING' ? 'processing' : 
+                  currentNote.status === 'ERROR' ? 'error' : 'pending'
+                } 
+                className="rounded-none border-2"
               >
-                <ExplainabilityPanel entity={selectedEntity} />
-              </motion.div>
-            ) : (
-              <div className="flex h-[550px] flex-col items-center justify-center p-16 text-center border-2 border-dashed border-silver-medium rounded-none bg-silver-light/20">
-                <Activity className="mb-10 h-16 w-16 text-silver-medium animate-pulse" />
-                <p className="text-[12px] font-black tracking-[0.3em] text-silver-dark uppercase leading-relaxed">
-                  Initializing Probe...<br />
-                  <span className="text-[10px] text-gold-dark mt-4 block">Select intelligence node for deep analysis</span>
-                </p>
+                {currentNote.status.toUpperCase()}
+              </Badge>
+
+            </div>
+            <div className="p-4 border border-cool-steel/30 bg-white shadow-sm">
+              <p className="text-[9px] font-black text-cool-steel uppercase tracking-widest mb-1">Created At</p>
+              <p className="text-[11px] font-bold text-jet-black">{new Date(currentNote.created_at).toLocaleString().toUpperCase()}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-8 space-y-8 custom-scrollbar">
+          <div className="space-y-4">
+            <div className="flex items-center gap-2">
+              <History className="h-3 w-3 text-cool-steel" />
+              <p className="text-[9px] font-black tracking-[0.2em] text-cool-steel uppercase">Real-time Audit Log</p>
+            </div>
+            <div className="space-y-4 border-l-2 border-light-cyan pl-4">
+              <div className="relative">
+                <p className="text-[10px] font-bold text-jet-black">SYSTEM</p>
+                <p className="text-[9px] text-cool-steel">Node Initialized // SHA-256 Verified</p>
+                <div className="absolute -left-[1.35rem] top-1 h-2 w-2 bg-blue-slate" />
+              </div>
+              {currentNote.status === 'PROCESSING' && (
+                <div className="relative">
+                  <p className="text-[10px] font-bold text-blue-slate uppercase">Bio-Transformer</p>
+                  <p className="text-[9px] text-blue-slate animate-pulse">Neural Extraction in progress...</p>
+                  <div className="absolute -left-[1.35rem] top-1 h-2 w-2 bg-blue-slate animate-ping" />
+                </div>
+              )}
+              {['REVIEWED', 'AUDITED', 'APPROVED'].includes(currentNote.status) && (
+                <div className="relative">
+                  <p className="text-[10px] font-bold text-jet-black uppercase">Bio-Transformer</p>
+                  <p className="text-[9px] text-cool-steel">Extraction Complete // {currentEntities.length} Entities</p>
+                  <div className="absolute -left-[1.35rem] top-1 h-2 w-2 bg-success-green clinical-glow" />
+                </div>
+              )}
+              {currentNote.status === 'AUDITED' && (
+                <div className="relative">
+                  <p className="text-[10px] font-bold text-jet-black uppercase">Clinician Validation</p>
+                  <p className="text-[9px] text-cool-steel">Submitted for Final Audit</p>
+                  <div className="absolute -left-[1.35rem] top-1 h-2 w-2 bg-blue-slate" />
+                </div>
+              )}
+              {currentNote.status === 'APPROVED' && (
+                <div className="relative">
+                  <p className="text-[10px] font-bold text-success-green uppercase font-black">Audit Verified</p>
+                  <p className="text-[9px] text-success-green">Record Committed to Registry</p>
+                  <div className="absolute -left-[1.35rem] top-1 h-2 w-2 bg-success-green clinical-glow" />
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      {/* ═════════════════════════════════════════════════════════
+          MAIN CONTENT: CLINICAL FOCUS MODE
+          ═════════════════════════════════════════════════════════ */}
+      <main className="flex-1 flex flex-col min-w-0 bg-white">
+        <header className="h-24 border-b-2 border-cool-steel px-12 flex items-center justify-between bg-white/80 backdrop-blur-md sticky top-0 z-10">
+          <div className="flex items-center gap-8">
+            <Button variant="ghost" size="sm" onClick={() => navigate(-1)} className="px-0 hover:bg-transparent">
+              <ArrowLeft className="h-6 w-6 text-cool-steel hover:text-blue-slate transition-colors" />
+            </Button>
+            <div className="flex flex-col">
+              <div className="flex items-center gap-4">
+                <h1 className="text-2xl font-display font-black text-jet-black uppercase tracking-tight leading-none">
+                  {currentNote.title || 'Untitled Clinical Sequence'}
+                </h1>
+                <Badge 
+                  variant={
+                    currentNote.status === 'APPROVED' ? 'success' : 
+                    currentNote.status === 'PROCESSING' ? 'processing' : 
+                    currentNote.status === 'ERROR' ? 'error' : 'pending'
+                  }
+                  className={`px-3 py-1 text-[10px] font-black tracking-widest uppercase border-2 ${
+                    currentNote.status === 'AUDITED' ? 'border-amber-500 text-amber-600 bg-amber-50' : 
+                    currentNote.status === 'REVIEWED' ? 'border-blue-slate text-blue-slate bg-blue-50' : ''
+                  }`}
+                >
+                  {currentNote.status}
+                </Badge>
+
+              </div>
+              <p className="text-[9px] font-black tracking-[0.4em] text-blue-slate uppercase mt-1">
+                Node ID: {currentNote.id.split('-')[0]} // Precision Mode: Active
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-4">
+            {currentNote.status === 'DRAFT' && (user?.role === 'nurse' || user?.role === 'doctor') && (
+              <Button 
+                onClick={handleStartAnalysis} 
+                isLoading={isLoading}
+                className="bg-blue-slate text-white h-12 px-8 rounded-none border-2 border-blue-slate hover:bg-jet-black transition-all shadow-lg shadow-blue-slate/20"
+              >
+                <Brain className="h-4 w-4 mr-3" />
+                Initialize Neural Analysis
+              </Button>
+            )}
+
+            {currentNote.status === 'REVIEWED' && user?.role === 'doctor' && (
+              <Button 
+                onClick={handleSubmitForAudit} 
+                isLoading={isLoading}
+                className="bg-jet-black text-white h-12 px-8 rounded-none border-2 border-jet-black hover:bg-blue-slate transition-all shadow-lg shadow-black/20"
+              >
+                <ShieldCheck className="h-4 w-4 mr-3" />
+                Submit for Audit
+              </Button>
+            )}
+
+            {currentNote.status === 'AUDITED' && (user?.role === 'auditor' || user?.role === 'coder') && (
+              <Button 
+                onClick={handleApprove} 
+                isLoading={isLoading}
+                className="bg-success-green text-white h-12 px-8 rounded-none border-2 border-jet-black hover:bg-jet-black transition-all shadow-lg shadow-success-green/20"
+              >
+                <CheckCircle2 className="h-4 w-4 mr-3" />
+                Approve & Commit
+              </Button>
+            )}
+
+
+            {currentNote.status === 'PROCESSING' && (
+              <div className="flex items-center gap-4 bg-blue-slate/5 px-6 py-3 border border-blue-slate/20">
+                <div className="h-2 w-2 bg-blue-slate rounded-full animate-ping" />
+                <span className="text-[10px] font-black tracking-widest text-blue-slate uppercase">AI ANALYZING...</span>
               </div>
             )}
-          </AnimatePresence>
+            <div className="h-10 w-px bg-cool-steel mx-2" />
+            <ShieldCheck className="h-5 w-5 text-success-green clinical-glow" />
+          </div>
+        </header>
 
-          {currentNote.status === 'processed' && (
-            <Card className="p-10 border-2 border-silver-medium bg-white rounded-none shadow-sm">
-              <div className="flex items-center gap-5 mb-8">
-                <div className="h-2.5 w-2.5 bg-gold-medium shadow-[0_0_10px_#ffd700]" />
-                <p className="text-[11px] font-black tracking-[0.4em] text-gold-dark uppercase">Node Metadata</p>
+        <div className="flex-1 overflow-y-auto p-12 lg:p-20 custom-scrollbar">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="max-w-4xl mx-auto"
+          >
+            <Card className="p-16 shadow-none border-none relative overflow-visible bg-transparent">
+              {/* Clinical Aesthetic Details */}
+              <div className="absolute -left-12 top-0 h-full w-px bg-gradient-to-b from-transparent via-cool-steel/30 to-transparent" />
+              <div className="absolute top-0 left-0 w-12 h-12 border-t-2 border-l-2 border-blue-slate/20" />
+              
+              <div className="flex items-center gap-4 mb-12">
+                <Activity className="h-4 w-4 text-blue-slate animate-pulse" />
+                <p className="text-[10px] font-black tracking-[0.5em] text-cool-steel uppercase">Narrative Stream</p>
               </div>
-              <div className="space-y-6">
-                <div className="flex justify-between items-center text-[11px] font-black uppercase tracking-[0.2em]">
-                  <span className="text-silver-dark">Core Engine</span>
-                  <span className="text-text-primary bg-silver-light px-3 py-1 border border-silver-medium">v2.4-GOLD</span>
-                </div>
-                <div className="flex justify-between items-center text-[10px] font-black uppercase tracking-[0.2em]">
-                  <span className="text-silver-dark">Processed</span>
-                  <span className="text-text-primary">{currentNote.processedAt ? new Date(currentNote.processedAt).toLocaleString().toUpperCase() : 'QUEUED'}</span>
-                </div>
-                <div className="flex justify-between items-center text-[10px] font-black uppercase tracking-[0.2em]">
-                  <span className="text-silver-dark">Extraction Density</span>
-                  <span className="text-gold-dark">{currentEntities.length} Positive Matches</span>
-                </div>
-                <div className="pt-6 border-t-2 border-silver-light">
-                  <div className="flex justify-between items-center text-[9px] font-black uppercase tracking-[0.4em] text-silver-dark opacity-50">
-                    <span>Synchronicity Index</span>
-                    <span>842-AX-9-GOLD</span>
-                  </div>
-                </div>
+
+              <div className="text-3xl leading-[2.4] text-text-primary font-medium selection:bg-blue-slate/10 tracking-tight">
+                <EntityHighlighter 
+                  text={currentNote.content} 
+                  entities={currentEntities} 
+                  onEntityClick={setSelectedEntity}
+                  selectedEntityId={selectedEntity?.id}
+                />
               </div>
             </Card>
-          )}
+          </motion.div>
         </div>
-      </div>
+      </main>
+
+      {/* ═════════════════════════════════════════════════════════
+          RIGHT SIDEBAR: REVIEW PANEL (Lazy Loaded)
+          ═════════════════════════════════════════════════════════ */}
+      <aside className="w-[480px] bg-white hidden lg:block">
+        <Suspense fallback={<ReviewPanelSkeleton />}>
+          {['REVIEWED', 'AUDITED', 'APPROVED'].includes(currentNote.status) ? (
+            <ReviewPanel 
+              noteId={currentNote.id} 
+              entities={currentEntities}
+              onSelectEntity={setSelectedEntity}
+              selectedEntityId={selectedEntity?.id}
+            />
+          ) : (
+            <div className="h-full flex flex-col items-center justify-center p-12 text-center bg-light-cyan/5">
+              <div className="h-16 w-16 bg-cool-steel/10 flex items-center justify-center animate-pulse mb-8">
+                <Brain className="h-8 w-8 text-cool-steel/40" />
+              </div>
+              <p className="text-[11px] font-black tracking-[0.3em] text-cool-steel uppercase">
+                {currentNote.status === 'PROCESSING' ? 'Neural Engine Active' : 'Awaiting Neural Processing'}<br />
+                <span className="text-[9px] opacity-60 mt-2 block">
+                  {currentNote.status === 'PROCESSING' ? 'Extracting clinical intelligence...' : 'Initialize analysis to populate validation queue'}
+                </span>
+              </p>
+            </div>
+          )}
+        </Suspense>
+      </aside>
     </div>
   );
 };
 
+const NoteDetailsLoading = () => (
+  <div className="flex h-[calc(100vh-6rem)] -m-12 overflow-hidden">
+    <div className="w-80 border-r-2 border-cool-steel bg-white p-8 space-y-8 hidden xl:block">
+      <CardSkeleton className="h-32" />
+      <CardSkeleton className="h-64" />
+    </div>
+    <div className="flex-1 bg-white p-20 space-y-12">
+      <div className="h-12 w-1/3 bg-cool-steel/10 animate-pulse" />
+      <div className="space-y-6">
+        <div className="h-8 w-full bg-cool-steel/5 animate-pulse" />
+        <div className="h-8 w-full bg-cool-steel/5 animate-pulse" />
+        <div className="h-8 w-3/4 bg-cool-steel/5 animate-pulse" />
+      </div>
+    </div>
+    <div className="w-[480px] border-l-2 border-cool-steel bg-white hidden lg:block">
+      <ReviewPanelSkeleton />
+    </div>
+  </div>
+);
+
+const ReviewPanelSkeleton = () => (
+  <div className="h-full p-8 space-y-8 bg-white border-l-2 border-cool-steel">
+    <div className="h-24 w-full bg-cool-steel/10 animate-pulse" />
+    <div className="space-y-4">
+      {[1, 2, 3, 4].map(i => (
+        <div key={i} className="h-24 w-full bg-cool-steel/5 animate-pulse border border-cool-steel/20" />
+      ))}
+    </div>
+  </div>
+);

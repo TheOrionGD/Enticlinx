@@ -64,28 +64,37 @@ async def chat(request: ChatRequest, user: dict = Depends(require_permission("ch
     
     try:
         logger.info(
-            "Routing conversational AI request to Gemini",
+            "Routing request to Clinical Assistant",
             user_id=user_id,
             user_role=user.get("role"),
             message_length=len(request.message)
         )
         
-        # Call the AI chat service
-        response_data = await ai_chat_service.process_chat(
+        # Call the Clinical Assistant Service
+        from services.clinical_assistant_service import clinical_assistant
+        response_data = await clinical_assistant.process_query(
             message=request.message,
-            user_id=user_id,
+            user=user,
             context=request.context
         )
         
+        # Format for ChatResponse
+        formatted_response = {
+            "reply": response_data["reply"],
+            "icd_suggestions": response_data["icd_suggestions"],
+            "conversation_id": user_id,
+            "metadata": response_data["metadata"]
+        }
+        
         logger.info(
-            "Chat response generated successfully",
+            "Assistant response generated successfully",
             user_id=user_id,
-            reply_length=len(response_data.get("reply", ""))
+            provider=response_data.get("provider")
         )
         
         return SuccessResponse(
-            data=ChatResponse(**response_data),
-            message="Chat response generated"
+            data=ChatResponse(**formatted_response),
+            message="Assistant response generated"
         )
         
     except ValidationError as e:

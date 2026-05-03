@@ -10,8 +10,8 @@ export const Skeleton = ({ className, variant = 'rectangular', ...props }: Skele
   return (
     <div
       className={cn(
-        "animate-pulse bg-silver-medium/30",
-        variant === 'text' && "h-4 w-full rounded",
+        "animate-pulse bg-cool-steel/10",
+        variant === 'text' && "h-4 w-full rounded-none",
         variant === 'circular' && "rounded-full",
         variant === 'rectangular' && "rounded-none",
         className

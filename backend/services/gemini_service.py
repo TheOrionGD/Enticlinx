@@ -71,8 +71,8 @@ class GeminiClient:
             
             # Define model tiers
             self.models = [
-                settings.GEMINI_MODEL,  # Primary
-                settings.GEMINI_FALLBACK_MODEL,  # Fallback
+                settings.GEMINI_MODEL or "gemini-1.5-flash",  # Primary
+                settings.GEMINI_FALLBACK_MODEL or "gemini-1.5-flash",  # Fallback
                 "gemini-1.5-flash",  # Emergency 1
             ]
             
@@ -249,6 +249,22 @@ Rules:
 
 Clinical Note:
 {text}
+"""
+
+
+AUDITOR_ANALYSIS_PROMPT = """You are a senior medical auditor reviewing a clinical note.
+Provide a concise executive summary for the auditor to help them quickly validate the note's accuracy and completeness.
+
+Analyze the note and provide:
+1. **Summary**: A 2-sentence summary of the patient case.
+2. **Key Findings**: List the most critical diagnoses or procedures mentioned.
+3. **Audit Risks**: Identify any ambiguity, missing information (e.g., dosage, laterality), or potential ICD-11 coding conflicts.
+4. **Recommendation**: Suggest if the note is ready for approval or needs clinician clarification.
+
+Clinical Note:
+{text}
+
+Format the response in Markdown. Keep it professional and concise.
 """
 
 
@@ -630,3 +646,47 @@ ASSISTANT RESPONSE:"""
     except Exception as e:
         logger.error("Gemini chat generation failed", error=str(e))
         return f"I encountered an error while processing your clinical query: {str(e)}"
+
+
+async def analyze_note_for_auditor(note_text: str) -> str:
+    """
+    Generate a clinical analysis summary for the auditor using Gemini.
+    
+    Features:
+    - High-level case summary
+    - Risk identification
+    - Coding conflict detection
+    """
+    if not note_text:
+        return "No clinical text available for analysis."
+
+    client = await get_gemini_client_async()
+    
+    if client is None or not client.is_available:
+        logger.warning("Gemini unavailable for auditor analysis - returning fallback")
+        return "AI Analysis unavailable. Please review note manually."
+
+    try:
+        prompt = AUDITOR_ANALYSIS_PROMPT.format(text=note_text)
+        response = await _call_gemini_with_retry_raw(prompt)
+        return response.get("text", "Failed to generate analysis.")
+    except Exception as e:
+        logger.error("Auditor analysis generation failed", error=str(e))
+        return f"Analysis generation failed: {str(e)}"
+
+
+async def _call_gemini_with_retry_raw(prompt: str) -> dict:
+    """Helper to call Gemini with retry for raw text (not structured JSON)."""
+    client = await get_gemini_client_async()
+    if client is None:
+        raise Exception("Gemini client not initialized")
+    
+    max_retries = 2
+    for attempt in range(max_retries):
+        try:
+            return await client.generate_content(prompt)
+        except Exception as e:
+            logger.warning(f"Gemini raw call attempt {attempt + 1} failed: {e}")
+            if attempt == max_retries - 1: raise
+            await asyncio.sleep(1)
+    return {"text": ""}

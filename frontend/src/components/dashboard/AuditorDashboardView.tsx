@@ -34,17 +34,17 @@ const IcdAlertBanner = ({ reviews }: { reviews: AuditReview[] }) => {
   return (
     <div className="space-y-3">
       {lowConfidence.length > 0 && (
-        <div className="flex items-center gap-4 bg-gold-light/20 border border-gold-medium/30 px-6 py-4 rounded-none shadow-sm">
-          <AlertTriangle className="h-4 w-4 text-gold-dark flex-shrink-0" />
-          <p className="text-[10px] font-black text-gold-dark uppercase tracking-[0.4em]">
+        <div className="flex items-center gap-4 bg-light-blue/20 border border-blue-slate/30 px-6 py-4 rounded-none shadow-sm">
+          <AlertTriangle className="h-4 w-4 text-jet-black flex-shrink-0" />
+          <p className="text-[10px] font-black text-jet-black uppercase tracking-[0.4em]">
             {lowConfidence.length} NODE{lowConfidence.length > 1 ? 'S' : ''} WITH LOW AI CONFIDENCE — MANUAL VERIFICATION REQUIRED
           </p>
         </div>
       )}
       {missingCodes.length > 0 && (
-        <div className="flex items-center gap-4 bg-silver-light border border-silver-medium px-6 py-4 rounded-none shadow-sm border-l-4 border-l-gold-medium">
-          <AlertCircle className="h-4 w-4 text-silver-dark flex-shrink-0" />
-          <p className="text-[10px] font-black text-silver-dark uppercase tracking-[0.4em]">
+        <div className="flex items-center gap-4 bg-light-cyan border border-cool-steel px-6 py-4 rounded-none shadow-sm border-l-4 border-l-blue-slate">
+          <AlertCircle className="h-4 w-4 text-cool-steel flex-shrink-0" />
+          <p className="text-[10px] font-black text-cool-steel uppercase tracking-[0.4em]">
             {missingCodes.length} EXTRACTION{missingCodes.length > 1 ? 'S' : ''} WITH MISSING ICD CODES — COMPLETION MANDATORY
           </p>
         </div>
@@ -103,44 +103,44 @@ const ReviewModal = ({
         initial={{ scale: 0.95, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         exit={{ scale: 0.95, opacity: 0 }}
-        className="bg-white border-2 border-silver-medium rounded-none w-full max-w-5xl max-h-[90vh] overflow-hidden flex flex-col shadow-[0_32px_64px_-12px_rgba(0,0,0,0.14)]"
+        className="bg-white border-2 border-cool-steel rounded-none w-full max-w-5xl max-h-[90vh] overflow-hidden flex flex-col shadow-[0_32px_64px_-12px_rgba(0,0,0,0.14)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between p-8 border-b border-silver-medium bg-silver-light/30 flex-shrink-0">
+        <div className="flex items-center justify-between p-8 border-b border-cool-steel bg-light-cyan/30 flex-shrink-0">
           <div>
             <h2 className="text-xl font-display font-black text-text-primary uppercase tracking-widest leading-none mb-2">
               {review.note?.title || 'Clinical Data Node Review'}
             </h2>
             <div className="flex items-center gap-6 mt-1">
-              <span className="text-[10px] font-black text-gold-dark uppercase tracking-[0.3em] bg-gold-medium/10 px-2 py-0.5">
+              <span className="text-[10px] font-black text-jet-black uppercase tracking-[0.3em] bg-blue-slate/10 px-2 py-0.5">
                 Confidence Level: {Math.round(review.average_confidence * 100)}%
               </span>
-              <span className="text-[10px] font-black text-silver-dark uppercase tracking-[0.3em]">
+              <span className="text-[10px] font-black text-cool-steel uppercase tracking-[0.3em]">
                 {new Date(review.created_at).toLocaleString()}
               </span>
             </div>
           </div>
-          <button onClick={onClose} className="text-silver-dark hover:text-text-primary transition-colors p-2">
+          <button onClick={onClose} className="text-cool-steel hover:text-text-primary transition-colors p-2">
             <X className="h-6 w-6" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-auto grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-silver-medium">
+        <div className="flex-1 overflow-auto grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-cool-steel">
           {/* Left: Note content */}
           <div className="p-8">
-            <h3 className="text-[10px] font-black text-silver-dark uppercase tracking-[0.3em] mb-6">Source Clinical Document</h3>
-            <div className="bg-silver-light/10 border-2 border-silver-medium p-6 rounded-none text-sm text-text-primary leading-relaxed max-h-96 overflow-y-auto italic font-medium shadow-inner">
+            <h3 className="text-[10px] font-black text-cool-steel uppercase tracking-[0.3em] mb-6">Source Clinical Document</h3>
+            <div className="bg-light-cyan/10 border-2 border-cool-steel p-6 rounded-none text-sm text-text-primary leading-relaxed max-h-96 overflow-y-auto italic font-medium shadow-inner">
               {review.note?.content || 'Reference node empty.'}
             </div>
             {review.entities && review.entities.length > 0 && (
               <div className="mt-8">
-                <h4 className="text-[10px] font-black text-gold-dark uppercase tracking-[0.3em] mb-4">Extracted Intelligence</h4>
+                <h4 className="text-[10px] font-black text-jet-black uppercase tracking-[0.3em] mb-4">Extracted Intelligence</h4>
                 <div className="flex flex-wrap gap-2">
                   {review.entities.slice(0, 12).map((entity: any, i: number) => (
-                    <span key={i} className="text-[9px] font-black px-3 py-1.5 bg-white border border-silver-medium text-text-secondary rounded-none uppercase tracking-widest shadow-sm">
-                      {entity.text} <span className="text-gold-dark opacity-70">({entity.type})</span>
+                    <span key={i} className="text-[9px] font-black px-3 py-1.5 bg-white border border-cool-steel text-text-secondary rounded-none uppercase tracking-widest shadow-sm">
+                      {entity.text} <span className="text-jet-black opacity-70">({entity.type})</span>
                     </span>
                   ))}
                 </div>
@@ -149,39 +149,39 @@ const ReviewModal = ({
           </div>
 
           {/* Right: ICD code editor */}
-          <div className="p-8 bg-silver-light/5">
-            <h3 className="text-[10px] font-black text-silver-dark uppercase tracking-[0.3em] mb-6">Taxonomy Correction (ICD)</h3>
+          <div className="p-8 bg-light-cyan/5">
+            <h3 className="text-[10px] font-black text-cool-steel uppercase tracking-[0.3em] mb-6">Taxonomy Correction (ICD)</h3>
             {codes.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12 border-2 border-dashed border-silver-medium rounded-none bg-white">
-                <AlertCircle className="h-8 w-8 text-gold-dark mb-4 opacity-40" />
-                <p className="text-[10px] font-black text-gold-dark uppercase tracking-[0.4em]">No Taxonomy Nodes Identified</p>
+              <div className="flex flex-col items-center justify-center py-12 border-2 border-dashed border-cool-steel rounded-none bg-white">
+                <AlertCircle className="h-8 w-8 text-jet-black mb-4 opacity-40" />
+                <p className="text-[10px] font-black text-jet-black uppercase tracking-[0.4em]">No Taxonomy Nodes Identified</p>
               </div>
             ) : (
               <div className="space-y-3">
                 {codes.map((code, idx) => (
-                  <div key={idx} className="flex items-center gap-4 bg-white border border-silver-medium px-5 py-4 rounded-none shadow-sm group/item">
+                  <div key={idx} className="flex items-center gap-4 bg-white border border-cool-steel px-5 py-4 rounded-none shadow-sm group/item">
                     <div className="flex-1">
                       {editingIdx === idx ? (
                         <input
                           value={editValue}
                           onChange={e => setEditValue(e.target.value)}
-                          className="w-full bg-transparent border-b-2 border-gold-medium text-text-primary text-sm font-black focus:outline-none pb-0.5 uppercase tracking-widest"
+                          className="w-full bg-transparent border-b-2 border-blue-slate text-text-primary text-sm font-black focus:outline-none pb-0.5 uppercase tracking-widest"
                           autoFocus
                           onKeyDown={e => e.key === 'Enter' && handleSaveCode(idx)}
                         />
                       ) : (
-                        <span className="text-sm font-black text-gold-dark tracking-[0.2em] uppercase">{code}</span>
+                        <span className="text-sm font-black text-jet-black tracking-[0.2em] uppercase">{code}</span>
                       )}
                     </div>
                     {/* Confidence bar */}
                     <div className="flex items-center gap-3">
-                      <div className="h-1 w-20 bg-silver-light overflow-hidden shadow-inner">
+                      <div className="h-1 w-20 bg-light-cyan overflow-hidden shadow-inner">
                         <div
-                          className="h-full bg-gold-medium shadow-[0_0_8px_rgba(255,215,0,0.6)]"
+                          className="h-full bg-blue-slate shadow-[0_0_8px_rgba(255,215,0,0.6)]"
                           style={{ width: `${(review.confidence_scores?.[idx] || 0) * 100}%` }}
                         />
                       </div>
-                      <span className="text-[9px] font-black text-silver-dark tracking-widest">
+                      <span className="text-[9px] font-black text-cool-steel tracking-widest">
                         {Math.round((review.confidence_scores?.[idx] || 0) * 100)}%
                       </span>
                     </div>
@@ -195,7 +195,7 @@ const ReviewModal = ({
                         </button>
                       </div>
                     ) : (
-                      <button onClick={() => { setEditingIdx(idx); setEditValue(code); }} className="text-silver-dark hover:text-gold-dark transition-colors p-1.5 border border-transparent hover:border-gold-medium/30 hover:bg-gold-light/20">
+                      <button onClick={() => { setEditingIdx(idx); setEditValue(code); }} className="text-cool-steel hover:text-jet-black transition-colors p-1.5 border border-transparent hover:border-blue-slate/30 hover:bg-light-blue/20">
                         <Edit3 className="h-4 w-4" />
                       </button>
                     )}
@@ -207,14 +207,14 @@ const ReviewModal = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="flex gap-4 justify-end p-8 border-t-2 border-silver-medium bg-silver-light/40 flex-shrink-0">
+        <div className="flex gap-4 justify-end p-8 border-t-2 border-cool-steel bg-light-cyan/40 flex-shrink-0">
           <Button variant="outline" onClick={onClose} disabled={!!loading} className="px-8 border-2 font-black tracking-widest text-[10px] uppercase h-12">Cancel</Button>
           {codes.some((code, i) => code !== (review.icd_codes || [])[i]) && (
             <Button
               variant="secondary"
               onClick={() => handleAction('edit')}
               isLoading={loading === 'edit'}
-              className="px-8 border-2 border-gold-dark text-gold-dark font-black tracking-widest text-[10px] uppercase h-12 hover:bg-gold-light"
+              className="px-8 border-2 border-jet-black text-jet-black font-black tracking-widest text-[10px] uppercase h-12 hover:bg-light-blue"
             >
               <Edit3 className="h-4 w-4 mr-3" />
               Commit Edits
@@ -232,7 +232,7 @@ const ReviewModal = ({
           <Button
             onClick={() => handleAction('approve')}
             isLoading={loading === 'approve'}
-            className="px-8 bg-gold-medium text-silver-dark hover:bg-gold-dark hover:text-white font-black tracking-widest text-[10px] uppercase h-12 shadow-lg"
+            className="px-8 bg-blue-slate text-cool-steel hover:bg-jet-black hover:text-white font-black tracking-widest text-[10px] uppercase h-12 shadow-lg"
           >
             <CheckCircle2 className="h-4 w-4 mr-3" />
             Authorize
@@ -315,7 +315,7 @@ export const AuditorDashboardView = ({ stats }: AuditorDashboardViewProps) => {
 
   const kpiCards = [
     { label: 'Pending Reviews', value: stats.pending_reviews, icon: Clock, color: 'text-clinical-amber' },
-    { label: 'Approved', value: stats.approved, icon: CheckCircle2, color: 'text-gold-dark' },
+    { label: 'Approved', value: stats.approved, icon: CheckCircle2, color: 'text-jet-black' },
     { label: 'Rejected', value: stats.rejected, icon: XCircle, color: 'text-red-600' },
     { label: 'Edited', value: stats.edited, icon: Edit3, color: 'text-clinical-violet' },
   ];
@@ -336,8 +336,8 @@ export const AuditorDashboardView = ({ stats }: AuditorDashboardViewProps) => {
       {/* WS status */}
       <div className="flex items-center justify-end gap-2">
         {connected
-          ? <><Wifi className="h-3 w-3 text-gold-dark" /><span className="text-[9px] font-bold text-gold-dark uppercase tracking-widest">Live</span></>
-          : <><WifiOff className="h-3 w-3 text-silver-dark" /><span className="text-[9px] font-bold text-silver-dark uppercase tracking-widest">Offline</span></>}
+          ? <><Wifi className="h-3 w-3 text-jet-black" /><span className="text-[9px] font-bold text-jet-black uppercase tracking-widest">Live</span></>
+          : <><WifiOff className="h-3 w-3 text-cool-steel" /><span className="text-[9px] font-bold text-cool-steel uppercase tracking-widest">Offline</span></>}
       </div>
 
       {/* KPI Cards */}
@@ -348,11 +348,11 @@ export const AuditorDashboardView = ({ stats }: AuditorDashboardViewProps) => {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: idx * 0.08 }}
-            className="bg-white border-2 border-silver-medium p-6 rounded-none shadow-sm hover:border-gold-medium transition-all group"
+            className="bg-white border-2 border-cool-steel p-6 rounded-none shadow-sm hover:border-blue-slate transition-all group"
           >
             <div className="flex items-start justify-between">
-              <p className="text-[10px] font-black tracking-[0.3em] text-silver-dark uppercase">{card.label}</p>
-              <div className={cn('p-2 bg-silver-light border border-silver-medium group-hover:bg-gold-medium/10 group-hover:border-gold-medium transition-colors', card.color.replace('text-clinical-', 'text-gold-'))}>
+              <p className="text-[10px] font-black tracking-[0.3em] text-cool-steel uppercase">{card.label}</p>
+              <div className={cn('p-2 bg-light-cyan border border-cool-steel group-hover:bg-blue-slate/10 group-hover:border-blue-slate transition-colors', card.color.replace('text-clinical-', 'text-gold-'))}>
                 <card.icon className="h-5 w-5" />
               </div>
             </div>
@@ -362,7 +362,7 @@ export const AuditorDashboardView = ({ stats }: AuditorDashboardViewProps) => {
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-silver-medium gap-6">
+      <div className="flex border-b border-cool-steel gap-6">
         {[
           { key: 'queue' as const, label: 'Review Queue' },
           { key: 'history' as const, label: 'Audit History' },
@@ -374,8 +374,8 @@ export const AuditorDashboardView = ({ stats }: AuditorDashboardViewProps) => {
             className={cn(
               'pb-5 text-[10px] font-black tracking-[0.25em] uppercase transition-all border-b-4',
               selectedTab === tab.key
-                ? 'border-gold-medium text-text-primary'
-                : 'border-transparent text-silver-dark hover:text-text-primary hover:border-silver-medium'
+                ? 'border-blue-slate text-text-primary'
+                : 'border-transparent text-cool-steel hover:text-text-primary hover:border-cool-steel'
             )}
           >
             {tab.label}
@@ -393,18 +393,18 @@ export const AuditorDashboardView = ({ stats }: AuditorDashboardViewProps) => {
             {/* Search + Refresh */}
             <div className="flex items-center gap-4">
               <div className="relative flex-1">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-silver-dark" />
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-cool-steel" />
                 <input
                   type="text"
                   placeholder="Filter clinical queue by title..."
                   value={reviewSearch}
                   onChange={e => setReviewSearch(e.target.value)}
-                  className="w-full bg-white border-2 border-silver-medium pl-12 pr-4 py-3 text-[11px] font-black uppercase tracking-widest text-text-primary placeholder:text-silver-dark/50 focus:border-gold-medium focus:outline-none transition-all shadow-sm"
+                  className="w-full bg-white border-2 border-cool-steel pl-12 pr-4 py-3 text-[11px] font-black uppercase tracking-widest text-text-primary placeholder:text-cool-steel/50 focus:border-blue-slate focus:outline-none transition-all shadow-sm"
                 />
               </div>
               <button
                 onClick={fetchPendingReviews}
-                className="flex items-center gap-3 border-2 border-silver-medium bg-white px-6 py-3 text-[10px] font-black text-silver-dark hover:text-gold-dark hover:border-gold-medium transition-all uppercase tracking-[0.2em] shadow-sm"
+                className="flex items-center gap-3 border-2 border-cool-steel bg-white px-6 py-3 text-[10px] font-black text-cool-steel hover:text-jet-black hover:border-blue-slate transition-all uppercase tracking-[0.2em] shadow-sm"
               >
                 <RefreshCw className="h-4 w-4" />
                 Synchronize
@@ -424,8 +424,8 @@ export const AuditorDashboardView = ({ stats }: AuditorDashboardViewProps) => {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: index * 0.04 }}
                     className={cn(
-                      'group bg-white border-2 p-6 hover:bg-silver-light/20 transition-all shadow-sm hover:shadow-md rounded-none',
-                      review.average_confidence < 0.70 ? 'border-gold-medium/30 bg-gold-light/5' : 'border-silver-medium'
+                      'group bg-white border-2 p-6 hover:bg-light-cyan/20 transition-all shadow-sm hover:shadow-md rounded-none',
+                      review.average_confidence < 0.70 ? 'border-blue-slate/30 bg-light-blue/5' : 'border-cool-steel'
                     )}
                   >
                     <div className="flex items-start justify-between gap-6">
@@ -433,20 +433,20 @@ export const AuditorDashboardView = ({ stats }: AuditorDashboardViewProps) => {
                         <div className="flex items-center gap-4 mb-3">
                           <h3 className="font-black text-text-primary uppercase tracking-tight text-lg">{review.note?.title || 'External Document Node'}</h3>
                           {review.average_confidence < 0.70 && (
-                            <span className="flex items-center gap-1.5 text-[9px] font-black text-gold-dark uppercase tracking-[0.3em] bg-gold-medium/10 px-2 py-0.5 border border-gold-medium/20">
+                            <span className="flex items-center gap-1.5 text-[9px] font-black text-jet-black uppercase tracking-[0.3em] bg-blue-slate/10 px-2 py-0.5 border border-blue-slate/20">
                               <AlertTriangle className="h-3 w-3" />
                               Low Confidence
                             </span>
                           )}
                           {(!review.icd_codes || review.icd_codes.length === 0) && (
-                            <span className="flex items-center gap-1.5 text-[9px] font-black text-silver-dark uppercase tracking-[0.3em] bg-silver-light px-2 py-0.5 border border-silver-medium">
+                            <span className="flex items-center gap-1.5 text-[9px] font-black text-cool-steel uppercase tracking-[0.3em] bg-light-cyan px-2 py-0.5 border border-cool-steel">
                               <AlertCircle className="h-3 w-3" />
                               Missing Taxonomy
                             </span>
                           )}
                         </div>
-                        <div className="flex items-center gap-6 text-[10px] font-black text-silver-dark uppercase tracking-[0.2em] mb-4">
-                          <span className="flex items-center gap-2 bg-silver-light/50 px-3 py-1 border border-silver-medium">
+                        <div className="flex items-center gap-6 text-[10px] font-black text-cool-steel uppercase tracking-[0.2em] mb-4">
+                          <span className="flex items-center gap-2 bg-light-cyan/50 px-3 py-1 border border-cool-steel">
                             <Activity className="h-3 w-3 opacity-50" />
                             CONF: {Math.round(review.average_confidence * 100)}%
                           </span>
@@ -456,21 +456,21 @@ export const AuditorDashboardView = ({ stats }: AuditorDashboardViewProps) => {
                         {review.icd_codes?.length > 0 && (
                           <div className="flex flex-wrap gap-2">
                             {review.icd_codes.slice(0, 4).map((code, i) => (
-                              <div key={i} className="flex items-center gap-2 bg-white border border-silver-medium px-3 py-1.5 shadow-sm group-hover:border-gold-medium transition-colors">
-                                <span className="text-[10px] font-black text-gold-dark tracking-widest">{code}</span>
-                                <div className="h-1 w-10 bg-silver-light overflow-hidden shadow-inner">
-                                  <div className="h-full bg-gold-medium" style={{ width: `${(review.confidence_scores?.[i] || 0) * 100}%` }} />
+                              <div key={i} className="flex items-center gap-2 bg-white border border-cool-steel px-3 py-1.5 shadow-sm group-hover:border-blue-slate transition-colors">
+                                <span className="text-[10px] font-black text-jet-black tracking-widest">{code}</span>
+                                <div className="h-1 w-10 bg-light-cyan overflow-hidden shadow-inner">
+                                  <div className="h-full bg-blue-slate" style={{ width: `${(review.confidence_scores?.[i] || 0) * 100}%` }} />
                                 </div>
                               </div>
                             ))}
                             {review.icd_codes.length > 4 && (
-                              <span className="text-[9px] font-black text-silver-dark uppercase tracking-widest bg-silver-light px-3 py-1.5 border border-silver-medium">+{review.icd_codes.length - 4} MORE</span>
+                              <span className="text-[9px] font-black text-cool-steel uppercase tracking-widest bg-light-cyan px-3 py-1.5 border border-cool-steel">+{review.icd_codes.length - 4} MORE</span>
                             )}
                           </div>
                         )}
                       </div>
                       <div className="flex flex-col gap-2 flex-shrink-0 w-44">
-                        <Button size="sm" className="bg-gold-medium/10 text-gold-dark border border-gold-medium/30 hover:bg-gold-medium hover:text-white flex items-center justify-center gap-2 uppercase font-black tracking-widest text-[9px] h-10 transition-all rounded-none" onClick={() => handleReviewAction(review.id, 'approve')}>
+                        <Button size="sm" className="bg-blue-slate/10 text-jet-black border border-blue-slate/30 hover:bg-blue-slate hover:text-white flex items-center justify-center gap-2 uppercase font-black tracking-widest text-[9px] h-10 transition-all rounded-none" onClick={() => handleReviewAction(review.id, 'approve')}>
                           <CheckCircle2 className="h-4 w-4" />
                           Authorize
                         </Button>
@@ -478,7 +478,7 @@ export const AuditorDashboardView = ({ stats }: AuditorDashboardViewProps) => {
                           <XCircle className="h-4 w-4" />
                           Reject
                         </Button>
-                        <Button size="sm" variant="outline" onClick={() => setSelectedReview(review)} className="flex items-center justify-center gap-2 uppercase font-black tracking-widest text-[9px] h-10 border-2 border-silver-medium hover:border-gold-medium transition-all rounded-none">
+                        <Button size="sm" variant="outline" onClick={() => setSelectedReview(review)} className="flex items-center justify-center gap-2 uppercase font-black tracking-widest text-[9px] h-10 border-2 border-cool-steel hover:border-blue-slate transition-all rounded-none">
                           <Edit3 className="h-4 w-4" />
                           Review Node
                         </Button>
@@ -506,7 +506,7 @@ export const AuditorDashboardView = ({ stats }: AuditorDashboardViewProps) => {
               <EmptyState icon={CheckCircle2} title="No Active Alerts" description="All extractions in the queue meet quality thresholds." />
             )}
             {reviews.filter(r => r.average_confidence < 0.70 || !r.icd_codes?.length).map((review, i) => (
-              <div key={review.id || i} className="bg-silver-light border border-clinical-amber/20 p-5 rounded-panel flex items-center justify-between gap-4">
+              <div key={review.id || i} className="bg-light-cyan border border-clinical-amber/20 p-5 rounded-panel flex items-center justify-between gap-4">
                 <div>
                   <p className="text-[11px] font-bold text-text-primary">{review.note?.title || 'Untitled'}</p>
                   <p className="text-[9px] font-bold text-clinical-amber uppercase tracking-widest mt-1">

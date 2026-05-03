@@ -5,7 +5,17 @@ export interface ClinicalNote {
   title: string;
   content: string;
   patient_name?: string;
-  status: 'pending' | 'processing' | 'processed' | 'error';
+  patient_metadata?: {
+    age?: string;
+    vitals?: {
+      bp?: string;
+      hr?: string;
+      temp?: string;
+    };
+    symptoms?: string[];
+    [key: string]: any;
+  } | null;
+  status: 'DRAFT' | 'SUBMITTED' | 'PROCESSING' | 'REVIEWED' | 'AUDITED' | 'APPROVED' | 'ERROR';
   entities: Entity[];
   confidence: number | null;
   modelVersion?: string;
@@ -14,6 +24,7 @@ export interface ClinicalNote {
   created_at: string;
   created_by: string;
 }
+
 
 export interface ApiResponse<T> {
   data: T;

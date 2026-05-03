@@ -7,6 +7,7 @@ import hashlib
 import structlog  # type: ignore
 import uuid
 import time
+import asyncio
 from datetime import datetime, timezone
 from typing import Optional
 from bson import ObjectId  # type: ignore
@@ -97,11 +98,53 @@ async def process_extraction(
             from services.job_service import atomic_transition
             await atomic_transition(
                 job_id=job_id,
-                from_status=JobStatus.PENDING, # Or QUEUED if it was already moved
+                from_status=JobStatus.PENDING,
                 to_status=JobStatus.COMPLETED,
                 extra_fields={"extraction_id": extraction_id}
             )
         
+        # --- ENSURE NOTE STATUS TRANSITION (Even on Cache Hit) ---
+        if note_id:
+            avg_confidence = existing.get("average_confidence", 0.0)
+            review_priority = "NORMAL"
+            if avg_confidence > 0.9:
+                review_priority = "LOW_PRIORITY_REVIEW"
+            elif avg_confidence < 0.6:
+                review_priority = "HIGH_PRIORITY_REVIEW"
+
+            from core.roles import can_transition, SYSTEM_ACTOR_AI
+            can_move = can_transition(None, "SUBMITTED", "REVIEWED", is_system=True) or \
+                       can_transition(None, "PROCESSING", "REVIEWED", is_system=True)
+            
+            if can_move:
+                await db.notes.update_one(
+                    {"_id": ObjectId(note_id)},
+                    {
+                        "$set": {
+                            "status": "REVIEWED", 
+                            "review_priority": review_priority,
+                            "updated_at": datetime.now(timezone.utc)
+                        }
+                    }
+                )
+                
+                try:
+                    from routes.ws import manager
+                    await manager.broadcast({
+                        "type": "note_status_updated",
+                        "note_id": note_id,
+                        "status": "REVIEWED",
+                        "timestamp": datetime.now(timezone.utc).isoformat()
+                    })
+                except Exception: pass
+
+                await log_audit_event("NOTE_AUTO_PROCESSED_CACHED", SYSTEM_ACTOR_AI, {
+                    "note_id": note_id, 
+                    "new_status": "REVIEWED",
+                    "priority": review_priority,
+                    "confidence": avg_confidence
+                })
+
         existing["id"] = extraction_id
         if "_id" in existing:
             del existing["_id"]
@@ -138,11 +181,20 @@ async def process_extraction(
 
     try:
         # --- Run ML Pipeline ---
-        logger.info("Accessing AI pipeline", note_id=note_id)
+        # --- Run ML Pipeline in Parallel with AI Analysis ---
+        logger.info("Accessing AI pipeline and Analysis engine", note_id=note_id)
+        
+        from services.gemini_service import analyze_note_for_auditor
+        
+        # Run extraction and analysis in parallel to save time
         pipeline = _ai_pipeline_module.pipeline or await _ai_pipeline_module.get_pipeline_async()
-        logger.info("Running pipeline.process_note", note_id=note_id)
-        pipeline_result = await pipeline.process_note(note_text)
-        logger.info("Pipeline result received", note_id=note_id)
+        
+        extraction_task = pipeline.process_note(note_text)
+        analysis_task = analyze_note_for_auditor(note_text)
+        
+        pipeline_result, ai_analysis = await asyncio.gather(extraction_task, analysis_task)
+        
+        logger.info("Pipeline and Analysis result received", note_id=note_id)
         latency = time.time() - start_time
 
         # --- Extract entities from pipeline result ---
@@ -188,7 +240,8 @@ async def process_extraction(
             requires_review=requires_review,
             note_text=note_text,
             icd_codes=[e.get("icd_code") for e in entities_data if e.get("icd_code") and e.get("icd_code") != "UNKNOWN"],
-            confidence_scores=[e.get("confidence", 0.0) for e in entities_data]
+            confidence_scores=[e.get("confidence", 0.0) for e in entities_data],
+            ai_analysis=ai_analysis
         )
 
         extraction_data = extraction.model_dump(by_alias=True)
@@ -200,6 +253,73 @@ async def process_extraction(
             db = await get_async_db()
             result = await db.extractions.insert_one(extraction_data)
             extraction_id = str(result.inserted_id)
+            extraction.id = result.inserted_id
+
+            if job_id:
+                from services.job_service import atomic_transition
+                job_result = {
+                    "extraction_id": extraction_id,
+                    "note_id": note_id,
+                    "entities": entities_data,
+                    "average_confidence": avg_confidence,
+                    "latency_ms": latency * 1000,
+                    "model_version": model_version
+                }
+                await atomic_transition(
+                    job_id=job_id,
+                    from_status=JobStatus.PROCESSING,
+                    to_status=JobStatus.COMPLETED,
+                    extra_fields={"extraction_id": extraction_id, "result": job_result}
+                )
+
+            await db.notes.update_one(
+                {"_id": ObjectId(note_id)},
+                {"$set": {"status": "PROCESSING", "updated_at": datetime.now(timezone.utc)}}
+            )
+
+            review_priority = "NORMAL"
+            if avg_confidence > 0.9:
+                review_priority = "LOW_PRIORITY_REVIEW"
+            elif avg_confidence < 0.6:
+                review_priority = "HIGH_PRIORITY_REVIEW"
+
+            # Transition to REVIEWED
+            from core.roles import can_transition, SYSTEM_ACTOR_AI
+            if can_transition(None, "PROCESSING", "REVIEWED", is_system=True):
+                await db.notes.update_one(
+                    {"_id": ObjectId(note_id)},
+                    {
+                        "$set": {
+                            "status": "REVIEWED", 
+                            "review_priority": review_priority,
+                            "updated_at": datetime.now(timezone.utc)
+                        }
+                    }
+                )
+                
+                # Broadcast final state
+                try:
+                    from routes.ws import manager
+                    await manager.broadcast({
+                        "type": "note_status_updated",
+                        "note_id": note_id,
+                        "status": "REVIEWED",
+                        "timestamp": datetime.now(timezone.utc).isoformat()
+                    })
+                except Exception: pass
+
+                await log_audit_event("NOTE_AUTO_PROCESSED", SYSTEM_ACTOR_AI, {
+                    "note_id": note_id, 
+                    "new_status": "REVIEWED",
+                    "priority": review_priority,
+                    "confidence": avg_confidence,
+                    "previous_state": "PROCESSING"
+                })
+            else:
+                await db.notes.update_one(
+                    {"_id": ObjectId(note_id)},
+                    {"$set": {"review_priority": review_priority}}
+                )
         else:
             async with await client.start_session() as session:
                 async with session.start_transaction():
@@ -227,9 +347,67 @@ async def process_extraction(
                             to_status=JobStatus.COMPLETED,
                             extra_fields={"extraction_id": extraction_id, "result": job_result}
                         )
+
+                    # --- Transition Note to PROCESSING ---
+                    # Ensures observability during AI execution
+                    await db.notes.update_one(
+                        {"_id": ObjectId(note_id), "status": {"$in": ["SUBMITTED", "PROCESSING"]}},
+                        {"$set": {"status": "PROCESSING", "updated_at": datetime.now(timezone.utc)}},
+                        session=session
+                    )
+
+                    # --- Confidence-Based Routing (Safe Version) ---
+                    # confidence > 0.9 -> LOW_PRIORITY_REVIEW
+                    # confidence < 0.6 -> HIGH_PRIORITY_REVIEW
+                    # Never allow direct transition to AUDITED by AI
                     
-                    # NOTE: Redundant write to notes collection REMOVED.
-                    # Job document is now the SINGLE SOURCE OF TRUTH.
+                    review_priority = "NORMAL"
+                    if avg_confidence > 0.9:
+                        review_priority = "LOW_PRIORITY_REVIEW"
+                    elif avg_confidence < 0.6:
+                        review_priority = "HIGH_PRIORITY_REVIEW"
+                        
+                    # Transition to REVIEWED
+                    from core.roles import can_transition, SYSTEM_ACTOR_AI
+                    can_move = can_transition(None, "PROCESSING", "REVIEWED", is_system=True)
+                    logger.info("Checking AI transition to REVIEWED", can_move=can_move, note_id=note_id)
+                    
+                    if can_move:
+                        await db.notes.update_one(
+                            {"_id": ObjectId(note_id)},
+                            {
+                                "$set": {
+                                    "status": "REVIEWED", 
+                                    "review_priority": review_priority,
+                                    "updated_at": datetime.now(timezone.utc)
+                                }
+                            },
+                            session=session
+                        )
+                        
+                        # Broadcast final state
+                        try:
+                            from routes.ws import manager
+                            await manager.broadcast({
+                                "type": "note_status_updated",
+                                "note_id": note_id,
+                                "status": "REVIEWED",
+                                "timestamp": datetime.now(timezone.utc).isoformat()
+                            })
+                        except Exception: pass
+
+                        await log_audit_event("NOTE_AUTO_PROCESSED", SYSTEM_ACTOR_AI, {
+                            "note_id": note_id, 
+                            "new_status": "REVIEWED",
+                            "priority": review_priority,
+                            "confidence": avg_confidence,
+                            "previous_state": "PROCESSING"
+                        })
+                    else:
+                        await db.notes.update_one(
+                            {"_id": ObjectId(note_id)},
+                            {"$set": {"review_priority": review_priority}}
+                        )
 
         # --- Store in cache (Best-effort performance layer, outside transaction) ---
         db = await get_async_db()
@@ -241,7 +419,8 @@ async def process_extraction(
                 "average_confidence": avg_confidence,
                 "model_version": model_version,
                 "note_id": note_id,
-                "processed_at": datetime.now(timezone.utc)
+                "processed_at": datetime.now(timezone.utc),
+                "ai_analysis": ai_analysis
             })
         except Exception as e:
             logger.warning("Cache update failed - non-critical", error=str(e))
@@ -273,6 +452,32 @@ async def process_extraction(
                 extra_fields={"error_message": str(e)}
             )
         
+        # Revert note to ERROR state for human correction
+        if note_id:
+            db = await get_async_db()
+            await db.notes.update_one(
+                {"_id": ObjectId(note_id)},
+                {
+                    "$set": {
+                        "status": "ERROR",
+                        "review_priority": "HIGH_PRIORITY_REVIEW", # Flag for Doctor attention
+                        "updated_at": datetime.now(timezone.utc)
+                    },
+                    "$push": {
+                        "compliance_flags": {
+                            "user": "SYSTEM_AI",
+                            "issue": f"AI Processing Failed: {str(e)}",
+                            "timestamp": datetime.now(timezone.utc)
+                        }
+                    }
+                }
+            )
+            await log_audit_event("NOTE_AUTO_PROCESS_FAILED", "SYSTEM_AI", {
+                "note_id": note_id, 
+                "error": str(e),
+                "previous_state": "PROCESSING"
+            })
+
         return {
             "success": False,
             "error": f"Extraction failed securely - {str(e)}"
@@ -308,22 +513,33 @@ async def get_extraction_by_job_id(job_id: str) -> dict | None:
     if extraction_id:
         return await get_extraction_by_id(extraction_id)
     
-    # If job is still processing, return job status
-    if job.get("status") in [JobStatus.PENDING, JobStatus.PROCESSING]:
+    current_status = job.get("status")
+    # If job has not yet completed, return its current progress
+    if current_status in [JobStatus.PENDING, JobStatus.QUEUED, JobStatus.PROCESSING]:
+        progress = 25 if current_status == JobStatus.PENDING else 50 if current_status == JobStatus.QUEUED else 75
         return {
             "job_id": job_id,
-            "status": job.get("status"),
+            "status": current_status,
+            "progress": progress,
             "note_id": job.get("note_id"),
             "processing": True
         }
     
-    # If job failed, return error
-    if job.get("status") == JobStatus.FAILED:
+    # If job failed, return error information
+    if current_status == JobStatus.FAILED:
         return {
             "job_id": job_id,
-            "status": "FAILED",
+            "status": JobStatus.FAILED,
             "error": job.get("error_message", "Unknown error"),
             "failed": True
+        }
+    
+    # If job completed but extraction is not linked, return job status instead of false 404
+    if current_status == JobStatus.COMPLETED:
+        return {
+            "job_id": job_id,
+            "status": JobStatus.COMPLETED,
+            "warning": "Job completed but extraction result not yet linked"
         }
     
     return None
@@ -377,14 +593,27 @@ async def trigger_extraction_async(
             "error": "Service Unavailable: Extraction queue offline"
         }
 
-    # Step 3: Confirm Dispatch (MARK QUEUED)
-    # Transition from PENDING to QUEUED signifies that the job is safely in the broker.
+    # Step 3: Transition Note to PROCESSING and Broadcast
+    # This matches the "magic moment" where the UI updates instantly
     try:
+        db = await get_async_db()
+        await db.notes.update_one(
+            {"_id": ObjectId(note_id)},
+            {"$set": {"status": "PROCESSING", "updated_at": datetime.now(timezone.utc)}}
+        )
+        
+        from routes.ws import manager
+        await manager.broadcast({
+            "type": "note_status_updated",
+            "note_id": note_id,
+            "status": "PROCESSING",
+            "timestamp": datetime.now(timezone.utc).isoformat()
+        })
+        
         await JobService.mark_as_queued(job_id)
         logger.info("Pipeline successful: Job queued and dispatched", job_id=job_id)
     except Exception as e:
-        # Non-fatal for dispatch, but indicates state lag
-        logger.warning("Step 3 Lag: Failed to mark job as QUEUED", job_id=job_id, error=str(e))
+        logger.warning("Step 3 Lag: Failed to transition note or broadcast", job_id=job_id, error=str(e))
 
     await log_audit_event("EXTRACTION_TRIGGERED", user_email, {"note_id": note_id, "job_id": job_id})
 
@@ -399,10 +628,9 @@ async def trigger_extraction_async(
 
 
 
-async def review_entity(extraction_id: str, entity_index: int, action: str, user: dict) -> dict:
+async def review_entity(extraction_id: str, entity_index: int, action: str, user: dict, payload: dict = None) -> dict:
     """
-    Update review status for a specific entity within an extraction.
-    Only users with 'entity.review' permission (CSER/ADMIN) can perform this.
+    Update review status and clinical data for a specific entity.
     """
     from core.roles import has_permission
     if not has_permission(user.get("role", ""), "entity.review"):
@@ -411,26 +639,47 @@ async def review_entity(extraction_id: str, entity_index: int, action: str, user
     db = await get_async_db()
     oid = _safe_object_id(extraction_id)
     
-    review_entry = {
-        "index": entity_index,
-        "action": action,
-        "user": user.get("email"),
-        "timestamp": datetime.now(timezone.utc)
+    # 1. Update the clinical data if it's an edit
+    update_query = {
+        "$push": {
+            "entity_reviews": {
+                "index": entity_index,
+                "action": action,
+                "user": user.get("email"),
+                "timestamp": datetime.now(timezone.utc),
+                "payload": payload
+            }
+        }
     }
     
-    result = await db.extractions.update_one(
-        {"_id": oid},
-        {"$push": {"entity_reviews": review_entry}}
-    )
+    if action == "edit" and payload:
+        # Construct the positional update for the entities array
+        # Note: Index is 0-based
+        set_fields = {}
+        if "icd_code" in payload:
+            set_fields[f"entities.{entity_index}.icd_code"] = payload["icd_code"]
+            set_fields[f"entities.{entity_index}.icd11_code"] = payload["icd_code"]
+        if "text" in payload:
+            set_fields[f"entities.{entity_index}.text"] = payload["text"]
+        
+        if set_fields:
+            update_query["$set"] = set_fields
+
+    result = await db.extractions.update_one({"_id": oid}, update_query)
     
     if result.modified_count == 0:
         return {"success": False, "error": "Extraction not found or not updated"}
         
-    await log_audit_event("ENTITY_REVIEWED", user.get("email"), {
+    # Log specific event for ICD code modifications
+    log_data = {
         "extraction_id": extraction_id,
         "entity_index": entity_index,
-        "action": action
-    })
+        "action": action,
+        "payload": payload
+    }
+    
+    event_type = "ICD_CODE_MODIFIED" if action in ["edit", "reject"] else "ENTITY_REVIEWED"
+    await log_audit_event(event_type, user.get("email"), log_data)
     
     return {"success": True, "message": f"Entity {entity_index} {action}ed"}
 

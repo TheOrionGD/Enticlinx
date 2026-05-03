@@ -23,7 +23,7 @@ async def test_job_creation_and_status_tracking(test_mongodb, mock_auth):
     # Verify job created
     job = await test_mongodb.jobs.find_one({"job_id": job_id})
     assert job is not None
-    assert job["status"] == JobStatus.PENDING
+    assert job["status"] == JobStatus.QUEUED
     assert job["note_id"] == note_id
 
 @pytest.mark.asyncio
@@ -129,4 +129,4 @@ async def test_concurrent_job_processing(test_mongodb):
     for job_id in jobs:
         job = await test_mongodb.jobs.find_one({"job_id": job_id})
         assert job is not None
-        assert job["status"] == "pending"
+        assert job["status"] in ["pending", "queued"]

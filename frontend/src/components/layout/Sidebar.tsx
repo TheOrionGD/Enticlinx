@@ -31,10 +31,10 @@ export const Sidebar = () => {
     { icon: ShieldCheck, label: 'Settings', path: '/admin/settings', roles: [roles.ADMIN || 'admin'] },
 
     // Clinician
-    { icon: LayoutDashboard, label: 'Dashboard', path: '/clinician', roles: [roles.CLINICIAN || roles.DOCTOR || 'doctor'] },
-    { icon: FilePlus, label: 'New Note', path: '/notes/new', roles: [roles.CLINICIAN || roles.DOCTOR || 'doctor'] },
-    { icon: ClipboardList, label: 'My Notes', path: '/clinician/notes', roles: [roles.CLINICIAN || roles.DOCTOR || 'doctor'] },
-    { icon: Users, label: 'Profile', path: '/clinician/profile', roles: [roles.CLINICIAN || roles.DOCTOR || 'doctor'] },
+    { icon: LayoutDashboard, label: 'Dashboard', path: '/clinician', roles: [roles.CLINICIAN || 'clinician', roles.DOCTOR || 'doctor', roles.NURSE || 'nurse'] },
+    { icon: FilePlus, label: 'New Note', path: '/notes/new', roles: [roles.CLINICIAN || 'clinician', roles.DOCTOR || 'doctor', roles.NURSE || 'nurse'] },
+    { icon: ClipboardList, label: 'My Notes', path: '/clinician/notes', roles: [roles.CLINICIAN || 'clinician', roles.DOCTOR || 'doctor', roles.NURSE || 'nurse'] },
+    { icon: Users, label: 'Profile', path: '/clinician/profile', roles: [roles.CLINICIAN || 'clinician', roles.DOCTOR || 'doctor', roles.NURSE || 'nurse'] },
 
     // Auditor
     { icon: LayoutDashboard, label: 'Dashboard', path: '/auditor', roles: [roles.AUDITOR || 'auditor'] },
@@ -47,9 +47,12 @@ export const Sidebar = () => {
     { icon: LayoutDashboard, label: 'Dashboard', path: '/cser', roles: [roles.CSER || roles.STAFF || 'staff'] },
     { icon: ClipboardList, label: 'Reviews', path: '/cser/reviews', roles: [roles.CSER || roles.STAFF || 'staff'] },
 
+    // Patient
+    { icon: LayoutDashboard, label: 'My Health', path: '/patient', roles: [roles.PATIENT || 'patient'] },
+
     // Shared
-    { icon: Search, label: 'ICD Registry', path: '/icd-browser', roles: [roles.CLINICIAN || roles.DOCTOR || 'doctor', roles.ADMIN || 'admin', roles.AUDITOR || 'auditor', roles.CSER || roles.STAFF || 'staff'] },
-    { icon: MessageSquare, label: 'Quick Chat', path: '/chat', roles: [roles.CLINICIAN || roles.DOCTOR || 'doctor', roles.ADMIN || 'admin', roles.AUDITOR || 'auditor', roles.CSER || roles.STAFF || 'staff'] },
+    { icon: Search, label: 'ICD Registry', path: '/icd-browser', roles: [roles.CLINICIAN || 'clinician', roles.DOCTOR || 'doctor', roles.NURSE || 'nurse', roles.ADMIN || 'admin', roles.AUDITOR || 'auditor', roles.CSER || roles.STAFF || 'staff', roles.PATIENT || 'patient'] },
+    { icon: MessageSquare, label: 'Quick Chat', path: '/chat', roles: [roles.CLINICIAN || 'clinician', roles.DOCTOR || 'doctor', roles.NURSE || 'nurse', roles.ADMIN || 'admin', roles.AUDITOR || 'auditor', roles.CSER || roles.STAFF || 'staff', roles.PATIENT || 'patient'] },
   ];
 
   const filteredItems = menuItems.filter(item => user && (item.roles as string[]).includes(user.role as string));
@@ -57,20 +60,20 @@ export const Sidebar = () => {
   const uniqueItems = filteredItems.filter((item, idx, arr) => arr.findIndex(a => a.path === item.path && a.roles.join() === item.roles.join()) === idx);
 
   return (
-    <aside className="fixed left-0 top-0 h-screen w-64 border-r-2 border-gold-dark/30 bg-gradient-to-b from-silver-medium to-silver-dark z-20 flex flex-col shadow-2xl">
+    <aside className="fixed left-0 top-0 h-screen w-64 border-r-2 border-jet-black/30 bg-gradient-to-b from-cool-steel to-cool-steel z-20 flex flex-col shadow-2xl">
       {/* Logo */}
       <div className="flex items-center gap-4 px-10 py-12">
-        <div className="flex h-10 w-10 items-center justify-center bg-gold-medium border-2 border-gold-dark shadow-[0_0_20px_rgba(255,215,0,0.4)]">
-          <Activity className="h-6 w-6 text-silver-dark" />
+        <div className="flex h-10 w-10 items-center justify-center bg-blue-slate border-2 border-jet-black shadow-[0_0_20px_rgba(255,215,0,0.4)]">
+          <Activity className="h-6 w-6 text-cool-steel" />
         </div>
         <div className="flex flex-col">
           <span className="text-xl font-display font-black tracking-[0.3em] text-white uppercase drop-shadow-md">ENTITY</span>
-          <span className="text-[10px] font-black tracking-[0.5em] text-gold-medium uppercase -mt-1">EASE GOLD</span>
+          <span className="text-[10px] font-black tracking-[0.5em] text-blue-slate uppercase -mt-1">EASE GOLD</span>
         </div>
       </div>
 
       <div className="px-10 mb-8">
-        <span className="text-[9px] font-black tracking-[0.4em] text-white uppercase bg-black/30 border border-gold-medium/30 px-4 py-2 rounded-none block text-center">
+        <span className="text-[9px] font-black tracking-[0.4em] text-white uppercase bg-black/30 border border-blue-slate/30 px-4 py-2 rounded-none block text-center">
           {user?.role?.toUpperCase()} // AUTHORIZED
         </span>
       </div>
@@ -86,19 +89,19 @@ export const Sidebar = () => {
               className={cn(
                 'group relative flex items-center gap-5 px-8 py-4 text-[10px] font-black tracking-[0.2em] transition-all duration-300 rounded-none border-l-4',
                 isActive
-                  ? 'text-gold-medium bg-black/20 border-gold-medium'
-                  : 'text-silver-light/60 border-transparent hover:text-white hover:bg-white/5 hover:border-silver-light/30'
+                  ? 'text-blue-slate bg-black/20 border-blue-slate'
+                  : 'text-light-cyan/60 border-transparent hover:text-white hover:bg-white/5 hover:border-light-cyan/30'
               )}
             >
               {isActive && (
                 <motion.div
                   layoutId="sidebar-indicator"
-                  className="absolute left-0 top-1/4 h-1/2 w-0.5 bg-gold-medium shadow-[0_0_12px_rgba(255,215,0,0.6)]"
+                  className="absolute left-0 top-1/4 h-1/2 w-0.5 bg-blue-slate shadow-[0_0_12px_rgba(255,215,0,0.6)]"
                 />
               )}
               <item.icon className={cn(
                 'h-5 w-5 flex-shrink-0 transition-all group-hover:scale-110',
-                isActive ? 'text-gold-medium' : 'text-silver-medium group-hover:text-white'
+                isActive ? 'text-blue-slate' : 'text-cool-steel group-hover:text-white'
               )} />
               <span className="uppercase">{item.label}</span>
             </Link>
@@ -106,15 +109,15 @@ export const Sidebar = () => {
         })}
       </nav>
 
-      <div className="mt-auto p-8 border-t-2 border-gold-dark/30 bg-black/20">
+      <div className="mt-auto p-8 border-t-2 border-jet-black/30 bg-black/20">
         <div className="mb-8">
           <p className="text-[9px] font-black text-white/40 uppercase tracking-[0.4em] mb-2">Authenticated Operator</p>
-          <p className="text-[13px] font-black text-gold-medium truncate uppercase tracking-widest">{user?.name}</p>
-          <p className="text-[9px] font-black text-silver-light/60 uppercase tracking-[0.3em] mt-1">{user?.role} NODE // PROMETHEUS</p>
+          <p className="text-[13px] font-black text-blue-slate truncate uppercase tracking-widest">{user?.name}</p>
+          <p className="text-[9px] font-black text-light-cyan/60 uppercase tracking-[0.3em] mt-1">{user?.role} NODE // PROMETHEUS</p>
         </div>
         <button
           onClick={logout}
-          className="flex w-full items-center justify-center gap-3 py-3 border-2 border-silver-medium/30 text-[10px] font-black tracking-[0.4em] text-silver-light/80 transition-all duration-300 hover:text-white hover:bg-red-600 hover:border-red-600 group uppercase"
+          className="flex w-full items-center justify-center gap-3 py-3 border-2 border-cool-steel/30 text-[10px] font-black tracking-[0.4em] text-light-cyan/80 transition-all duration-300 hover:text-white hover:bg-red-600 hover:border-red-600 group uppercase"
         >
           <LogOut className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
           Terminate

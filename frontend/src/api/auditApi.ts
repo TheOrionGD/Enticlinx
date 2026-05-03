@@ -122,4 +122,12 @@ export const auditApi = {
     });
     return response.data;
   },
+
+  async getQueue(limit = 50, skip = 0): Promise<AuditReview[]> {
+    const response = await apiClient.get('/audit/pending', {
+      params: { limit, skip }
+    });
+    return response.data.data;
+  },
 };
+

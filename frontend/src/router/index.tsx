@@ -22,20 +22,24 @@ import { AuditLogs } from '../pages/admin/AuditLogs';
 import { ReportsAnalytics } from '../pages/admin/ReportsAnalytics';
 import { Settings } from '../pages/admin/Settings';
 
-// Clinician Pages
-import { ClinicianDashboard } from '../pages/doctor/DoctorDashboard';
+// Nurse Pages
+import { NurseDashboard } from '../pages/nurse/NurseDashboard';
+import { PatientInfoForm } from '../pages/nurse/PatientInfoForm';
+
+// Doctor Pages
+import { DoctorDashboard } from '../pages/doctor/DoctorDashboard';
+import { EntityReviewPage } from '../pages/doctor/EntityReviewPage';
 import { MyNotes } from '../pages/doctor/MyNotes';
 import { Profile } from '../pages/doctor/Profile';
 
-// Auditor Pages
-import { AuditorDashboard } from '../pages/staff/StaffDashboard';
+// Coder Pages
+import { CoderDashboard } from '../pages/staff/CoderDashboard';
 import { ReviewQueue } from '../pages/staff/ReviewQueue';
 import { ExtractionReview } from '../pages/staff/ExtractionReview';
-import { FlaggedCases } from '../pages/staff/FlaggedCases';
-import { AuditReports } from '../pages/staff/AuditReports';
 
-// CSER Pages
-import { AuditorDashboard as CserDashboard } from '../pages/staff/StaffDashboard';
+// Patient Pages
+import { PatientDashboard } from '../pages/patient/PatientDashboard';
+
 import { useAuthStore, getRoleRedirectPath } from '../store/authStore';
 
 const DashboardRedirect = () => {
@@ -71,7 +75,7 @@ export default function AppRouter() {
           <p className="text-gray-600 mb-6">{error}</p>
           <button 
             onClick={() => window.location.reload()}
-            className="w-full py-3 px-4 bg-primary text-white rounded-lg font-medium hover:bg-primary-dark transition-colors"
+            className="w-full py-3 px-4 bg-blue-slate text-white rounded-lg font-medium hover:bg-blue-slate-dark transition-colors"
           >
             Retry Connection
           </button>
@@ -128,14 +132,6 @@ export default function AppRouter() {
               ),
             },
             {
-              path: '/admin/monitoring',
-              element: (
-                <RoleGuard allowedRoles={[roles.ADMIN || 'admin']}>
-                  <SystemMonitoring />
-                </RoleGuard>
-              ),
-            },
-            {
               path: '/admin/audit',
               element: (
                 <RoleGuard allowedRoles={[roles.ADMIN || 'admin']}>
@@ -160,113 +156,108 @@ export default function AppRouter() {
               ),
             },
             // ==========================================
-            // CLINICIAN ROUTES
+            // NURSE ROUTES
             // ==========================================
             {
-              path: '/clinician',
+              path: '/nurse',
               element: (
-                <RoleGuard allowedRoles={[roles.CLINICIAN || roles.DOCTOR || 'doctor']}>
-                  <ClinicianDashboard />
+                <RoleGuard allowedRoles={[roles.NURSE || 'nurse']}>
+                  <NurseDashboard />
                 </RoleGuard>
               ),
             },
             {
-              path: '/notes/new',
+              path: '/nurse/upload',
               element: (
-                <RoleGuard allowedRoles={[roles.CLINICIAN || roles.DOCTOR || 'doctor']}>
+                <RoleGuard allowedRoles={[roles.NURSE || 'nurse']}>
                   <NewNote />
                 </RoleGuard>
               ),
             },
             {
-              path: '/clinician/notes',
+              path: '/nurse/patient-info',
               element: (
-                <RoleGuard allowedRoles={[roles.CLINICIAN || roles.DOCTOR || 'doctor']}>
+                <RoleGuard allowedRoles={[roles.NURSE || 'nurse']}>
+                  <PatientInfoForm />
+                </RoleGuard>
+              ),
+            },
+            // ==========================================
+            // DOCTOR ROUTES
+            // ==========================================
+            {
+              path: '/doctor',
+              element: (
+                <RoleGuard allowedRoles={[roles.DOCTOR || 'doctor']}>
+                  <DoctorDashboard />
+                </RoleGuard>
+              ),
+            },
+            {
+              path: '/doctor/review/:id',
+              element: (
+                <RoleGuard allowedRoles={[roles.DOCTOR || 'doctor']}>
+                  <EntityReviewPage />
+                </RoleGuard>
+              ),
+            },
+            {
+              path: '/doctor/notes',
+              element: (
+                <RoleGuard allowedRoles={[roles.DOCTOR || 'doctor']}>
                   <MyNotes />
                 </RoleGuard>
               ),
             },
+            // ==========================================
+            // CODER ROUTES
+            // ==========================================
             {
-              path: '/clinician/profile',
+              path: '/coder',
               element: (
-                <RoleGuard allowedRoles={[roles.CLINICIAN || roles.DOCTOR || 'doctor']}>
-                  <Profile />
+                <RoleGuard allowedRoles={[roles.CODER || 'coder', roles.AUDITOR || 'auditor']}>
+                  <CoderDashboard />
                 </RoleGuard>
               ),
             },
             {
-              path: '/notes/:id',
-              element: <NoteDetails />,
-            },
-            // ==========================================
-            // AUDITOR ROUTES
-            // ==========================================
-            {
-              path: '/auditor',
+              path: '/coder/queue',
               element: (
-                <RoleGuard allowedRoles={[roles.AUDITOR || 'auditor']}>
-                  <AuditorDashboard />
-                </RoleGuard>
-              ),
-            },
-            {
-              path: '/auditor/queue',
-              element: (
-                <RoleGuard allowedRoles={[roles.AUDITOR || 'auditor']}>
+                <RoleGuard allowedRoles={[roles.CODER || 'coder', roles.AUDITOR || 'auditor']}>
                   <ReviewQueue />
                 </RoleGuard>
               ),
             },
             {
-              path: '/auditor/extraction',
+              path: '/coder/assignment/:id',
               element: (
-                <RoleGuard allowedRoles={[roles.AUDITOR || 'auditor']}>
+                <RoleGuard allowedRoles={[roles.CODER || 'coder', roles.AUDITOR || 'auditor']}>
                   <ExtractionReview />
                 </RoleGuard>
               ),
             },
+            // ==========================================
+            // PATIENT ROUTES
+            // ==========================================
             {
-              path: '/auditor/review/:id',
+              path: '/patient',
               element: (
-                <RoleGuard allowedRoles={[roles.AUDITOR || 'auditor']}>
-                  <ExtractionReview />
-                </RoleGuard>
-              ),
-            },
-            {
-              path: '/auditor/flagged',
-              element: (
-                <RoleGuard allowedRoles={[roles.AUDITOR || 'auditor']}>
-                  <FlaggedCases />
-                </RoleGuard>
-              ),
-            },
-            {
-              path: '/auditor/reports',
-              element: (
-                <RoleGuard allowedRoles={[roles.AUDITOR || 'auditor']}>
-                  <AuditReports />
+                <RoleGuard allowedRoles={[roles.PATIENT || 'patient']}>
+                  <PatientDashboard />
                 </RoleGuard>
               ),
             },
             // ==========================================
-            // CSER ROUTES
+            // SHARED & UTILITY
             // ==========================================
             {
-              path: '/cser',
-              element: (
-                <RoleGuard allowedRoles={[roles.CSER || roles.STAFF || 'staff']}>
-                  <CserDashboard />
-                </RoleGuard>
-              ),
+              path: '/notes/:id',
+              element: <NoteDetails />,
             },
-            // ==========================================
-            // SHARED ROUTES
-            // ==========================================
             {
               path: '/chat',
               element: (
-                <RoleGuard allowedRoles={[roles.CLINICIAN || roles.DOCTOR || 'doctor', roles.AUDITOR || 'auditor', roles.ADMIN || 'admin']}>
+                <RoleGuard allowedRoles={[roles.DOCTOR || 'doctor', roles.NURSE || 'nurse', roles.CODER || 'coder', roles.ADMIN || 'admin']}>
                   <Chat />
                 </RoleGuard>
               ),
@@ -275,16 +266,9 @@ export default function AppRouter() {
               path: '/icd-browser',
               element: <ICDBrowser />,
             },
-            // ==========================================
-            // LEGACY / REDIRECTS
-            // ==========================================
             {
               path: '/dashboard',
               element: <DashboardRedirect />,
-            },
-            {
-              path: '/admin/system',
-              element: <Navigate to="/admin/monitoring" replace />,
             },
             {
               path: '*',
@@ -298,4 +282,5 @@ export default function AppRouter() {
 
   return <RouterProvider router={router} />;
 }
+
 

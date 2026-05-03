@@ -211,12 +211,34 @@ async def review_extraction(extraction_id: str, action: str, corrections: Option
 
         timestamp = datetime.now(timezone.utc)
         audit_entry = {"user_id": user_id, "action": action, "timestamp": timestamp, "corrections": corrections or {}}
-        new_status = "approved" if action == "approve" else "rejected" if action == "reject" else "edited"
+        
+        # Mapping to the new FSM states
+        new_status = "APPROVED" if action == "approve" else "DRAFT" if action == "reject" else "AUDITED"
 
         update_doc = {"$set": {"audit_status": new_status, "updated_at": timestamp}, "$push": {"audit_history": audit_entry}}
         if corrections: update_doc["$set"]["user_corrections"] = corrections
 
-        result = await db.extractions.update_one(query, update_doc)
+        await db.extractions.update_one(query, update_doc)
+        
+        # Sync the Note status as well
+        note_id = extraction.get("note_id")
+        if note_id:
+            await db.notes.update_one(
+                {"_id": ObjectId(note_id)},
+                {"$set": {"status": new_status, "updated_at": timestamp}}
+            )
+            
+            # Broadcast update
+            try:
+                from routes.ws import manager
+                await manager.broadcast({
+                    "type": "note_status_updated",
+                    "note_id": str(note_id),
+                    "status": new_status,
+                    "timestamp": timestamp.isoformat()
+                })
+            except Exception: pass
+
         return {"success": True, "action": action, "extraction_id": extraction_id}
     except Exception as e:
         logger.error("Failed to review extraction", error=str(e), extraction_id=extraction_id)
@@ -253,14 +275,13 @@ async def get_my_reviews(user_id: str) -> List[Dict[str, Any]]:
         return []
 
 async def get_pending_reviews(limit: int = 20, skip: int = 0) -> List[Dict[str, Any]]:
-    """List extractions pending auditor review (status=SUBMITTED)."""
-    from models.extraction import WorkflowStatus
+    """List extractions pending auditor review (status=AUDITED)."""
     db = await get_async_db()
     if db is None: return []
 
     try:
-        # Extractions in SUBMITTED state are ready for review
-        cursor = db.extractions.find({"audit_status": WorkflowStatus.SUBMITTED}).sort("created_at", -1).skip(skip).limit(limit)
+        # Extractions in AUDITED state are ready for Auditor final approval
+        cursor = db.extractions.find({"audit_status": "AUDITED"}).sort("created_at", -1).skip(skip).limit(limit)
         return await cursor.to_list(length=limit)
     except Exception as e:
         logger.error("Failed to get pending reviews", error=str(e))

@@ -11,6 +11,7 @@ Features:
 
 import asyncio
 import structlog  # type: ignore
+from celery.exceptions import Retry
 from datetime import datetime, timezone, timedelta
 from bson import ObjectId  # type: ignore
 
@@ -142,7 +143,8 @@ def extract_entities_task(self, job_id: str, note_id: str, note_text: str):
             db = await get_async_db()
             job = await db.jobs.find_one({"job_id": job_id})
             if not job:
-                return "RETRY_NOT_FOUND"
+                logger.warning("Job not persisted yet, retrying...", job_id=job_id)
+                raise self.retry(countdown=5, max_retries=5)
             
             # Execute the core extraction logic
             # Note: execute_extraction_task currently handles its own connect/close,
@@ -153,14 +155,10 @@ def extract_entities_task(self, job_id: str, note_id: str, note_text: str):
             await close_mongo_connection()
 
     try:
-        result = asyncio.run(_run_task())
+        asyncio.run(_run_task())
         
-        if result == "RETRY_NOT_FOUND":
-            logger.warning("Job not persisted yet, retrying...", job_id=job_id, attempt=self.request.retries)
-            raise self.retry(countdown=5, max_retries=5)
-            
     except Exception as exc:
-        if isinstance(exc, celery_app.backend.Retry):
+        if isinstance(exc, Retry):
             raise
             
         logger.error(

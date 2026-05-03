@@ -50,7 +50,7 @@ export const EntityHighlighter: React.FC<EntityHighlighterProps> = ({
       // For visual simplicity, we'll highlight based on the first one in the list (or highest confidence)
       const primaryEntity = coveringEntities.sort((a, b) => b.confidence - a.confidence)[0];
       const isSelected = coveringEntities.some(e => e.id === selectedEntityId);
-      const colorClasses = entityColors[primaryEntity.type] || 'text-gold-medium bg-gold-medium/10 border-gold-medium/20';
+      const colorClasses = entityColors[primaryEntity.type] || 'text-blue-slate bg-blue-slate/10 border-blue-slate/20';
 
       parts.push(
         <button
@@ -59,14 +59,14 @@ export const EntityHighlighter: React.FC<EntityHighlighterProps> = ({
           className={cn(
             "relative inline-flex items-center px-0.5 py-0 mx-[1px] border-b-2 transition-all duration-200 group",
             colorClasses,
-            isSelected ? "bg-gold-medium/20 border-gold-medium scale-[1.01] z-10" : "border-transparent hover:bg-silver-medium"
+            isSelected ? "bg-blue-slate/20 border-blue-slate scale-[1.01] z-10" : "border-transparent hover:bg-cool-steel"
           )}
           title={`${primaryEntity.type}: ${primaryEntity.icd10Code || 'No Code'}`}
         >
           <span className="font-medium">{segmentText}</span>
           {isSelected && (
             <span className="absolute -top-1 -right-1 flex h-1.5 w-1.5">
-              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-gold-medium"></span>
+              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-blue-slate"></span>
             </span>
           )}
         </button>

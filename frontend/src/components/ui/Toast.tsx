@@ -44,10 +44,10 @@ const ToastItem: React.FC<ToastItemProps> = ({ toast, onClose }) => {
   };
 
   const colors = {
-    success: 'text-gold-dark bg-gold-light border-gold-medium/30',
+    success: 'text-jet-black bg-light-blue border-blue-slate/30',
     error: 'text-red-700 bg-red-50 border-red-200',
-    warning: 'text-gold-medium bg-gold-light/50 border-gold-medium/30',
-    info: 'text-silver-dark bg-silver-light border-silver-medium/40',
+    warning: 'text-blue-slate bg-light-blue/50 border-blue-slate/30',
+    info: 'text-cool-steel bg-light-cyan border-cool-steel/40',
   };
 
   const Icon = icons[toast.type];

@@ -22,6 +22,7 @@ router = APIRouter(tags=["Extraction"])
 @router.post("/")
 async def extract(
     request: ExtractionRequest,
+    sync: bool = False,
     user: dict = Depends(require_permission("notes.submit"))
 ):
     """
@@ -83,6 +84,22 @@ async def extract(
         )
 
     try:
+        if sync:
+            logger.info("Triggering synchronous extraction", note_id=request.note_id)
+            result = await extraction_service.process_extraction(
+                request.note_id,
+                note_content,
+                user_id=user_email
+            )
+            
+            if not result.get("success"):
+                return error_response(error=result.get("error", "Sync extraction failed"))
+            
+            return success_response(
+                data=result.get("data"),
+                message="Extraction successful (sync)"
+            )
+
         logger.info("Triggering extraction service", note_id=request.note_id)
         result = await extraction_service.trigger_extraction_async(
             request.note_id,
@@ -103,6 +120,7 @@ async def extract(
             },
             message="Extraction job started"
         )
+
         
     except HTTPException:
         raise
@@ -146,29 +164,33 @@ async def get_extraction_by_job(
 @router.post("/{extraction_id}/review")
 async def review_extraction_entity(
     extraction_id: str,
-    review_data: dict = Body(..., example={"action": "approve", "entityIndex": 0}),
+    review_data: dict = Body(..., example={"action": "edit", "entityIndex": 0, "payload": {"icd_code": "E11.9"}}),
     user: dict = Depends(require_permission("entity.review"))
 ):
     """
-    Submit a review decision for a specific extracted entity.
+    Submit a review decision or clinical correction for an extracted entity.
     
-    Required permission: 'entity.review' (NURSE, ADMIN)
+    Actions: 'approve', 'reject', 'edit'
+    Required permission: 'entity.review' (AUDITOR, ADMIN)
     """
     action = review_data.get("action")
     entity_index = review_data.get("entityIndex")
+    payload = review_data.get("payload")
     
-    if action not in ["approve", "reject"]:
-        raise HTTPException(status_code=400, detail="Action must be 'approve' or 'reject'")
+    if action not in ["approve", "reject", "edit"]:
+        raise HTTPException(status_code=400, detail="Action must be 'approve', 'reject', or 'edit'")
         
     if entity_index is None or not isinstance(entity_index, int):
         raise HTTPException(status_code=400, detail="entityIndex is required and must be an integer")
         
-    result = await extraction_service.review_entity(extraction_id, entity_index, action, user)
+    result = await extraction_service.review_entity(extraction_id, entity_index, action, user, payload)
     
     if not result.get("success"):
-        raise HTTPException(status_code=403 if "Insufficient" in result.get("error", "") else 404, detail=result.get("error"))
+        error_msg = result.get("error", "Review failed")
+        status_code = 403 if "Insufficient" in error_msg else 404
+        raise HTTPException(status_code=status_code, detail=error_msg)
         
-    return success_response(data=result, message="Entity review recorded")
+    return success_response(data=result, message=f"Entity {action} recorded successfully")
 
 
 @router.post("/{extraction_id}/transition")

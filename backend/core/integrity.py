@@ -26,10 +26,14 @@ def validate_code_integrity():
     violations = []
     
     # 1. Role Consistency Check
-    from core.roles import Role, WORKFLOW_OWNERS
+    from core.roles import Role, WORKFLOW_OWNERS, SYSTEM_ACTOR_AI
     for state, role in WORKFLOW_OWNERS.items():
-        if not isinstance(role, Role):
-             violations.append(f"Invalid role type in WORKFLOW_OWNERS for state {state}")
+        # Handle both single roles and lists of roles
+        roles_to_check = [role] if not isinstance(role, list) else role
+        for r in roles_to_check:
+            if not isinstance(r, Role) and r != SYSTEM_ACTOR_AI:
+                violations.append(f"Invalid role type in WORKFLOW_OWNERS for state {state}")
+
 
     # 2. Pattern Matching Scan
     for root, dirs, files in os.walk(backend_dir):

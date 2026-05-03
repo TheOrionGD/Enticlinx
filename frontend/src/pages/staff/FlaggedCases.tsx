@@ -57,12 +57,12 @@ export const FlaggedCases = () => {
                 const riskLevel = getRiskLevel(caseItem.average_confidence);
                 const isCritical = riskLevel === 'Critical';
                 return (
-                  <div key={caseItem.id} className="bg-white border border-silver-medium p-5 hover:border-red-600/50 transition-colors group flex items-start justify-between">
+                  <div key={caseItem.id} className="bg-white border border-cool-steel p-5 hover:border-red-600/50 transition-colors group flex items-start justify-between">
                     <div className="flex gap-6 items-start">
                       <div className={`mt-1 h-10 w-10 flex items-center justify-center shrink-0 border ${
                         isCritical ? 'bg-red-600/10 border-red-600/30 text-red-600' :
                         riskLevel === 'High' ? 'bg-clinical-amber/10 border-clinical-amber/30 text-clinical-amber' :
-                        'bg-gold-500/10 border-gold-500/30 text-gold-500'
+                        'bg-blue-slate/10 border-blue-slate/30 text-blue-slate'
                       }`}>
                         {isCritical ? <ShieldAlert className="h-5 w-5" /> : <AlertTriangle className="h-5 w-5" />}
                       </div>
@@ -82,11 +82,11 @@ export const FlaggedCases = () => {
                       <span className={`px-2.5 py-1 text-[10px] font-bold tracking-widest uppercase border ${
                          isCritical ? 'text-red-600 border-red-600/50' :
                          riskLevel === 'High' ? 'text-clinical-amber border-clinical-amber/50' :
-                         'text-gold-500 border-gold-500/50'
+                         'text-blue-slate border-blue-slate/50'
                       }`}>
                         {riskLevel} RISK
                       </span>
-                      <Link to={`/auditor/review/${caseItem.id}`} className="flex items-center gap-2 border border-silver-medium bg-silver-light text-base-400 px-4 py-1.5 font-bold tracking-widest text-xs uppercase hover:text-gold-500 hover:border-gold-500 transition-colors">
+                      <Link to={`/auditor/review/${caseItem.id}`} className="flex items-center gap-2 border border-cool-steel bg-light-cyan text-base-400 px-4 py-1.5 font-bold tracking-widest text-xs uppercase hover:text-blue-slate hover:border-blue-slate transition-colors">
                         Resolve <ArrowRight className="h-4 w-4" />
                       </Link>
                     </div>
@@ -96,26 +96,26 @@ export const FlaggedCases = () => {
             )}
          </div>
 
-         <div className="col-span-1 border border-silver-medium bg-white p-6 h-fit sticky top-28">
+         <div className="col-span-1 border border-cool-steel bg-white p-6 h-fit sticky top-28">
             <h3 className="text-sm font-bold tracking-widest text-text-primary uppercase mb-6 flex items-center gap-2">
               <ShieldAlert className="h-4 w-4 text-red-600" />
               Flag Summary
             </h3>
             <div className="space-y-4">
-              <div className="flex justify-between items-center py-2 border-b border-silver-medium">
+              <div className="flex justify-between items-center py-2 border-b border-cool-steel">
                 <span className="text-xs font-bold tracking-widest text-base-500 uppercase">Critical</span>
                 <span className="text-sm font-display font-bold text-red-600">{criticalCount}</span>
               </div>
-              <div className="flex justify-between items-center py-2 border-b border-silver-medium">
+              <div className="flex justify-between items-center py-2 border-b border-cool-steel">
                 <span className="text-xs font-bold tracking-widest text-base-500 uppercase">High</span>
                 <span className="text-sm font-display font-bold text-clinical-amber">{highCount}</span>
               </div>
-              <div className="flex justify-between items-center py-2 border-b border-silver-medium">
+              <div className="flex justify-between items-center py-2 border-b border-cool-steel">
                 <span className="text-xs font-bold tracking-widest text-base-500 uppercase">Medium</span>
-                <span className="text-sm font-display font-bold text-gold-500">{mediumCount}</span>
+                <span className="text-sm font-display font-bold text-blue-slate">{mediumCount}</span>
               </div>
             </div>
-            <button className="w-full mt-6 bg-silver-light border border-silver-medium text-text-primary px-4 py-2.5 font-bold tracking-widest text-xs uppercase hover:border-gold-500 hover:text-gold-500 transition-colors">
+            <button className="w-full mt-6 bg-light-cyan border border-cool-steel text-text-primary px-4 py-2.5 font-bold tracking-widest text-xs uppercase hover:border-blue-slate hover:text-blue-slate transition-colors">
               Filter By Priority
             </button>
          </div>

@@ -5,7 +5,9 @@ export interface CreateNoteRequest {
   title: string;
   content: string;
   patient_name?: string;
+  patient_metadata?: any;
 }
+
 
 export const notesApi = {
   async getNotes(): Promise<ClinicalNote[]> {
@@ -30,6 +32,11 @@ export const notesApi = {
 
   async deleteNote(id: string): Promise<boolean> {
     const response = await apiClient.delete(`/notes/${id}`);
+    return response.data.data;
+  },
+
+  async updateStatus(id: string, status: string): Promise<ClinicalNote> {
+    const response = await apiClient.post(`/notes/${id}/status?status=${status.toUpperCase()}`);
     return response.data.data;
   },
 };

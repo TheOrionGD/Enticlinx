@@ -54,14 +54,14 @@ export const ReviewQueue = () => {
         <div className="flex gap-4">
           <button 
             onClick={fetchQueue}
-            className="flex items-center justify-center border border-silver-medium bg-silver-light p-2 text-base-500 hover:text-text-primary transition-colors"
+            className="flex items-center justify-center border border-cool-steel bg-light-cyan p-2 text-base-500 hover:text-text-primary transition-colors"
           >
             <RefreshCw className={isLoading ? "h-5 w-5 animate-spin" : "h-5 w-5"} />
           </button>
           <button 
             onClick={handleStartBatch}
             disabled={filteredQueue.length === 0}
-            className="flex items-center gap-2 bg-gold-500 text-silver-light px-6 py-2 font-bold tracking-widest text-sm hover:bg-gold-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex items-center gap-2 bg-blue-slate text-light-cyan px-6 py-2 font-bold tracking-widest text-sm hover:bg-blue-slate transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Play className="h-4 w-4" />
             START REVIEW BATCH
@@ -80,14 +80,14 @@ export const ReviewQueue = () => {
         </div>
       )}
 
-      <div className="bg-white border border-silver-medium p-4 flex flex-col gap-4">
+      <div className="bg-white border border-cool-steel p-4 flex flex-col gap-4">
         {/* Specialty Routing Tabs */}
-        <div className="flex gap-2 border-b border-silver-medium pb-4 overflow-x-auto">
+        <div className="flex gap-2 border-b border-cool-steel pb-4 overflow-x-auto">
           {specialties.map((spec) => (
             <button 
               key={spec} 
               onClick={() => setSelectedSpecialty(spec)}
-              className={`px-4 py-2 text-[10px] font-bold tracking-widest uppercase transition-colors whitespace-nowrap ${selectedSpecialty === spec ? 'bg-gold-500/10 text-gold-500 border border-gold-500/30' : 'bg-silver-light text-base-500 border border-silver-medium hover:text-text-primary'}`}
+              className={`px-4 py-2 text-[10px] font-bold tracking-widest uppercase transition-colors whitespace-nowrap ${selectedSpecialty === spec ? 'bg-blue-slate/10 text-blue-slate border border-blue-slate/30' : 'bg-light-cyan text-base-500 border border-cool-steel hover:text-text-primary'}`}
             >
               {spec} {spec !== 'ALL' && `(${queue.filter(item => (item.note?.title || '').toUpperCase().includes(spec)).length})`}
             </button>
@@ -102,7 +102,7 @@ export const ReviewQueue = () => {
               placeholder="Search by Note ID or Clinician..." 
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full bg-silver-light border border-silver-medium py-2 pl-10 pr-4 text-text-primary focus:border-gold-500 focus:outline-none transition-colors"
+              className="w-full bg-light-cyan border border-cool-steel py-2 pl-10 pr-4 text-text-primary focus:border-blue-slate focus:outline-none transition-colors"
             />
           </div>
           <button 
@@ -110,14 +110,14 @@ export const ReviewQueue = () => {
               const sorted = [...queue].sort((a, b) => a.average_confidence - b.average_confidence);
               setQueue(sorted);
             }}
-            className="flex items-center gap-2 border border-silver-medium bg-silver-light px-4 py-2 text-text-primary font-bold tracking-widest text-xs uppercase hover:border-gold-500 transition-colors"
+            className="flex items-center gap-2 border border-cool-steel bg-light-cyan px-4 py-2 text-text-primary font-bold tracking-widest text-xs uppercase hover:border-blue-slate transition-colors"
           >
             <Filter className="h-4 w-4" /> Priority Sort
           </button>
         </div>
       </div>
 
-      <div className="bg-white border border-silver-medium overflow-x-auto">
+      <div className="bg-white border border-cool-steel overflow-x-auto">
         {isLoading && filteredQueue.length === 0 ? (
           <div className="flex h-32 items-center justify-center">
             <Spinner size="md" />
@@ -125,7 +125,7 @@ export const ReviewQueue = () => {
         ) : (
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-silver-medium bg-silver-light/50">
+              <tr className="border-b border-cool-steel bg-light-cyan/50">
                 <th className="px-6 py-4 text-xs font-bold tracking-widest text-base-500 uppercase">Note ID</th>
                 <th className="px-6 py-4 text-xs font-bold tracking-widest text-base-500 uppercase">Title / Specialty</th>
                 <th className="px-6 py-4 text-xs font-bold tracking-widest text-base-500 uppercase">Clinician</th>
@@ -133,21 +133,21 @@ export const ReviewQueue = () => {
                 <th className="px-6 py-4 text-xs font-bold tracking-widest text-base-500 uppercase text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-silver-medium">
+            <tbody className="divide-y divide-cool-steel">
               {filteredQueue.map((item) => (
-                <tr key={item.id} className="hover:bg-silver-medium/50 transition-colors">
+                <tr key={item.id} className="hover:bg-cool-steel/50 transition-colors">
                   <td className="px-6 py-4 font-mono text-sm text-text-primary">{(item.note_id || '').slice(0, 8).toUpperCase()}</td>
                   <td className="px-6 py-4">
-                    <span className="text-[10px] bg-silver-light border border-silver-medium px-2 py-1 text-base-400 font-bold uppercase tracking-widest">
+                    <span className="text-[10px] bg-light-cyan border border-cool-steel px-2 py-1 text-base-400 font-bold uppercase tracking-widest">
                       {(item.note?.title || 'Untitled Record').toUpperCase()}
                     </span>
                   </td>
                   <td className="px-6 py-4 text-sm text-text-primary">{item.note.created_by}</td>
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-2">
-                      <div className="w-full bg-silver-light h-1.5 overflow-hidden">
+                      <div className="w-full bg-light-cyan h-1.5 overflow-hidden">
                         <div 
-                          className={`h-full ${item.average_confidence > 0.9 ? 'bg-gold-dark' : item.average_confidence > 0.8 ? 'bg-gold-500' : 'bg-red-600'}`} 
+                          className={`h-full ${item.average_confidence > 0.9 ? 'bg-jet-black' : item.average_confidence > 0.8 ? 'bg-blue-slate' : 'bg-red-600'}`} 
                           style={{ width: `${item.average_confidence * 100}%` }}
                         ></div>
                       </div>
@@ -157,7 +157,7 @@ export const ReviewQueue = () => {
                   <td className="px-6 py-4 text-right">
                     <button 
                       onClick={() => navigate(`/auditor/review/${item.id}`)}
-                      className="border border-silver-medium bg-silver-light text-gold-500 px-4 py-1.5 text-xs font-bold tracking-widest uppercase hover:border-gold-500 transition-colors"
+                      className="border border-cool-steel bg-light-cyan text-blue-slate px-4 py-1.5 text-xs font-bold tracking-widest uppercase hover:border-blue-slate transition-colors"
                     >
                       Review
                     </button>
@@ -166,7 +166,7 @@ export const ReviewQueue = () => {
               ))}
               {filteredQueue.length === 0 && !isLoading && (
                 <tr>
-                  <td colSpan={5} className="px-6 py-20 text-center text-silver-dark italic">
+                  <td colSpan={5} className="px-6 py-20 text-center text-cool-steel italic">
                     Great job! The review queue is empty.
                   </td>
                 </tr>

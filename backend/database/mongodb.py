@@ -65,6 +65,11 @@ async def close_mongo_connection():
         db_layer.client = None
         db_layer.db = None
 
+    if db_layer.sync_client:
+        db_layer.sync_client.close()
+        db_layer.sync_client = None
+        db_layer.sync_db = None
+
 async def get_async_db() -> AsyncIOMotorDatabase:
     """
     Asynchronous database access - returns the database instance.

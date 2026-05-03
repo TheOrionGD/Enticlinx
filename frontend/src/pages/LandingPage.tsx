@@ -29,9 +29,9 @@ const LandingPage: React.FC = () => {
   }, []);
 
   return (
-    <div className="min-h-screen bg-silver-light text-text-primary overflow-x-hidden transition-colors duration-500">
+    <div className="min-h-screen bg-light-cyan text-text-primary overflow-x-hidden transition-colors duration-500">
       {/* Scroll progress bar */}
-      <div className="fixed top-0 left-0 w-full h-1 bg-gradient-to-r from-gold-medium via-gold-dark to-gold-medium z-50 origin-left" style={{ transform: `scaleX(${scrollProgress})` }} />
+      <div className="fixed top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-slate via-jet-black to-blue-slate z-50 origin-left" style={{ transform: `scaleX(${scrollProgress})` }} />
       
       <LandingNavbar />
       

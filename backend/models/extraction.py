@@ -6,11 +6,12 @@ from models.schemas import PyObjectId
 class WorkflowStatus:
     DRAFT = "DRAFT"
     SUBMITTED = "SUBMITTED"
+    PROCESSING = "PROCESSING"
     REVIEWED = "REVIEWED"
     AUDITED = "AUDITED"
     APPROVED = "APPROVED"
 
-    _HIERARCHY = [DRAFT, SUBMITTED, REVIEWED, AUDITED, APPROVED]
+    _HIERARCHY = [DRAFT, SUBMITTED, PROCESSING, REVIEWED, AUDITED, APPROVED]
 
     @classmethod
     def get_next(cls, current: str) -> str | None:
@@ -49,6 +50,7 @@ class ExtractionInDB(BaseModel):
     audit_status: str = Field(default=WorkflowStatus.SUBMITTED)  # SUBMITTED, IN_REVIEW, AUDITED, APPROVED
     audit_history: List[Dict] = Field(default_factory=list)
     entity_reviews: List[Dict] = Field(default_factory=list)  # [{"index": int, "action": str, "timestamp": datetime}]
+    ai_analysis: Optional[str] = None
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -63,6 +65,7 @@ class ExtractionResponse(BaseModel):
     audit_status: str
     audit_history: List[Dict]
     entity_reviews: List[Dict] = Field(default_factory=list)
+    ai_analysis: Optional[str] = None
     created_at: datetime
     
     # Dataset collection fields

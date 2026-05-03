@@ -51,6 +51,14 @@ class Settings(BaseSettings):
             raise ValueError("GEMINI_API_KEY cannot be empty. Set VITE_GEMINI_API_KEY environment variable.")
         return v
 
+    @field_validator("GROQ_API_KEY", mode="before")
+    @classmethod
+    def validate_groq_api_key(cls, v: str) -> str:
+        """GROQ_API_KEY cannot be empty - fail fast at startup."""
+        if v is None or (isinstance(v, str) and not v.strip()):
+            raise ValueError("GROQ_API_KEY cannot be empty. Set VITE_GROQ_API_KEY environment variable.")
+        return v
+
     # ── ML Service ─────────────────────────────────────────────────────────────
     ML_SERVICE_URL: str = ""
     ML_SERVICE_API_KEY: str = ""
@@ -88,6 +96,8 @@ class Settings(BaseSettings):
         if self.NODE_ENV == "production":
             if not self.GEMINI_API_KEY:
                 raise RuntimeError("Missing required environment variable: GEMINI_API_KEY")
+            if not self.GROQ_API_KEY:
+                raise RuntimeError("Missing required environment variable: GROQ_API_KEY")
             if not self.REDIS_PASSWORD:
                 raise RuntimeError("Missing required environment variable: REDIS_PASSWORD")
             # Grafana password validation for consistency with other secrets

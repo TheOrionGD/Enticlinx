@@ -43,16 +43,16 @@ export const ReportsAnalytics = () => {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <ExtractedEntitiesChart />
 
-        <div className="bg-white border border-silver-medium p-6">
+        <div className="bg-white border border-cool-steel p-6">
           <div className="flex justify-between items-center mb-6">
             <h2 className="text-sm font-bold tracking-widest text-base-500 uppercase">Top Active Clinicians</h2>
-            <Users className="h-5 w-5 text-gold-dark" />
+            <Users className="h-5 w-5 text-jet-black" />
           </div>
           <div className="space-y-4">
             {analytics?.top_clinicians?.map((user: any, i: number) => (
-              <div key={i} className="flex justify-between items-center p-3 border border-silver-medium bg-silver-light/50">
+              <div key={i} className="flex justify-between items-center p-3 border border-cool-steel bg-light-cyan/50">
                 <span className="text-sm font-bold text-text-primary">{user.name}</span>
-                <span className="text-sm font-bold tracking-widest text-gold-dark">{user.count} <span className="text-xs text-base-600">Notes</span></span>
+                <span className="text-sm font-bold tracking-widest text-jet-black">{user.count} <span className="text-xs text-base-600">Notes</span></span>
               </div>
             )) || (
               <p className="text-base-600 text-xs italic text-center py-10">No clinician activity tracked yet.</p>

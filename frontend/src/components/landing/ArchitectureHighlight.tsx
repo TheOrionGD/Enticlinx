@@ -5,7 +5,7 @@ import { Server, Database, Brain, Layers } from 'lucide-react';
 
 export const ArchitectureHighlight: React.FC = () => {
   return (
-    <section id="architecture" className="py-32 relative overflow-hidden bg-white border-b border-silver-medium">
+    <section id="architecture" className="py-32 relative overflow-hidden bg-white border-b border-cool-steel">
       <div className="max-w-7xl mx-auto px-6 lg:px-8 relative z-10">
         <motion.div 
           initial={{ opacity: 0, y: 30 }}
@@ -13,7 +13,7 @@ export const ArchitectureHighlight: React.FC = () => {
           viewport={{ once: true }}
           className="text-center mb-24"
         >
-          <h2 className="text-5xl lg:text-7xl font-display font-black uppercase tracking-tighter bg-gradient-to-br from-gold-dark via-gold-medium to-gold-dark bg-clip-text text-transparent mb-6">
+          <h2 className="text-5xl lg:text-7xl font-display font-black uppercase tracking-tighter bg-gradient-to-br from-jet-black via-blue-slate to-jet-black bg-clip-text text-transparent mb-6">
             Zero-Illusion Architecture
           </h2>
           <p className="text-xl font-medium text-text-secondary max-w-3xl mx-auto leading-relaxed">
@@ -111,7 +111,7 @@ export const ArchitectureHighlight: React.FC = () => {
           <p className="text-lg font-medium text-text-secondary max-w-2xl mx-auto mb-12 leading-relaxed">
             Zero static data. Zero console noise. Pure data-driven intelligence served dynamically from your clinical cloud.
           </p>
-          <Button size="lg" className="px-14 py-8 text-lg bg-gold-medium text-silver-dark hover:bg-gold-dark hover:text-white uppercase tracking-widest font-black shadow-xl transition-all">
+          <Button size="lg" className="px-14 py-8 text-lg bg-blue-slate text-cool-steel hover:bg-jet-black hover:text-white uppercase tracking-widest font-black shadow-xl transition-all">
             <a href="#live-preview">Watch It Work</a>
           </Button>
         </motion.div>

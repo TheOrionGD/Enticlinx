@@ -174,130 +174,37 @@ class AIChatService:
         context: Optional[Dict[str, Any]] = None
     ) -> Dict[str, Any]:
         """
-        Process a chat message with full AI pipeline context.
-        
-        Flow: User Query → Context (HAN + BioBERT + FAISS) → Groq → Fallbacks
-        
-        Args:
-            message: The user's chat message
-            user_id: Unique user identifier for conversation tracking
-            context: Optional context (e.g., clinical note, patient info)
-            
-        Returns:
-            Dictionary containing response data
+        Process a chat message using the ClinicalAssistantService.
         """
         await self._ensure_initialized()
         
-        logger.info(
-            "Processing chat message with full AI pipeline",
-            user_id=user_id,
-            message_length=len(message)
+        # Resolve user object for clinical_assistant
+        db = await get_async_db()
+        from bson import ObjectId
+        user = None
+        if ObjectId.is_valid(user_id):
+            user = await db.users.find_one({"_id": ObjectId(user_id)})
+        
+        if not user:
+            user = {"_id": user_id, "role": "PATIENT"} # Fallback
+
+        from services.clinical_assistant_service import clinical_assistant
+        result = await clinical_assistant.process_query(
+            message=message,
+            user=user,
+            context=context
         )
         
-        # Validation
-        if not message or not message.strip():
-            raise ValidationError("Message cannot be empty")
-        
-        if len(message) > 5000:
-            raise ValidationError("Message too long (max 5000 characters)")
-        
-        # Save user message
-        await self._save_message(user_id, "user", message)
-        
-        try:
-            # Step 1: Context Injection - HAN + BioBERT + FAISS
-            pipeline_context = await self._build_ai_context(message, context)
-            
-            # Step 2: Format conversation history
-            conversation_context = await self._format_conversation(user_id)
-            
-            # Step 3: PRIMARY LLM - Groq
-            try:
-                from services.groq_service import get_groq_client
-                
-                groq_client = get_groq_client()
-                if groq_client and groq_client.is_available:
-                    logger.info("Using primary provider: GROQ", user_id=user_id)
-                    
-                    # Build enhanced prompt with pipeline context
-                    enhanced_prompt = self._build_enhanced_prompt(
-                        message, conversation_context, pipeline_context
-                    )
-                    
-                    reply = await groq_client.generate_chat_response(
-                        message=enhanced_prompt,
-                        history="",
-                        system_prompt=MEDICAL_CHAT_SYSTEM_PROMPT
-                    )
-                    provider = "groq"
-                else:
-                    raise Exception("Groq client unavailable")
-                    
-            except Exception as groq_err:
-                logger.warning("Groq failed, falling back to Gemini", error=str(groq_err))
-                
-                # Step 4: SECONDARY LLM - Gemini
-                from services.gemini_service import generate_chat_response
-                reply = await generate_chat_response(
-                    message=message,
-                    conversation_history=conversation_context,
-                    context={
-                        **(context or {}),
-                        **pipeline_context
-                    }
-                )
-                provider = "gemini"
-            
-            # Save AI response
-            await self._save_message(user_id, "assistant", reply)
-            
-            # Get conversation for response
-            conversation = await self._get_or_create_conversation(user_id)
-            
-            return {
-                "success": True,
-                "reply": reply,
-                "icd_suggestions": pipeline_context.get("icd_suggestions", []),
-                "conversation_id": str(conversation.id),
-                "message_count": conversation.message_count,
-                "usage": {
-                    "han_service": pipeline_context.get("han_used", False),
-                    "biobert_service": pipeline_context.get("biobert_used", False),
-                    "icd_engine": pipeline_context.get("icd_used", False),
-                    "provider": provider
-                },
-                "metadata": {
-                    "model": provider,
-                    "timestamp": conversation.updated_at.isoformat(),
-                    "pipeline_context": pipeline_context
-                }
-            }
-            
-        except Exception as e:
-            logger.error("Chat processing failed, returning fallback", error=str(e), user_id=user_id)
-            
-            # Return fallback response instead of failing
-            fallback = self._generate_fallback_response(message, context)
-            
-            # Optionally save fallback response to history
-            await self._save_message(user_id, "assistant", fallback["reply"])
-            
-            return {
-                "success": True,
-                "reply": fallback["reply"],
-                "icd_suggestions": [],
-                "conversation_id": str((await self._get_or_create_conversation(user_id)).id),
-                "message_count": 0,
-                "usage": {
-                    "han_service": False,
-                    "biobert_service": False,
-                    "icd_engine": False
-                },
-                "metadata": {
-                    "model": "fallback",
-                    "error": str(e)
-                }
-            }
+        return {
+            "success": True,
+            "reply": result["reply"],
+            "icd_suggestions": result.get("icd_suggestions", []),
+            "conversation_id": user_id,
+            "usage": {
+                "provider": result.get("provider")
+            },
+            "metadata": result.get("metadata", {})
+        }
     
     async def _build_ai_context(self, message: str, context: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """

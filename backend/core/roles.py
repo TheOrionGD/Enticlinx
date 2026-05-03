@@ -10,10 +10,11 @@ class Role(str, Enum):
     PATIENT = "patient"
     STAFF = "staff"
     AUDITOR = "auditor"
+    CODER = "coder"
+
+SYSTEM_ACTOR_AI = "SYSTEM_AI"
 
 # ── PERMISSION MATRIX ──────────────────────────────────────────────────────────
-# Format: role -> set of permissions
-# Actions are namespaced: module.action
 PERMISSIONS = {
     Role.ADMIN: {
         "system.manage",
@@ -24,7 +25,8 @@ PERMISSIONS = {
         "users.delete",
         "audit.view_all",
         "entity.review",
-        "notes.view_all"
+        "notes.view_all",
+        "icd.validate"
     },
     Role.DOCTOR: {
         "notes.submit",
@@ -32,19 +34,26 @@ PERMISSIONS = {
         "results.view",
         "chat.use",
         "case.correct",
-        "users.create"
+        "users.create",
+        "icd.validate",
+        "entity.review"
     },
     Role.NURSE: {
         "notes.submit",
         "notes.view",
         "results.view",
-        "chat.use"
+        "chat.use",
+        "patient.metadata.edit"
     },
-    Role.STAFF: {
+    Role.CODER: {
+        "audit.view_all",
         "audit.review",
         "compliance.validate",
         "audit.reports.view",
-        "entity.review"
+        "entity.review",
+        "notes.view_all",
+        "chat.use",
+        "icd.assign"
     },
     Role.AUDITOR: {
         "audit.view_all",
@@ -52,6 +61,13 @@ PERMISSIONS = {
         "compliance.validate",
         "audit.reports.view",
         "entity.review",
+        "notes.view_all",
+        "chat.use"
+    },
+    Role.STAFF: {
+        "audit.view_all",
+        "audit.reports.view",
+        "compliance.validate",
         "notes.view_all"
     },
     Role.PATIENT: {
@@ -60,70 +76,123 @@ PERMISSIONS = {
     }
 }
 
-# ── CREATION HIERARCHY ────────────────────────────────────────────────────────
-# ADMIN creates STAFF/DOCTOR/AUDITOR
-# DOCTOR creates NURSE
-# NURSE creates NOTHING
-CREATION_HIERARCHY = {
-    Role.ADMIN: {Role.STAFF, Role.DOCTOR, Role.AUDITOR, Role.PATIENT},
-    Role.DOCTOR: {Role.NURSE},
-    Role.NURSE: set(),
-    Role.STAFF: set(),
-    Role.AUDITOR: set(),
-    Role.PATIENT: set()
+# ── FINITE STATE MACHINE (FSM) ───────────────────────────────────────────────
+# Strict transitions: current_status -> [list of next_statuses]
+VALID_TRANSITIONS = {
+    "DRAFT": ["SUBMITTED", "PROCESSING"],
+    "SUBMITTED": ["PROCESSING", "ERROR"],
+    "PROCESSING": ["REVIEWED", "ERROR"],
+    "REVIEWED": ["AUDITED", "DRAFT"],
+    "AUDITED": ["APPROVED", "REVIEWED"],
+    "APPROVED": ["AUDITED"],
+    "ERROR": ["DRAFT"]
 }
 
-# ── WORKFLOW STATE OWNERSHIP ──────────────────────────────────────────────────
-# Mapping of workflow states to the roles that own them
-# draft → doctor | submitted → nurse | reviewed → auditor
+# Role-based status ownership (who can transition TO this state)
 WORKFLOW_OWNERS = {
-    "DRAFT": Role.DOCTOR,
-    "SUBMITTED": Role.NURSE,
-    "REVIEWED": Role.AUDITOR,
-    "AUDITED": Role.STAFF,
-    "APPROVED": Role.ADMIN
+    "DRAFT": [Role.CODER, Role.AUDITOR, Role.ADMIN], # Rejection paths
+    "SUBMITTED": [Role.NURSE, Role.DOCTOR],
+    "PROCESSING": [Role.NURSE, Role.DOCTOR, SYSTEM_ACTOR_AI], # Initiated by Human or AI
+    "REVIEWED": SYSTEM_ACTOR_AI, # AI finishes and moves it here for the Doctor
+    "AUDITED": Role.DOCTOR, # Doctor reviews and moves it here for the Coder
+    "APPROVED": [Role.CODER, Role.AUDITOR], # Coder/Auditor finalizes and moves it here
+    "ERROR": SYSTEM_ACTOR_AI
 }
 
-def is_valid_role(role_str: str) -> bool:
-    """Validate if role_str is a valid Role enum value or name."""
-    if not role_str:
-        return False
-    normalized = str(role_str).strip()
-    if normalized.lower() in [r.value for r in Role]:
-        return True
-    if normalized.upper() in Role.__members__:
-        return True
-    return False
+# Owner for Error Recovery (Special case)
+ERROR_RECOVERY_OWNER = Role.DOCTOR
 
-def validate_role(role_str: str) -> Role:
-    """Validate and return Role enum, raise ValueError if invalid."""
-    if not role_str:
-        logger.error("Invalid role provided", role=role_str)
-        raise ValueError(f"Invalid role: {role_str}. Must be one of {[r.value for r in Role]} or names {[r.name for r in Role]}")
-    normalized = str(role_str).strip()
-    if normalized.lower() in [r.value for r in Role]:
-        return Role(normalized.lower())
-    if normalized.upper() in Role.__members__:
-        return Role[normalized.upper()]
-    logger.error("Invalid role provided", role=role_str)
-    raise ValueError(f"Invalid role: {role_str}. Must be one of {[r.value for r in Role]} or names {[r.name for r in Role]}")
+# ── STATE-BASED EDIT RESTRICTIONS ──────────────────────────────────────────
+# Which roles can edit clinical content in which status
+EDIT_PERMISSIONS = {
+    "DRAFT": [Role.DOCTOR, Role.NURSE],
+    "PROCESSING": [], 
+    "REVIEWED": [Role.DOCTOR], # Doctor can fix AI mistakes before submitting for audit
+    "AUDITED": [Role.CODER, Role.AUDITOR], # Coder can fix things during final review
+    "APPROVED": [],
+    "ERROR": [Role.DOCTOR]
+}
 
-def has_permission(role: str, permission: str) -> bool:
-    """Check if a role has a specific permission."""
+def can_edit_in_status(role: str, status: str) -> bool:
+    """Check if a role can edit a note in its current status."""
     try:
         r = Role(role.lower())
-        # Admin bypasses all specific permission checks
+        if r == Role.ADMIN: return False
+        allowed_roles = EDIT_PERMISSIONS.get(status.upper(), [])
+        return r in allowed_roles
+    except Exception:
+        return False
+
+def can_transition(role: str, current_status: str, target_status: str, is_system: bool = False) -> bool:
+    """Check if a role or system can perform a specific transition."""
+    try:
+        current_status = current_status.upper()
+        target_status = target_status.upper()
+        
+        # 2. Check System Actor
+        if is_system:
+            return WORKFLOW_OWNERS.get(target_status) == SYSTEM_ACTOR_AI
+            
+        # 3. Check Role Ownership (Admin Bypass)
+        r = Role(role.lower())
         if r == Role.ADMIN:
-            return True
+            # Admins can force transition to any human-managed state or REVIEWED
+            return target_status in ["APPROVED", "REVIEWED", "AUDITED", "DRAFT", "PROCESSING"]
+
+        # 1. Check FSM validity (Human roles must follow FSM)
+        if target_status not in VALID_TRANSITIONS.get(current_status, []):
+            return False
+
+            
+        # Special case: ERROR -> DRAFT is DOCTOR ONLY
+        if current_status == "ERROR" and target_status == "DRAFT":
+            return r == ERROR_RECOVERY_OWNER
+            
+        owner_role = WORKFLOW_OWNERS.get(target_status)
+        if isinstance(owner_role, list):
+            return r in owner_role
+        return r == owner_role
+    except Exception:
+        return False
+
+def validate_role(role_name: str) -> Role:
+    """Validate role string and return Role enum."""
+    try:
+        return Role(role_name.lower().strip())
+    except ValueError:
+        raise ValueError(f"Invalid role: {role_name}")
+
+def is_valid_role(role_name: str) -> bool:
+    """Check if role string is valid."""
+    try:
+        Role(role_name.lower().strip())
+        return True
+    except ValueError:
+        return False
+
+def has_permission(role_name: str, permission: str) -> bool:
+    """Check if a role has a specific permission."""
+    try:
+        r = Role(role_name.lower().strip())
         return permission in PERMISSIONS.get(r, set())
-    except (ValueError, AttributeError):
+    except ValueError:
         return False
 
 def can_create_role(creator_role: str, target_role: str) -> bool:
-    """Check if a creator can create a user with target_role."""
+    """Check if one role can create another based on hierarchy."""
     try:
-        c = Role(creator_role.lower())
-        t = Role(target_role.lower())
-        return t in CREATION_HIERARCHY.get(c, set())
-    except (ValueError, AttributeError):
+        c = Role(creator_role.lower().strip())
+        t = Role(target_role.lower().strip())
+        
+        # Admin can create anyone
+        if c == Role.ADMIN:
+            return True
+        # Doctor can create anyone except Admin
+        if c == Role.DOCTOR:
+            return t != Role.ADMIN
+        # Others cannot create users
         return False
+    except ValueError:
+        return False
+
+

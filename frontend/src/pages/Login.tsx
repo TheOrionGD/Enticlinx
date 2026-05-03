@@ -100,14 +100,14 @@ export const Login: React.FC = () => {
   /* Session loading state */
   if (sessionChecking) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0b0f19]">
-        <Loader2 className="h-8 w-8 text-violet-400 animate-spin" />
+      <div className="flex min-h-screen items-center justify-center bg-deep-space">
+        <Loader2 className="h-8 w-8 text-blue-slate animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen bg-[#0b0f19] overflow-hidden relative">
+    <div className="flex min-h-screen bg-deep-space overflow-hidden relative">
       <AnimatedBackground />
 
       {/* ═════════════════════════════════════════════════════════
@@ -121,14 +121,14 @@ export const Login: React.FC = () => {
           transition={{ duration: 0.7, ease: 'easeOut' }}
           className="flex items-center gap-3"
         >
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-violet-500/20">
-            <Activity size={20} className="text-white" />
+          <div className="w-10 h-10 rounded-none bg-blue-slate flex items-center justify-center shadow-lg shadow-blue-slate/20">
+            <Activity size={20} className="text-light-cyan" />
           </div>
           <div>
             <h3 className="text-white font-display font-bold text-lg tracking-tight">
               EntityEase
             </h3>
-            <p className="text-slate-400 text-[10px] uppercase tracking-[0.2em] font-medium">
+            <p className="text-cool-steel text-[10px] uppercase tracking-[0.2em] font-medium">
               Clinical Intelligence Platform
             </p>
           </div>
@@ -141,9 +141,9 @@ export const Login: React.FC = () => {
           transition={{ duration: 0.8, delay: 0.2, ease: 'easeOut' }}
           className="max-w-lg"
         >
-          <div className="inline-flex items-center gap-2 bg-white/10 backdrop-blur-md border border-white/10 px-4 py-2 rounded-full mb-8">
-            <CheckCircle2 size={14} className="text-emerald-400" />
-            <span className="text-slate-200 text-[11px] font-bold uppercase tracking-widest">
+          <div className="inline-flex items-center gap-2 bg-white/5 backdrop-blur-md border border-white/10 px-4 py-2 rounded-none mb-8">
+            <CheckCircle2 size={14} className="text-success-green" />
+            <span className="text-light-blue text-[11px] font-bold uppercase tracking-widest">
               Active Intelligence Node
             </span>
           </div>
@@ -151,14 +151,14 @@ export const Login: React.FC = () => {
           <h1 className="text-5xl xl:text-6xl font-display font-black text-white leading-[1.08] mb-6">
             Precision
             <br />
-            <span className="bg-gradient-to-r from-violet-400 via-indigo-300 to-cyan-300 bg-clip-text text-transparent">
+            <span className="text-light-blue">
               Clinical
             </span>
             <br />
             Intelligence
           </h1>
 
-          <p className="text-slate-400 text-lg font-medium max-w-md leading-relaxed">
+          <p className="text-cool-steel text-lg font-medium max-w-md leading-relaxed">
             Experience the next generation of medical entity extraction,
             analysis, and ICD coding powered by advanced AI.
           </p>
@@ -171,9 +171,9 @@ export const Login: React.FC = () => {
                 initial={{ opacity: 0, scale: 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ delay: 0.5 + i * 0.1, duration: 0.4 }}
-                className="flex items-center gap-2 bg-white/5 border border-white/10 rounded-full px-4 py-2 text-slate-300 text-sm"
+                className="flex items-center gap-2 bg-white/5 border border-white/10 rounded-none px-4 py-2 text-light-cyan text-sm"
               >
-                <span className="text-violet-400">{f.icon}</span>
+                <span className="text-light-blue">{f.icon}</span>
                 {f.label}
               </motion.div>
             ))}
@@ -262,7 +262,7 @@ export const Login: React.FC = () => {
                   <Mail
                     size={18}
                     className={`absolute left-3.5 top-1/2 -translate-y-1/2 transition-colors duration-200 ${
-                      focusedField === 'email' ? 'text-violet-400' : 'text-slate-500'
+                      focusedField === 'email' ? 'text-light-blue' : 'text-cool-steel'
                     }`}
                   />
                   <input
@@ -275,10 +275,10 @@ export const Login: React.FC = () => {
                     onFocus={() => setFocusedField('email')}
                     onBlur={() => setFocusedField(null)}
                     placeholder="name@institution.org"
-                    className="w-full bg-slate-900/50 border border-slate-700/60 rounded-xl py-3 pl-11 pr-4 text-white text-sm
-                      placeholder:text-slate-600 transition-all duration-200
-                      focus:border-violet-500/60 focus:ring-2 focus:ring-violet-500/20 focus:bg-slate-900/80
-                      focus-ring-violet"
+                    className="w-full bg-jet-black/50 border border-cool-steel/20 rounded-none py-3 pl-11 pr-4 text-white text-sm
+                      placeholder:text-cool-steel/40 transition-all duration-200
+                      focus:border-light-blue/60 focus:ring-2 focus:ring-light-blue/10 focus:bg-jet-black/80
+                      focus:outline-none"
                     aria-label="Email or Username"
                     aria-required="true"
                   />
@@ -301,7 +301,7 @@ export const Login: React.FC = () => {
                   <Lock
                     size={18}
                     className={`absolute left-3.5 top-1/2 -translate-y-1/2 transition-colors duration-200 ${
-                      focusedField === 'password' ? 'text-violet-400' : 'text-slate-500'
+                      focusedField === 'password' ? 'text-light-blue' : 'text-cool-steel'
                     }`}
                   />
                   <input
@@ -314,10 +314,10 @@ export const Login: React.FC = () => {
                     onFocus={() => setFocusedField('password')}
                     onBlur={() => setFocusedField(null)}
                     placeholder="••••••••"
-                    className="w-full bg-slate-900/50 border border-slate-700/60 rounded-xl py-3 pl-11 pr-11 text-white text-sm
-                      placeholder:text-slate-600 transition-all duration-200
-                      focus:border-violet-500/60 focus:ring-2 focus:ring-violet-500/20 focus:bg-slate-900/80
-                      focus-ring-violet"
+                    className="w-full bg-jet-black/50 border border-cool-steel/20 rounded-none py-3 pl-11 pr-11 text-white text-sm
+                      placeholder:text-cool-steel/40 transition-all duration-200
+                      focus:border-light-blue/60 focus:ring-2 focus:ring-light-blue/10 focus:bg-jet-black/80
+                      focus:outline-none"
                     aria-label="Password"
                     aria-required="true"
                   />
@@ -366,7 +366,7 @@ export const Login: React.FC = () => {
                 </label>
                 <a
                   href="#"
-                  className="text-sm text-violet-400 hover:text-violet-300 transition-colors duration-200
+                  className="text-sm text-light-blue hover:text-white transition-colors duration-200
                     hover:underline underline-offset-4"
                 >
                   Forgot password?
@@ -400,15 +400,15 @@ export const Login: React.FC = () => {
                 <button
                   type="submit"
                   disabled={isLoading || success}
-                  className={`relative w-full overflow-hidden rounded-xl py-3.5 px-4 text-white font-semibold text-sm
+                  className={`relative w-full overflow-hidden rounded-none py-3.5 px-4 text-white font-semibold text-sm
                     transition-all duration-300 flex items-center justify-center gap-2.5
                     disabled:opacity-70 disabled:cursor-not-allowed
                     ${
                       success
-                        ? 'bg-emerald-500 hover:bg-emerald-500'
-                        : 'bg-gradient-to-r from-violet-600 via-indigo-600 to-violet-600 hover:from-violet-500 hover:via-indigo-500 hover:to-violet-500'
+                        ? 'bg-success-green hover:bg-success-green'
+                        : 'bg-blue-slate hover:bg-jet-black'
                     }
-                    hover:shadow-lg hover:shadow-violet-500/25 hover:-translate-y-0.5
+                    hover:shadow-lg hover:shadow-blue-slate/25 hover:-translate-y-0.5
                     active:translate-y-0 active:shadow-none`}
                 >
                   <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent translate-x-[-100%] hover:translate-x-[100%] transition-transform duration-700" />

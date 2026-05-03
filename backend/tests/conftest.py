@@ -92,30 +92,28 @@ from main import app
 # Infrastructure Fixtures
 # ---------------------------------------------------------------------------
 
+from mongomock_motor import AsyncMongoMockClient
+
 @pytest.fixture(scope="session")
-def sync_mongo_client():
-    """Shared synchronous MongoDB client for the entire test session."""
-    from pymongo import MongoClient
-    # Use a longer timeout and reuse the connection to prevent DNS/SRV issues
-    client = MongoClient(settings.MONGODB_URI, serverSelectionTimeoutMS=5000)
-    try:
-        # Ping to verify connection early
-        client.admin.command('ping')
-        yield client
-    finally:
-        client.close()
+def mock_mongo_client():
+    return AsyncMongoMockClient()
 
 @pytest.fixture(autouse=True)
-async def db_cleanup(sync_mongo_client):
+async def db_cleanup(mock_mongo_client, monkeypatch):
     """Clear and seed database before each test."""
-    db = sync_mongo_client[settings.DATABASE_NAME]
+    import database.mongodb as mongodb
+    monkeypatch.setattr(mongodb, 'connect_to_mongo', AsyncMock())
+    monkeypatch.setattr('services.extraction_service.get_client', lambda: None)
+    db_layer.client = mock_mongo_client
+    db_layer.db = mock_mongo_client[settings.DATABASE_NAME]
+    db = db_layer.db
     
-    # Clean up collections using the sync client
+    # Clean up collections using the async client
     logger.info("Cleaning up database collections")
-    collections = db.list_collection_names()
+    collections = await db.list_collection_names()
     for col in collections:
         if not col.startswith("system."):
-            db[col].delete_many({})
+            await db[col].delete_many({})
     logger.info("Database cleanup completed")
 
     # Use in-memory mock Redis for rate limiting tests
@@ -124,7 +122,7 @@ async def db_cleanup(sync_mongo_client):
 
     # Seed Admin User
     admin_id = ObjectId("507f1f77bcf86cd799439012")
-    db.users.update_one(
+    await db.users.update_one(
         {"_id": admin_id},
         {"$set": {
             "username": "admin",
@@ -138,7 +136,7 @@ async def db_cleanup(sync_mongo_client):
 
     # Seed Doctor User
     doctor_id = ObjectId("507f1f77bcf86cd799439011")
-    db.users.update_one(
+    await db.users.update_one(
         {"_id": doctor_id},
         {"$set": {
             "username": "doctor",
@@ -156,7 +154,7 @@ async def db_cleanup(sync_mongo_client):
         {"code": "BA00", "title": "Hypertension", "search_text": "hypertension high blood pressure", "confidence": 0.98}
     ]
     for code in icd_codes:
-        db.icd_codes.update_one(
+        await db.icd_codes.update_one(
             {"code": code["code"]},
             {"$set": code},
             upsert=True
@@ -168,7 +166,7 @@ async def db_cleanup(sync_mongo_client):
         "migraine": ["8A80", 0.9, "Migraine"],
         "hypertension": ["BA00", 0.9, "Hypertension"]
     }
-    db.clinical_metadata.update_one(
+    await db.clinical_metadata.update_one(
         {"key": "icd_keyword_mappings"},
         {"$set": {
             "key": "icd_keyword_mappings",
@@ -179,7 +177,7 @@ async def db_cleanup(sync_mongo_client):
     )
 
     # Seed Constants
-    db.constants.insert_one({
+    await db.constants.insert_one({
         "key": "roles",
         "value": {
             "ADMIN": "admin",
@@ -190,7 +188,7 @@ async def db_cleanup(sync_mongo_client):
             "AUDITOR": "auditor"
         }
     })
-    db.constants.insert_one({
+    await db.constants.insert_one({
         "key": "entity_colors",
         "value": {
             "PROBLEM": "#ef4444",
@@ -201,13 +199,7 @@ async def db_cleanup(sync_mongo_client):
         }
     })
 
-    # Reset Global db_layer to avoid cross-test loop issues
-    # We still do this to ensure each test's event loop has a fresh connection
-    if db_layer.client:
-        db_layer.client.close()
-    db_layer.client = None
-    db_layer.db = None
-    await connect_to_mongo()
+    # Removed real connection reset since we are mocked
 
     # Reset Rate Limiter Redis client to in-memory mock
     import services.rate_limiter_service as rl

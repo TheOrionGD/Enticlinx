@@ -5,7 +5,7 @@ import { notesApi } from '../api';
 import { extractionApi, Entity as ExtractorEntity, ExtractionResponse as ExtractorResponse } from '../api/extractionApi';
 import { useToastStore } from './toastStore';
 
-const VALID_NOTE_STATUSES = ['pending', 'processing', 'processed', 'error'] as const;
+const VALID_NOTE_STATUSES = ['DRAFT', 'PROCESSING', 'REVIEWED', 'AUDITED', 'APPROVED', 'ERROR'] as const;
 
 type NoteStatus = (typeof VALID_NOTE_STATUSES)[number];
 
@@ -27,7 +27,7 @@ const normalizeExtractorEntities = (entities: any[]): Entity[] => entities.map((
 });
 
 const normalizeClinicalNote = (raw: any): ClinicalNote => {
-  const status = VALID_NOTE_STATUSES.includes(raw.status) ? raw.status : 'pending';
+  const status = VALID_NOTE_STATUSES.includes(raw.status?.toUpperCase()) ? raw.status.toUpperCase() : 'DRAFT';
   const entities = Array.isArray(raw.entities) ? normalizeExtractorEntities(raw.entities) : [];
   const confidence = typeof raw.confidence === 'number' ? raw.confidence : null;
 
@@ -36,7 +36,9 @@ const normalizeClinicalNote = (raw: any): ClinicalNote => {
     title: String(raw.title ?? ''),
     content: String(raw.content ?? ''),
     patient_name: raw.patient_name ?? raw.patientName ?? undefined,
+    patient_metadata: raw.patient_metadata ?? raw.patientMetadata ?? null,
     status: status as ClinicalNote['status'],
+
     entities,
     confidence,
     modelVersion: raw.modelVersion ?? raw.model_version ?? undefined,
@@ -93,9 +95,11 @@ interface NoteState {
   error: ApiError | null;
   fetchNotes: () => Promise<void>;
   fetchNote: (id: string) => Promise<void>;
-  addNote: (title: string, content: string, patient_name?: string) => Promise<ClinicalNote>;
+  addNote: (title: string, content: string, patient_name?: string, patient_metadata?: any) => Promise<ClinicalNote>;
+
   uploadNoteFile: (file: File) => Promise<void>;
   processNote: (id: string) => Promise<void>;
+  updateStatus: (id: string, status: string) => Promise<void>;
   reviewEntity: (extractionId: string, entityIndex: number, action: 'approve' | 'reject') => Promise<void>;
   clearError: () => void;
 }
@@ -143,18 +147,38 @@ export const useNoteStore = create<NoteState>((set, get) => ({
     }
   },
 
-  addNote: async (title: string, content: string, patient_name?: string) => {
-    set({ isLoading: true, error: null });
+  addNote: async (title: string, content: string, patient_name?: string, patient_metadata?: any) => {
+    const tempId = `temp-${Date.now()}`;
+    const optimisticNote: ClinicalNote = {
+      id: tempId,
+      title,
+      content,
+      patient_name,
+      patient_metadata,
+      status: 'DRAFT',
+      entities: [],
+      confidence: null,
+      processedAt: null,
+      latencyMs: null,
+      created_at: new Date().toISOString(),
+      created_by: 'me',
+    };
+
+    const previousNotes = get().notes;
+    set({ notes: [optimisticNote, ...previousNotes], error: null });
+
     try {
-      const note = await notesApi.createNote({ title, content, patient_name });
+      const note = await notesApi.createNote({ title, content, patient_name, patient_metadata });
+
       const normalized = normalizeClinicalNote(note);
-      set({ notes: [normalized, ...get().notes] });
+
+      // Replace optimistic note with real note
+      set({ notes: get().notes.map(n => n.id === tempId ? normalized : n) });
       return normalized;
     } catch (err) {
-      set({ error: err as ApiError });
+      // Rollback
+      set({ notes: previousNotes, error: err as ApiError });
       throw err;
-    } finally {
-      set({ isLoading: false });
     }
   },
 
@@ -185,13 +209,18 @@ export const useNoteStore = create<NoteState>((set, get) => ({
   },
 
   reviewEntity: async (extractionId: string, entityIndex: number, action: 'approve' | 'reject') => {
+    const previousEntities = get().currentEntities;
+    const previousNote = get().currentNote;
+
+    // Optimistically update local state
+    set({
+      currentEntities: previousEntities.map((ent, idx) => 
+        idx === entityIndex ? { ...ent, reviewed: true, action } : ent
+      )
+    });
+
     try {
       await extractionApi.performReview(extractionId, { action, entityIndex });
-      
-      // Update local state if this is the current note's extraction
-      const currentNote = get().currentNote;
-      // Note: we might need a better way to link extractionId to currentNote if not already there
-      // For now, just show toast and let the user know it's saved.
       
       useToastStore.getState().addToast({
         type: 'success',
@@ -199,6 +228,8 @@ export const useNoteStore = create<NoteState>((set, get) => ({
         message: 'Your feedback has been saved.',
       });
     } catch (err) {
+      // Rollback
+      set({ currentEntities: previousEntities, currentNote: previousNote });
       const error = err as ApiError;
       useToastStore.getState().addToast({
         type: 'error',
@@ -208,21 +239,50 @@ export const useNoteStore = create<NoteState>((set, get) => ({
     }
   },
 
+  updateStatus: async (id: string, status: string) => {
+    set({ isLoading: true, error: null });
+    try {
+      const updatedNote = await notesApi.updateStatus(id, status);
+      const normalized = normalizeClinicalNote(updatedNote);
+      set({
+        notes: get().notes.map(n => n.id === id ? normalized : n),
+        currentNote: get().currentNote?.id === id ? normalized : get().currentNote,
+        isLoading: false
+      });
+      
+      useToastStore.getState().addToast({
+        type: 'success',
+        title: 'Workflow Updated',
+        message: `Note status transitioned to ${status.toUpperCase()}`,
+      });
+    } catch (err) {
+      set({ error: err as ApiError, isLoading: false });
+      useToastStore.getState().addToast({
+        type: 'error',
+        title: 'Transition Failed',
+        message: (err as ApiError).message,
+      });
+      throw err;
+    }
+  },
+
   processNote: async (id: string) => {
     set({ isLoading: true, error: null });
     try {
+      // 1. Trigger extraction (Backend will move note to PROCESSING and broadcast via WS)
       const { jobId } = await extractionApi.startExtraction(id);
 
-      // Use the built-in polling method and map to internal types
+      // 2. Poll for results (This will eventually return the entities)
       const rawResponse = await extractionApi.pollExtraction(jobId);
       const response = mapExtractionResponse(rawResponse);
 
+      // 3. Update local state with entities and new status (which should be REVIEWED by now)
       set({
         currentEntities: response.entities,
         notes: get().notes.map(n =>
           n.id === id ? {
             ...n,
-            status: 'processed',
+            status: 'REVIEWED',
             entities: response.entities,
             confidence: response.overallConfidence,
             modelVersion: response.modelVersion,
@@ -232,7 +292,7 @@ export const useNoteStore = create<NoteState>((set, get) => ({
         ),
         currentNote: get().currentNote?.id === id ? {
           ...get().currentNote!,
-          status: 'processed',
+          status: 'REVIEWED',
           entities: response.entities,
           confidence: response.overallConfidence,
           modelVersion: response.modelVersion,

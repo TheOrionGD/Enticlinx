@@ -164,9 +164,9 @@ export const AdminDashboard = () => {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="bg-white border border-silver-medium p-6 shadow-sm border-t-2 border-t-gold-medium/30 transition-all hover:shadow-md">
+        <div className="bg-white border border-cool-steel p-6 shadow-sm border-t-2 border-t-blue-slate/30 transition-all hover:shadow-md">
           <div className="flex items-center gap-4">
-            <div className="h-12 w-12 flex items-center justify-center bg-gold-medium shadow-[0_0_15px_rgba(255,215,0,0.15)] text-silver-dark">
+            <div className="h-12 w-12 flex items-center justify-center bg-blue-slate shadow-[0_0_15px_rgba(255,215,0,0.15)] text-cool-steel">
               <Users className="h-6 w-6" />
             </div>
             <div>
@@ -176,9 +176,9 @@ export const AdminDashboard = () => {
           </div>
         </div>
         
-        <div className="bg-white border border-silver-medium p-6 shadow-sm border-t-2 border-t-gold-medium/30 transition-all hover:shadow-md">
+        <div className="bg-white border border-cool-steel p-6 shadow-sm border-t-2 border-t-blue-slate/30 transition-all hover:shadow-md">
           <div className="flex items-center gap-4">
-            <div className="h-12 w-12 flex items-center justify-center bg-silver-medium shadow-[0_0_15px_rgba(192,192,192,0.15)] text-gold-dark">
+            <div className="h-12 w-12 flex items-center justify-center bg-cool-steel shadow-[0_0_15px_rgba(192,192,192,0.15)] text-jet-black">
               <Activity className="h-6 w-6" />
             </div>
             <div>
@@ -188,9 +188,9 @@ export const AdminDashboard = () => {
           </div>
         </div>
 
-        <div className="bg-white border border-silver-medium p-6 shadow-sm border-t-2 border-t-gold-medium/30 transition-all hover:shadow-md">
+        <div className="bg-white border border-cool-steel p-6 shadow-sm border-t-2 border-t-blue-slate/30 transition-all hover:shadow-md">
           <div className="flex items-center gap-4">
-            <div className="h-12 w-12 flex items-center justify-center bg-gold-light border border-gold-medium/20 text-gold-dark">
+            <div className="h-12 w-12 flex items-center justify-center bg-light-blue border border-blue-slate/20 text-jet-black">
               <ShieldCheck className="h-6 w-6" />
             </div>
             <div>
@@ -200,9 +200,9 @@ export const AdminDashboard = () => {
           </div>
         </div>
 
-        <div className="bg-white border border-silver-medium p-6 shadow-sm border-t-2 border-t-gold-medium/30 transition-all hover:shadow-md">
+        <div className="bg-white border border-cool-steel p-6 shadow-sm border-t-2 border-t-blue-slate/30 transition-all hover:shadow-md">
           <div className="flex items-center gap-4">
-            <div className="h-12 w-12 flex items-center justify-center bg-silver-dark/10 border border-silver-medium/20 text-text-primary">
+            <div className="h-12 w-12 flex items-center justify-center bg-cool-steel/10 border border-cool-steel/20 text-text-primary">
               <Database className="h-6 w-6" />
             </div>
             <div>
@@ -214,25 +214,28 @@ export const AdminDashboard = () => {
       </div>
 
       <Card className="overflow-hidden">
-        <div className="flex items-center justify-between border-b border-silver-medium bg-silver-light/30 p-6">
-          <h3 className="text-xs font-bold tracking-widest text-gold-dark uppercase">System Audit Stream</h3>
+        <div className="flex items-center justify-between border-b border-cool-steel bg-light-cyan/30 p-6">
+          <h3 className="text-xs font-bold tracking-widest text-jet-black uppercase">System Audit Stream</h3>
           <div className="flex gap-4">
             <select 
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
-              className="bg-white border border-silver-medium px-3 py-1.5 text-[10px] font-bold tracking-widest text-text-primary focus:outline-none transition-colors uppercase rounded-none"
+              className="bg-white border border-cool-steel px-3 py-1.5 text-[10px] font-bold tracking-widest text-text-primary focus:outline-none transition-colors uppercase rounded-none"
             >
               <option value="all">All Roles</option>
-              <option value="clinician">Clinician</option>
-              <option value="admin">Admin</option>
-              <option value="auditor">Auditor</option>
+              <option value="clinician">Doctor / Clinician</option>
+              <option value="nurse">Nurse</option>
+              <option value="auditor">Medical Coder</option>
+              <option value="admin">Administrator</option>
+              <option value="patient">Patient</option>
             </select>
+
             <div className="relative">
               <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-secondary" />
               <input
                 type="text"
                 placeholder="Search logs..."
-                className="bg-white border border-silver-medium pl-10 pr-4 py-1.5 text-[10px] font-bold tracking-widest text-text-primary placeholder:text-silver-dark focus:outline-none focus:border-gold-medium/50 transition-colors rounded-none"
+                className="bg-white border border-cool-steel pl-10 pr-4 py-1.5 text-[10px] font-bold tracking-widest text-text-primary placeholder:text-cool-steel focus:outline-none focus:border-blue-slate/50 transition-colors rounded-none"
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
               />
@@ -256,7 +259,7 @@ export const AdminDashboard = () => {
           ) : (
             <table className="w-full text-left">
               <thead>
-                <tr className="bg-silver-light/50 text-base-500 uppercase text-[9px] font-bold tracking-widest border-b border-silver-medium">
+                <tr className="bg-light-cyan/50 text-base-500 uppercase text-[9px] font-bold tracking-widest border-b border-cool-steel">
                   <th className="px-6 py-4">Timestamp</th>
                   <th className="px-6 py-4">User</th>
                   <th className="px-6 py-4">Role</th>
@@ -264,9 +267,9 @@ export const AdminDashboard = () => {
                   <th className="px-6 py-4">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-silver-medium">
+              <tbody className="divide-y divide-cool-steel">
                 {filteredLogs.map((log) => (
-                  <tr key={log.id} className="hover:bg-silver-medium/20 transition-colors">
+                  <tr key={log.id} className="hover:bg-cool-steel/20 transition-colors">
                     <td className="px-6 py-4 text-[10px] text-base-500 font-mono">
                       {new Date(log.timestamp).toLocaleString()}
                     </td>
@@ -274,7 +277,7 @@ export const AdminDashboard = () => {
                       {log.user}
                     </td>
                     <td className="px-6 py-4">
-                      <span className="text-[10px] font-bold text-gold-dark uppercase tracking-widest">{log.role}</span>
+                      <span className="text-[10px] font-bold text-jet-black uppercase tracking-widest">{log.role}</span>
                     </td>
                     <td className="px-6 py-4 text-xs text-text-secondary">
                       {(log.action || '').replace('_', ' ').toUpperCase()}
@@ -292,7 +295,7 @@ export const AdminDashboard = () => {
         </div>
 
         {/* Pagination Controls */}
-        <div className="flex items-center justify-between p-6 bg-silver-light/30 border-t border-silver-medium">
+        <div className="flex items-center justify-between p-6 bg-light-cyan/30 border-t border-cool-steel">
           <p className="text-[10px] font-bold tracking-widest text-base-500 uppercase">
             Showing {logs.length} of {totalLogs} entries
           </p>
@@ -300,17 +303,17 @@ export const AdminDashboard = () => {
             <button
               onClick={() => handlePageChange(currentPage - 1)}
               disabled={currentPage === 0 || isLoadingLogs}
-              className="p-2 border border-silver-medium text-base-500 hover:text-text-primary disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+              className="p-2 border border-cool-steel text-base-500 hover:text-text-primary disabled:opacity-30 disabled:cursor-not-allowed transition-all"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <div className="flex items-center px-4 bg-silver-light border border-silver-medium text-[10px] font-bold text-text-primary tracking-widest">
+            <div className="flex items-center px-4 bg-light-cyan border border-cool-steel text-[10px] font-bold text-text-primary tracking-widest">
               PAGE {currentPage + 1}
             </div>
             <button
               onClick={() => handlePageChange(currentPage + 1)}
               disabled={!hasMore || isLoadingLogs}
-              className="p-2 border border-silver-medium text-base-500 hover:text-text-primary disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+              className="p-2 border border-cool-steel text-base-500 hover:text-text-primary disabled:opacity-30 disabled:cursor-not-allowed transition-all"
             >
               <ChevronRight className="h-4 w-4" />
             </button>

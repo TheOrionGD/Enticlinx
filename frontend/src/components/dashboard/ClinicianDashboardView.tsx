@@ -44,7 +44,7 @@ const AiSuggestionCard = ({
   onAccept: (id: number) => void;
   onReject: (id: number) => void;
 }) => {
-  const barColor = suggestion.confidence >= 0.85 ? 'bg-gold-dark' : suggestion.confidence >= 0.7 ? 'bg-clinical-amber' : 'bg-base-600';
+  const barColor = suggestion.confidence >= 0.85 ? 'bg-jet-black' : suggestion.confidence >= 0.7 ? 'bg-clinical-amber' : 'bg-base-600';
 
   return (
     <AnimatePresence>
@@ -56,27 +56,27 @@ const AiSuggestionCard = ({
           className={cn(
             'border-2 rounded-none p-5 transition-all shadow-sm',
             suggestion.status === 'accepted'
-              ? 'bg-gold-light/20 border-gold-medium'
-              : 'bg-white border-silver-medium'
+              ? 'bg-light-blue/20 border-blue-slate'
+              : 'bg-white border-cool-steel'
           )}
         >
           <div className="flex items-start justify-between gap-4">
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-3 mb-3">
-                <span className="text-[10px] font-black text-gold-dark tracking-[0.3em] uppercase">{suggestion.code}</span>
-                <div className="flex-1 h-1.5 bg-silver-light rounded-none overflow-hidden shadow-inner">
-                  <div className={cn('h-full bg-gold-medium shadow-[0_0_8px_rgba(255,215,0,0.5)]')} style={{ width: `${suggestion.confidence * 100}%` }} />
+                <span className="text-[10px] font-black text-jet-black tracking-[0.3em] uppercase">{suggestion.code}</span>
+                <div className="flex-1 h-1.5 bg-light-cyan rounded-none overflow-hidden shadow-inner">
+                  <div className={cn('h-full bg-blue-slate shadow-[0_0_8px_rgba(255,215,0,0.5)]')} style={{ width: `${suggestion.confidence * 100}%` }} />
                 </div>
-                <span className="text-[10px] font-black text-silver-dark tracking-widest">{Math.round(suggestion.confidence * 100)}%</span>
+                <span className="text-[10px] font-black text-cool-steel tracking-widest">{Math.round(suggestion.confidence * 100)}%</span>
               </div>
               <p className="text-[11px] text-text-secondary leading-relaxed font-medium italic">"{suggestion.text}"</p>
             </div>
             {suggestion.status === 'pending' ? (
               <div className="flex gap-2 flex-shrink-0">
-                <button onClick={() => onAccept(suggestion.id)} className="flex items-center justify-center h-8 w-8 bg-white border-2 border-silver-medium text-silver-dark hover:bg-gold-medium hover:border-gold-dark hover:text-white transition-all rounded-none shadow-sm">
+                <button onClick={() => onAccept(suggestion.id)} className="flex items-center justify-center h-8 w-8 bg-white border-2 border-cool-steel text-cool-steel hover:bg-blue-slate hover:border-jet-black hover:text-white transition-all rounded-none shadow-sm">
                   <Check className="h-4 w-4" />
                 </button>
-                <button onClick={() => onReject(suggestion.id)} className="flex items-center justify-center h-8 w-8 bg-white border-2 border-silver-medium text-silver-dark hover:bg-red-600 hover:border-red-700 hover:text-white transition-all rounded-none shadow-sm">
+                <button onClick={() => onReject(suggestion.id)} className="flex items-center justify-center h-8 w-8 bg-white border-2 border-cool-steel text-cool-steel hover:bg-red-600 hover:border-red-700 hover:text-white transition-all rounded-none shadow-sm">
                   <X className="h-4 w-4" />
                 </button>
               </div>
@@ -125,26 +125,26 @@ const FileUploadZone = () => {
 
   return (
     <div className="space-y-4">
-      <label className="text-[10px] font-black tracking-[0.4em] text-gold-dark uppercase opacity-80">Document Intake Node</label>
+      <label className="text-[10px] font-black tracking-[0.4em] text-jet-black uppercase opacity-80">Document Intake Node</label>
       <div
         onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
         className={cn(
           'border-2 border-dashed rounded-none p-10 text-center transition-all cursor-pointer shadow-inner',
-          dragging ? 'border-gold-medium bg-gold-light/10' : 'border-silver-medium bg-silver-light/20 hover:border-gold-medium/50',
+          dragging ? 'border-blue-slate bg-light-blue/10' : 'border-cool-steel bg-light-cyan/20 hover:border-blue-slate/50',
           isLoading && 'opacity-50 pointer-events-none'
         )}
       >
-        <Upload className={cn('h-10 w-10 mx-auto mb-4 transition-all duration-300', dragging ? 'text-gold-dark scale-110' : 'text-silver-dark')} />
-        <p className="text-[11px] font-black text-silver-dark uppercase tracking-[0.3em]">
+        <Upload className={cn('h-10 w-10 mx-auto mb-4 transition-all duration-300', dragging ? 'text-jet-black scale-110' : 'text-cool-steel')} />
+        <p className="text-[11px] font-black text-cool-steel uppercase tracking-[0.3em]">
           {isLoading ? 'Processing Pipeline...' : 'Initialize Transmission'}
         </p>
-        <label className="mt-3 inline-block cursor-pointer text-[10px] font-black text-gold-dark hover:text-gold-medium tracking-[0.4em] uppercase underline underline-offset-4">
+        <label className="mt-3 inline-block cursor-pointer text-[10px] font-black text-jet-black hover:text-blue-slate tracking-[0.4em] uppercase underline underline-offset-4">
           Browse Protocols
           <input type="file" multiple accept=".txt,.md" className="hidden" onChange={handleFileInput} disabled={isLoading} />
         </label>
-        <p className="mt-2 text-[9px] text-silver-dark/60 uppercase tracking-widest font-bold">Standard Formats Only: .TXT, .MD</p>
+        <p className="mt-2 text-[9px] text-cool-steel/60 uppercase tracking-widest font-bold">Standard Formats Only: .TXT, .MD</p>
       </div>
     </div>
   );
@@ -221,8 +221,8 @@ export const ClinicianDashboardView = ({ stats }: ClinicianDashboardViewProps) =
   }));
 
   const kpiCards = [
-    { label: 'Patients Handled', value: stats?.patients_handled ?? analytics?.own_notes ?? 0, icon: Users, color: 'text-gold-dark' },
-    { label: 'Notes Created', value: stats?.notes_created ?? analytics?.own_notes ?? 0, icon: FileText, color: 'text-gold-medium' },
+    { label: 'Patients Handled', value: stats?.patients_handled ?? analytics?.own_notes ?? 0, icon: Users, color: 'text-jet-black' },
+    { label: 'Notes Created', value: stats?.notes_created ?? analytics?.own_notes ?? 0, icon: FileText, color: 'text-blue-slate' },
     { label: 'Pending Reviews', value: stats?.pending_notes ?? analytics?.pending_reviews ?? 0, icon: Clock, color: 'text-clinical-amber' },
   ];
 
@@ -242,8 +242,8 @@ export const ClinicianDashboardView = ({ stats }: ClinicianDashboardViewProps) =
       {/* WS indicator */}
       <div className="flex items-center justify-end gap-2">
         {connected
-          ? <><Wifi className="h-3 w-3 text-gold-dark" /><span className="text-[9px] font-bold text-gold-dark uppercase tracking-widest">Live</span></>
-          : <><WifiOff className="h-3 w-3 text-silver-dark" /><span className="text-[9px] font-bold text-silver-dark uppercase tracking-widest">Offline</span></>
+          ? <><Wifi className="h-3 w-3 text-jet-black" /><span className="text-[9px] font-bold text-jet-black uppercase tracking-widest">Live</span></>
+          : <><WifiOff className="h-3 w-3 text-cool-steel" /><span className="text-[9px] font-bold text-cool-steel uppercase tracking-widest">Offline</span></>
         }
       </div>
 
@@ -255,11 +255,11 @@ export const ClinicianDashboardView = ({ stats }: ClinicianDashboardViewProps) =
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: idx * 0.08 }}
-            className="bg-white border-2 border-silver-medium p-8 rounded-none flex flex-col shadow-sm hover:border-gold-medium transition-all group"
+            className="bg-white border-2 border-cool-steel p-8 rounded-none flex flex-col shadow-sm hover:border-blue-slate transition-all group"
           >
             <div className="flex items-start justify-between">
-              <p className="text-[10px] font-black tracking-[0.4em] text-silver-dark uppercase">{card.label}</p>
-              <div className={cn('p-3 bg-silver-light border-2 border-silver-medium rounded-none transition-all group-hover:bg-gold-light/30 group-hover:border-gold-medium', card.color.replace('text-clinical-', 'text-gold-'))}>
+              <p className="text-[10px] font-black tracking-[0.4em] text-cool-steel uppercase">{card.label}</p>
+              <div className={cn('p-3 bg-light-cyan border-2 border-cool-steel rounded-none transition-all group-hover:bg-light-blue/30 group-hover:border-blue-slate', card.color.replace('text-clinical-', 'text-gold-'))}>
                 <card.icon className="h-5 w-5" />
               </div>
             </div>
@@ -273,9 +273,9 @@ export const ClinicianDashboardView = ({ stats }: ClinicianDashboardViewProps) =
         {/* Left: Notes Table */}
         <div className="lg:col-span-2 space-y-4">
           <div className="flex items-center justify-between mb-2">
-            <h2 className="text-[11px] font-black tracking-[0.5em] text-gold-dark uppercase opacity-80">Recent Repository Entries</h2>
+            <h2 className="text-[11px] font-black tracking-[0.5em] text-jet-black uppercase opacity-80">Recent Repository Entries</h2>
             <Link to="/notes/new">
-              <button className="flex items-center gap-3 bg-gold-medium text-silver-dark px-6 py-3 font-black tracking-[0.2em] text-[10px] hover:bg-gold-dark hover:text-white transition-all shadow-md uppercase rounded-none">
+              <button className="flex items-center gap-3 bg-blue-slate text-cool-steel px-6 py-3 font-black tracking-[0.2em] text-[10px] hover:bg-jet-black hover:text-white transition-all shadow-md uppercase rounded-none">
                 <Plus className="h-4 w-4" />
                 New Protocol
               </button>
@@ -284,13 +284,13 @@ export const ClinicianDashboardView = ({ stats }: ClinicianDashboardViewProps) =
 
           {/* Search */}
           <div className="relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-silver-dark opacity-50" />
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-cool-steel opacity-50" />
             <input
               type="text"
               placeholder="Search Note Index..."
               value={noteSearch}
               onChange={e => setNoteSearch(e.target.value)}
-              className="w-full bg-white border-2 border-silver-medium pl-12 pr-4 py-4 text-[11px] font-black uppercase tracking-widest text-text-primary placeholder:text-silver-dark/40 focus:border-gold-medium focus:outline-none transition-all shadow-sm"
+              className="w-full bg-white border-2 border-cool-steel pl-12 pr-4 py-4 text-[11px] font-black uppercase tracking-widest text-text-primary placeholder:text-cool-steel/40 focus:border-blue-slate focus:outline-none transition-all shadow-sm"
             />
           </div>
 
@@ -304,7 +304,7 @@ export const ClinicianDashboardView = ({ stats }: ClinicianDashboardViewProps) =
               action={!noteSearch ? <Link to="/notes/new"><Button variant="secondary">Create Note</Button></Link> : undefined}
             />
           ) : (
-            <div className="grid gap-px bg-silver-medium border-2 border-silver-medium rounded-none overflow-hidden shadow-lg">
+            <div className="grid gap-px bg-cool-steel border-2 border-cool-steel rounded-none overflow-hidden shadow-lg">
               {filteredNotes.map((note, index) => (
                 <motion.div
                   key={note.id}
@@ -313,18 +313,18 @@ export const ClinicianDashboardView = ({ stats }: ClinicianDashboardViewProps) =
                   transition={{ delay: index * 0.04 }}
                 >
                   <Link to={`/notes/${note.id}`}>
-                    <div className="group flex items-center justify-between bg-white p-6 transition-all hover:bg-silver-light/20 relative overflow-hidden">
-                      <div className="absolute left-0 top-0 h-full w-1 bg-gold-medium opacity-0 group-hover:opacity-100 transition-all duration-300" />
+                    <div className="group flex items-center justify-between bg-white p-6 transition-all hover:bg-light-cyan/20 relative overflow-hidden">
+                      <div className="absolute left-0 top-0 h-full w-1 bg-blue-slate opacity-0 group-hover:opacity-100 transition-all duration-300" />
                       <div className="flex items-center gap-6">
-                        <div className="flex h-12 w-12 items-center justify-center bg-silver-light border border-silver-medium text-silver-dark group-hover:border-gold-medium/50 group-hover:text-gold-dark transition-all rounded-none shadow-sm">
+                        <div className="flex h-12 w-12 items-center justify-center bg-light-cyan border border-cool-steel text-cool-steel group-hover:border-blue-slate/50 group-hover:text-jet-black transition-all rounded-none shadow-sm">
                           <FileText className="h-5 w-5" />
                         </div>
                         <div>
-                          <h3 className="text-sm font-black tracking-widest text-text-primary group-hover:text-gold-dark transition-colors line-clamp-1 uppercase">
+                          <h3 className="text-sm font-black tracking-widest text-text-primary group-hover:text-jet-black transition-colors line-clamp-1 uppercase">
                             {note.title || 'Incomplete Node'}
                           </h3>
                           <div className="mt-2 flex items-center gap-6">
-                            <span className="flex items-center gap-2 text-[10px] font-black tracking-[0.1em] text-silver-dark uppercase opacity-60">
+                            <span className="flex items-center gap-2 text-[10px] font-black tracking-[0.1em] text-cool-steel uppercase opacity-60">
                               <Clock className="h-3 w-3" />
                               {new Date(note.created_at).toLocaleDateString()}
                             </span>
@@ -334,17 +334,17 @@ export const ClinicianDashboardView = ({ stats }: ClinicianDashboardViewProps) =
                             </Badge>
                             
                             {note.confidence && (
-                              <div className="flex items-center gap-3 bg-silver-light/30 px-3 py-1 border border-silver-medium">
-                                <div className="h-1 w-12 bg-silver-medium overflow-hidden shadow-inner">
-                                  <div className="h-full bg-gold-medium" style={{ width: `${note.confidence * 100}%` }} />
+                              <div className="flex items-center gap-3 bg-light-cyan/30 px-3 py-1 border border-cool-steel">
+                                <div className="h-1 w-12 bg-cool-steel overflow-hidden shadow-inner">
+                                  <div className="h-full bg-blue-slate" style={{ width: `${note.confidence * 100}%` }} />
                                 </div>
-                                <span className="text-[10px] font-black text-gold-dark tracking-tighter">{Math.round(note.confidence * 100)}%</span>
+                                <span className="text-[10px] font-black text-jet-black tracking-tighter">{Math.round(note.confidence * 100)}%</span>
                               </div>
                             )}
                           </div>
                         </div>
                       </div>
-                      <ChevronRight className="h-5 w-5 text-silver-medium group-hover:text-gold-dark group-hover:translate-x-2 transition-all" />
+                      <ChevronRight className="h-5 w-5 text-cool-steel group-hover:text-jet-black group-hover:translate-x-2 transition-all" />
                     </div>
                   </Link>
                 </motion.div>
@@ -356,14 +356,14 @@ export const ClinicianDashboardView = ({ stats }: ClinicianDashboardViewProps) =
         {/* Right: AI Panel + Upload + Timeline */}
         <div className="space-y-6">
           {/* AI Suggestions */}
-          <div className="bg-white border-2 border-silver-medium rounded-none p-6 shadow-md border-t-4 border-t-gold-medium">
+          <div className="bg-white border-2 border-cool-steel rounded-none p-6 shadow-md border-t-4 border-t-blue-slate">
             <div className="flex items-center gap-3 mb-6">
-              <Lightbulb className="h-5 w-5 text-gold-dark" />
+              <Lightbulb className="h-5 w-5 text-jet-black" />
               <h3 className="text-[10px] font-black tracking-[0.4em] text-text-primary uppercase">Taxonomy Node Suggestions</h3>
             </div>
             <div className="space-y-4">
               {suggestions.every(s => s.status === 'rejected') ? (
-                <p className="text-[10px] font-black text-silver-dark uppercase tracking-[0.3em] text-center py-10 border-2 border-dashed border-silver-light">All intelligence dismissed</p>
+                <p className="text-[10px] font-black text-cool-steel uppercase tracking-[0.3em] text-center py-10 border-2 border-dashed border-light-cyan">All intelligence dismissed</p>
               ) : (
                 suggestions.map(s => (
                   <AiSuggestionCard key={s.id} suggestion={s} onAccept={handleAccept} onReject={handleReject} />
@@ -373,7 +373,7 @@ export const ClinicianDashboardView = ({ stats }: ClinicianDashboardViewProps) =
           </div>
 
           {/* File Upload */}
-          <div className="bg-white border-2 border-silver-medium rounded-none p-6 shadow-md">
+          <div className="bg-white border-2 border-cool-steel rounded-none p-6 shadow-md">
             <FileUploadZone />
           </div>
 

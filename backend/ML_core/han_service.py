@@ -196,22 +196,25 @@ async def get_han_extractor() -> HANEntityExtractor:
         _han_extractor = HANEntityExtractor()
         await _han_extractor._ensure_initialized()
     return _han_extractor
+
+
+def tuple2var(tensors, data):
+    def copy2tensor(t, data):
         t.resize_(data.size()).copy_(data)
-        return Variable(t)
-    return tuple(map(copy2tensor,tensors,data))
+        return torch.autograd.Variable(t)
+    return tuple(map(copy2tensor, tensors, data))
 
 
-def new_tensors(n,cuda,types={}):
-    def new_tensor(t_type,cuda):
+def new_tensors(n, cuda, types={}):
+    def new_tensor(t_type, cuda):
         x = torch.Tensor()
-
         if t_type:
             x = x.type(t_type)
         if cuda:
             x = x.cuda()
         return x
+    return tuple([new_tensor(types.setdefault(i, None), cuda) for i in range(0, n)])
 
-    return tuple([new_tensor(types.setdefault(i,None),cuda) for i in range(0,n)])
 
 def train(epoch,net,optimizer,dataset,criterion,cuda):
     epoch_loss = 0

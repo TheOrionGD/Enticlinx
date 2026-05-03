@@ -10,11 +10,11 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = 'primary', size = 'md', isLoading, children, disabled, ...props }, ref) => {
     const variants = {
-      primary: 'bg-gold-medium text-silver-dark hover:bg-gold-dark hover:text-silver-light shadow-[0_2px_10px_rgba(184,134,11,0.2)]',
-      secondary: 'bg-silver-medium text-gold-dark hover:bg-silver-dark hover:text-gold-light border border-gold-dark/20',
-      outline: 'bg-transparent border border-silver-dark text-text-secondary hover:text-gold-dark hover:border-gold-medium',
-      ghost: 'bg-transparent text-text-secondary hover:text-gold-dark hover:bg-silver-medium/20',
-      danger: 'bg-red-500/10 text-red-600 hover:bg-red-500/20 border border-red-500/20',
+      primary: 'bg-blue-slate text-light-cyan hover:bg-jet-black hover:text-white shadow-jet-black/10',
+      secondary: 'bg-cool-steel text-jet-black hover:bg-blue-slate hover:text-white border border-jet-black/10',
+      outline: 'bg-transparent border border-cool-steel text-text-secondary hover:text-jet-black hover:border-blue-slate',
+      ghost: 'bg-transparent text-text-secondary hover:text-jet-black hover:bg-cool-steel/10',
+      danger: 'bg-clinical-rose/10 text-clinical-rose hover:bg-clinical-rose/20 border border-clinical-rose/20',
     };
 
     const sizes = {
