@@ -12,6 +12,8 @@ import DocumentationPage from '../pages/DocumentationPage';
 import { Outlet } from 'react-router-dom';
 import { ToastContainer } from '../components/ui/Toast';
 import { useToastStore } from '../store/toastStore';
+import { useNotifications } from '../hooks/useNotifications';
+import { Dashboard } from '../pages/Dashboard';
 
 
 // Admin Pages
@@ -32,13 +34,11 @@ import { EntityReviewPage } from '../pages/doctor/EntityReviewPage';
 import { MyNotes } from '../pages/doctor/MyNotes';
 import { Profile } from '../pages/doctor/Profile';
 
-// Coder Pages
-import { CoderDashboard } from '../pages/staff/CoderDashboard';
-import { ReviewQueue } from '../pages/staff/ReviewQueue';
-import { ExtractionReview } from '../pages/staff/ExtractionReview';
-
 // Patient Pages
 import { PatientDashboard } from '../pages/patient/PatientDashboard';
+
+// Staff Pages (for auditor)
+import { ReviewQueue } from '../pages/staff/ReviewQueue';
 
 import { useAuthStore, getRoleRedirectPath } from '../store/authStore';
 
@@ -50,6 +50,8 @@ const DashboardRedirect = () => {
 
 const Root = () => {
   const { toasts, removeToast } = useToastStore();
+  useNotifications();
+  
   return (
     <>
       <Outlet />
@@ -116,7 +118,7 @@ export default function AppRouter() {
             // ADMIN ROUTES
             // ==========================================
             {
-              path: '/admin',
+              path: '/admin/dashboard',
               element: (
                 <RoleGuard allowedRoles={[roles.ADMIN || 'admin']}>
                   <AdminDashboard />
@@ -132,26 +134,10 @@ export default function AppRouter() {
               ),
             },
             {
-              path: '/admin/audit',
+              path: '/admin/logs',
               element: (
                 <RoleGuard allowedRoles={[roles.ADMIN || 'admin']}>
                   <AuditLogs />
-                </RoleGuard>
-              ),
-            },
-            {
-              path: '/admin/analytics',
-              element: (
-                <RoleGuard allowedRoles={[roles.ADMIN || 'admin']}>
-                  <ReportsAnalytics />
-                </RoleGuard>
-              ),
-            },
-            {
-              path: '/admin/settings',
-              element: (
-                <RoleGuard allowedRoles={[roles.ADMIN || 'admin']}>
-                  <Settings />
                 </RoleGuard>
               ),
             },
@@ -159,26 +145,26 @@ export default function AppRouter() {
             // NURSE ROUTES
             // ==========================================
             {
-              path: '/nurse',
+              path: '/nurse/dashboard',
               element: (
-                <RoleGuard allowedRoles={[roles.NURSE || 'nurse']}>
+                <RoleGuard allowedRoles={['nurse']}>
                   <NurseDashboard />
                 </RoleGuard>
               ),
             },
             {
-              path: '/nurse/upload',
+              path: '/nurse/new-note',
               element: (
-                <RoleGuard allowedRoles={[roles.NURSE || 'nurse']}>
+                <RoleGuard allowedRoles={['nurse']}>
                   <NewNote />
                 </RoleGuard>
               ),
             },
             {
-              path: '/nurse/patient-info',
+              path: '/nurse/my-notes',
               element: (
-                <RoleGuard allowedRoles={[roles.NURSE || 'nurse']}>
-                  <PatientInfoForm />
+                <RoleGuard allowedRoles={['nurse']}>
+                  <MyNotes />
                 </RoleGuard>
               ),
             },
@@ -186,9 +172,17 @@ export default function AppRouter() {
             // DOCTOR ROUTES
             // ==========================================
             {
-              path: '/doctor',
+              path: '/doctor/dashboard',
               element: (
-                <RoleGuard allowedRoles={[roles.DOCTOR || 'doctor']}>
+                <RoleGuard allowedRoles={['doctor']}>
+                  <DoctorDashboard />
+                </RoleGuard>
+              ),
+            },
+            {
+              path: '/doctor/review-queue',
+              element: (
+                <RoleGuard allowedRoles={['doctor']}>
                   <DoctorDashboard />
                 </RoleGuard>
               ),
@@ -196,43 +190,27 @@ export default function AppRouter() {
             {
               path: '/doctor/review/:id',
               element: (
-                <RoleGuard allowedRoles={[roles.DOCTOR || 'doctor']}>
+                <RoleGuard allowedRoles={['doctor']}>
                   <EntityReviewPage />
                 </RoleGuard>
               ),
             },
-            {
-              path: '/doctor/notes',
-              element: (
-                <RoleGuard allowedRoles={[roles.DOCTOR || 'doctor']}>
-                  <MyNotes />
-                </RoleGuard>
-              ),
-            },
             // ==========================================
-            // CODER ROUTES
+            // AUDITOR ROUTES
             // ==========================================
             {
-              path: '/coder',
+              path: '/auditor/dashboard',
               element: (
-                <RoleGuard allowedRoles={[roles.CODER || 'coder', roles.AUDITOR || 'auditor']}>
-                  <CoderDashboard />
+                <RoleGuard allowedRoles={['auditor']}>
+                  <Dashboard />
                 </RoleGuard>
               ),
             },
             {
-              path: '/coder/queue',
+              path: '/auditor/audit-queue',
               element: (
-                <RoleGuard allowedRoles={[roles.CODER || 'coder', roles.AUDITOR || 'auditor']}>
+                <RoleGuard allowedRoles={['auditor']}>
                   <ReviewQueue />
-                </RoleGuard>
-              ),
-            },
-            {
-              path: '/coder/assignment/:id',
-              element: (
-                <RoleGuard allowedRoles={[roles.CODER || 'coder', roles.AUDITOR || 'auditor']}>
-                  <ExtractionReview />
                 </RoleGuard>
               ),
             },
@@ -242,7 +220,7 @@ export default function AppRouter() {
             {
               path: '/patient',
               element: (
-                <RoleGuard allowedRoles={[roles.PATIENT || 'patient']}>
+                <RoleGuard allowedRoles={['patient', 'admin']}>
                   <PatientDashboard />
                 </RoleGuard>
               ),
@@ -257,7 +235,7 @@ export default function AppRouter() {
             {
               path: '/chat',
               element: (
-                <RoleGuard allowedRoles={[roles.DOCTOR || 'doctor', roles.NURSE || 'nurse', roles.CODER || 'coder', roles.ADMIN || 'admin']}>
+                <RoleGuard allowedRoles={['doctor', 'nurse', 'coder', 'auditor', 'admin']}>
                   <Chat />
                 </RoleGuard>
               ),
@@ -272,7 +250,7 @@ export default function AppRouter() {
             },
             {
               path: '*',
-              element: <Navigate to="/" replace />,
+              element: <DashboardRedirect />,
             },
           ],
         },

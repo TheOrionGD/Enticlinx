@@ -6,32 +6,32 @@ import { Brain, Clock, Shield, Database } from 'lucide-react';
 
 const features = [
   {
-    title: 'Zero-Illusion NLP',
-    description: 'Noise-free HAN + Transformer pipeline for deterministic clinical entity extraction',
+    title: 'Neural Intelligence',
+    description: 'High-throughput Llama-3-70b (Groq) pipeline for structured clinical extraction.',
     icon: Brain,
-    badge: 'Production-Ready',
-    color: 'text-jet-black bg-light-blue border-blue-slate/20',
+    badge: 'State-of-the-Art',
+    color: 'text-indigo-600 bg-indigo-50 border-indigo-200',
   },
   {
-    title: 'MongoDB Clinical Truth',
-    description: 'Dynamic ICD-11 mapping and clinical metadata served exclusively via MongoDB',
+    title: 'Clinical Truth Store',
+    description: 'Native MongoDB session + clinical state resolution for absolute data integrity.',
     icon: Database,
-    badge: 'Database-Native',
-    color: 'text-cool-steel bg-light-cyan border-cool-steel/40',
+    badge: 'Enterprise-Scale',
+    color: 'text-emerald-600 bg-emerald-50 border-emerald-200',
   },
   {
-    title: 'Async Architecture',
-    description: 'Non-blocking workflows with Redis queueing and Celery distributed workers',
+    title: 'Real-Time Sync',
+    description: 'WebSocket-driven FSM synchronization across roles (Nurse, Doctor, Auditor).',
     icon: Clock,
-    badge: 'Zero Latency UI',
-    color: 'text-blue-slate bg-light-blue border-blue-slate/30',
+    badge: 'Zero-Latency',
+    color: 'text-amber-600 bg-amber-50 border-amber-200',
   },
   {
-    title: 'Secure Sessions',
-    description: 'Stateless session-based auth + MongoDB RBAC + strict audit trails',
+    title: 'Secure RBAC',
+    description: 'Strict session-based authorization and role-isolated clinical modules.',
     icon: Shield,
-    badge: 'Zero-Firebase',
-    color: 'text-text-primary bg-cool-steel/10 border-cool-steel/30',
+    badge: 'Production-Hardened',
+    color: 'text-rose-600 bg-rose-50 border-rose-200',
   },
 ];
 

@@ -270,7 +270,8 @@ class CompositeRateLimiter:
 
 # Global limiter instance
 _limiter: Optional[CompositeRateLimiter] = None
-_limiter_lock: asyncio.Lock = asyncio.Lock()
+_limiter_lock: Optional[asyncio.Lock] = None
+_limiter_loop: Optional[asyncio.AbstractEventLoop] = None
 
 
 async def get_rate_limiter_async(redis_uri: str = None) -> CompositeRateLimiter:
@@ -281,7 +282,19 @@ async def get_rate_limiter_async(redis_uri: str = None) -> CompositeRateLimiter:
     1. Fast path: return existing instance without lock
     2. Slow path: acquire lock and double-check before creating
     """
-    global _limiter
+    global _limiter, _limiter_lock, _limiter_loop
+    
+    loop = asyncio.get_running_loop()
+    
+    # Re-initialize lock and limiter if loop changed
+    if _limiter_lock is None or _limiter_loop != loop:
+        _limiter_lock = asyncio.Lock()
+        _limiter_loop = loop
+        # We also clear the limiter to ensure it's re-bound to the new loop
+        if _limiter:
+            # We don't await close here as it might be complex, 
+            # just clear it so a new one is created for this loop.
+            _limiter = None
     
     # Fast path: return existing instance without lock
     if _limiter is not None:

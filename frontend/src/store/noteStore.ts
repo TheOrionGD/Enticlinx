@@ -5,7 +5,7 @@ import { notesApi } from '../api';
 import { extractionApi, Entity as ExtractorEntity, ExtractionResponse as ExtractorResponse } from '../api/extractionApi';
 import { useToastStore } from './toastStore';
 
-const VALID_NOTE_STATUSES = ['DRAFT', 'PROCESSING', 'REVIEWED', 'AUDITED', 'APPROVED', 'ERROR'] as const;
+const VALID_NOTE_STATUSES = ['CREATED', 'PROCESSING', 'AI_PROCESSED', 'DOCTOR_REVIEW', 'AUDIT', 'FINALIZED', 'ERROR'] as const;
 
 type NoteStatus = (typeof VALID_NOTE_STATUSES)[number];
 
@@ -27,7 +27,7 @@ const normalizeExtractorEntities = (entities: any[]): Entity[] => entities.map((
 });
 
 const normalizeClinicalNote = (raw: any): ClinicalNote => {
-  const status = VALID_NOTE_STATUSES.includes(raw.status?.toUpperCase()) ? raw.status.toUpperCase() : 'DRAFT';
+  const status = VALID_NOTE_STATUSES.includes(raw.status?.toUpperCase()) ? raw.status.toUpperCase() : 'CREATED';
   const entities = Array.isArray(raw.entities) ? normalizeExtractorEntities(raw.entities) : [];
   const confidence = typeof raw.confidence === 'number' ? raw.confidence : null;
 
@@ -40,6 +40,7 @@ const normalizeClinicalNote = (raw: any): ClinicalNote => {
     status: status as ClinicalNote['status'],
 
     entities,
+    clinicalIntelligence: raw.clinical_intelligence ?? null,
     confidence,
     modelVersion: raw.modelVersion ?? raw.model_version ?? undefined,
     processedAt: raw.processedAt ?? raw.processed_at ?? null,
@@ -155,8 +156,9 @@ export const useNoteStore = create<NoteState>((set, get) => ({
       content,
       patient_name,
       patient_metadata,
-      status: 'DRAFT',
+      status: 'CREATED',
       entities: [],
+      clinicalIntelligence: null,
       confidence: null,
       processedAt: null,
       latencyMs: null,
@@ -268,37 +270,43 @@ export const useNoteStore = create<NoteState>((set, get) => ({
 
   processNote: async (id: string) => {
     set({ isLoading: true, error: null });
+    const startProcessing = (note: ClinicalNote) => ({
+      ...note,
+      status: 'PROCESSING' as ClinicalNote['status'],
+    });
+    set({
+      notes: get().notes.map(n => n.id === id ? startProcessing(n) : n),
+      currentNote: get().currentNote?.id === id ? startProcessing(get().currentNote) : get().currentNote,
+    });
     try {
-      // 1. Trigger extraction (Backend will move note to PROCESSING and broadcast via WS)
-      const { jobId } = await extractionApi.startExtraction(id);
-
-      // 2. Poll for results (This will eventually return the entities)
-      const rawResponse = await extractionApi.pollExtraction(jobId);
+      const rawResponse = await extractionApi.analyzeNote(id);
       const response = mapExtractionResponse(rawResponse);
+      const updatedNote = get().currentNote?.id === id ? {
+        ...get().currentNote!,
+        status: 'AI_PROCESSED' as ClinicalNote['status'],
+        entities: response.entities,
+        clinicalIntelligence: rawResponse.clinical_intelligence,
+        confidence: rawResponse.average_confidence ?? response.overallConfidence,
+        modelVersion: rawResponse.model_version ?? response.modelVersion,
+        processedAt: rawResponse.created_at ?? response.processedAt,
+        latencyMs: rawResponse.latency_ms ?? response.latencyMs
+      } : null;
 
-      // 3. Update local state with entities and new status (which should be REVIEWED by now)
       set({
         currentEntities: response.entities,
         notes: get().notes.map(n =>
           n.id === id ? {
             ...n,
-            status: 'REVIEWED',
+            status: 'AI_PROCESSED',
             entities: response.entities,
-            confidence: response.overallConfidence,
-            modelVersion: response.modelVersion,
-            processedAt: response.processedAt,
-            latencyMs: response.latencyMs
+            clinicalIntelligence: rawResponse.clinical_intelligence,
+            confidence: rawResponse.average_confidence ?? response.overallConfidence,
+            modelVersion: rawResponse.model_version ?? response.modelVersion,
+            processedAt: rawResponse.created_at ?? response.processedAt,
+            latencyMs: rawResponse.latency_ms ?? response.latencyMs
           } : n
         ),
-        currentNote: get().currentNote?.id === id ? {
-          ...get().currentNote!,
-          status: 'REVIEWED',
-          entities: response.entities,
-          confidence: response.overallConfidence,
-          modelVersion: response.modelVersion,
-          processedAt: response.processedAt,
-          latencyMs: response.latencyMs
-        } : get().currentNote,
+        currentNote: updatedNote ?? get().currentNote,
         isLoading: false
       });
 

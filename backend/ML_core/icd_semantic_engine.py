@@ -94,21 +94,61 @@ class ICDSemanticEngine:
         self._safe_initialize()
     
     def _load_icd_codes(self) -> None:
-        """Load ICD codes from MongoDB."""
+        """Load ICD codes from MongoDB, with a local CSV fallback."""
         if self.icd_data:
             return
 
-        from database.mongodb import get_sync_db
-        db = get_sync_db()
-        
-        logger.info("Fetching ICD codes from MongoDB...")
-        cursor = db.icd_codes.find({}, {"_id": 0, "code": 1, "title": 1, "description": 1, "search_text": 1})
-        self.icd_data = list(cursor)
-        
-        if not self.icd_data:
-            logger.error("No ICD codes found in MongoDB. Ensure seeding was successful.")
-            # Fallback to empty list or raise error
+        try:
+            from database.mongodb import get_sync_db
+            db = get_sync_db()
+            logger.debug("Fetching ICD codes from MongoDB...")
+            cursor = db.icd_codes.find({}, {"_id": 0, "code": 1, "title": 1, "description": 1, "search_text": 1})
+            self.icd_data = list(cursor)
+        except Exception as exc:
+            logger.warning(f"Unable to load ICD codes from MongoDB: {exc}")
             self.icd_data = []
+
+        if not self.icd_data:
+            logger.warning("No ICD codes found in MongoDB. Falling back to local CSV.")
+            self._load_icd_codes_from_csv()
+
+        # Normalize search_text for semantic search and fallbacks
+        for entry in self.icd_data:
+            entry["code"] = entry.get("code", "").strip()
+            entry["title"] = entry.get("title", "").strip()
+            entry["description"] = entry.get("description", "").strip()
+            if not entry.get("search_text"):
+                entry["search_text"] = " ".join(filter(None, [entry["code"], entry["title"], entry["description"]]))
+
+        if not self.icd_data:
+            logger.error("No ICD codes available from MongoDB or local CSV. ICD semantic mapping will return UNKNOWN.")
+
+    def _load_icd_codes_from_csv(self) -> None:
+        """Load ICD codes from the local ICD-11 CSV fallback file."""
+        base_dir = os.path.dirname(os.path.dirname(__file__))
+        csv_path = os.path.join(base_dir, "icd11_codes.csv")
+        if not os.path.exists(csv_path):
+            logger.warning(f"Local ICD CSV fallback not found: {csv_path}")
+            return
+
+        try:
+            with open(csv_path, encoding="utf-8-sig") as f:
+                reader = csv.DictReader(f)
+                for row in reader:
+                    code = (row.get("code") or row.get("Code") or "").strip()
+                    title = (row.get("title") or row.get("Title") or "").strip()
+                    description = (row.get("description") or row.get("Description") or "").strip()
+                    if not code or not title:
+                        continue
+                    self.icd_data.append({
+                        "code": code,
+                        "title": title,
+                        "description": description,
+                        "search_text": " ".join(filter(None, [code, title, description]))
+                    })
+            logger.info(f"Loaded {len(self.icd_data)} ICD codes from local CSV fallback")
+        except Exception as exc:
+            logger.warning(f"Failed to load local ICD CSV fallback: {exc}")
 
     def _load_clinical_metadata(self) -> None:
         """Load clinical metadata (keyword mappings) from MongoDB."""
@@ -121,7 +161,7 @@ class ICDSemanticEngine:
         metadata = db.clinical_metadata.find_one({"key": "icd_keyword_mappings"})
         if metadata and "data" in metadata:
             self.keyword_mappings = metadata["data"]
-            logger.info(f"Loaded {len(self.keyword_mappings)} keyword mappings from MongoDB")
+            logger.debug(f"Loaded {len(self.keyword_mappings)} keyword mappings from MongoDB")
         else:
             logger.warning("Clinical metadata not found in MongoDB. Using empty mappings.")
             self.keyword_mappings = {}

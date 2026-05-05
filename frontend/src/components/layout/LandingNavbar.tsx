@@ -47,7 +47,7 @@ export const LandingNavbar: React.FC = () => {
                 Entity<span className="text-jet-black">Ease</span>
               </h1>
               <p className="text-[8px] font-black tracking-[0.3em] uppercase text-jet-black/80 hidden md:block">
-                Clinical Intelligence
+                HAN Extraction Framework
               </p>
             </div>
           </Link>

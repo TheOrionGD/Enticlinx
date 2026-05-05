@@ -1,5 +1,5 @@
 import { apiClient } from './client';
-import { ClinicalNote } from '../types/api.types';
+import { ClinicalNote, ApiResponse } from '../types/api.types';
 
 export interface CreateNoteRequest {
   title: string;
@@ -36,7 +36,9 @@ export const notesApi = {
   },
 
   async updateStatus(id: string, status: string): Promise<ClinicalNote> {
-    const response = await apiClient.post(`/notes/${id}/status?status=${status.toUpperCase()}`);
+    const response = await apiClient.post<ApiResponse<ClinicalNote>>(`/notes/${id}/transition`, {
+      status: status.toUpperCase()
+    });
     return response.data.data;
   },
 };

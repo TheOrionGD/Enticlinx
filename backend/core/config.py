@@ -6,6 +6,7 @@ Centralized application settings for EntityEase (Production Ready)
 - Prevents silent misconfigurations
 """
 
+import os
 from pydantic import computed_field, model_validator, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 import structlog
@@ -17,6 +18,7 @@ class Settings(BaseSettings):
     # ── MongoDB ────────────────────────────────────────────────────────────────
     MONGODB_URI: str = "mongodb://localhost:27017"
     DATABASE_NAME: str = "entityease"
+    HF_TOKEN: str = ""
 
     # ── Gemini AI ──────────────────────────────────────────────────────────────
     GEMINI_API_KEY: str = ""
@@ -25,7 +27,7 @@ class Settings(BaseSettings):
 
     # ── Groq AI ───────────────────────────────────────────────────────────────
     GROQ_API_KEY: str = ""
-    GROQ_MODEL: str = "llama3-70b-8192"
+    GROQ_MODEL: str = "llama-3.3-70b-versatile"
 
     # ── Redis ──────────────────────────────────────────────────────────────────
     REDIS_HOST: str = "localhost"
@@ -46,17 +48,45 @@ class Settings(BaseSettings):
     @field_validator("GEMINI_API_KEY", mode="before")
     @classmethod
     def validate_gemini_api_key(cls, v: str) -> str:
-        """GEMINI_API_KEY cannot be empty - fail fast at startup."""
+        """GEMINI_API_KEY is required only in production."""
         if v is None or (isinstance(v, str) and not v.strip()):
-            raise ValueError("GEMINI_API_KEY cannot be empty. Set VITE_GEMINI_API_KEY environment variable.")
+            if os.getenv("VITE_NODE_ENV", "development") == "production":
+                raise ValueError("GEMINI_API_KEY cannot be empty. Set VITE_GEMINI_API_KEY environment variable.")
+            return ""
         return v
 
     @field_validator("GROQ_API_KEY", mode="before")
     @classmethod
     def validate_groq_api_key(cls, v: str) -> str:
-        """GROQ_API_KEY cannot be empty - fail fast at startup."""
+        """GROQ_API_KEY is required only in production."""
         if v is None or (isinstance(v, str) and not v.strip()):
-            raise ValueError("GROQ_API_KEY cannot be empty. Set VITE_GROQ_API_KEY environment variable.")
+            if os.getenv("VITE_NODE_ENV", "development") == "production":
+                raise ValueError("GROQ_API_KEY cannot be empty. Set VITE_GROQ_API_KEY environment variable.")
+            return ""
+        return v
+
+    @field_validator("GROQ_MODEL", mode="before")
+    @classmethod
+    def normalize_groq_model(cls, v: str) -> str:
+        """Normalize deprecated or aliased Groq model names to the canonical current model."""
+        if v is None:
+            return "llama-3.3-70b-versatile"
+        if not isinstance(v, str):
+            return v
+
+        normalized = v.strip().lower()
+        
+        # Mapping decommissioned models to the new versatile standard
+        replacements = {
+            "llama3-70b-8192": "llama-3.3-70b-versatile",
+            "llama3-8b-8192": "llama-3.3-70b-versatile",
+            "llama-3.3-70b-8192": "llama-3.3-70b-versatile",
+            "llama3-70b": "llama-3.3-70b-versatile",
+        }
+
+        if normalized in replacements:
+            return replacements[normalized]
+
         return v
 
     # ── ML Service ─────────────────────────────────────────────────────────────
@@ -145,53 +175,21 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    # Manual override for non-prefixed variables if needed
+    @model_validator(mode="before")
+    @classmethod
+    def load_non_prefixed(cls, data: dict) -> dict:
+        if "DATABASE_NAME" in data:
+            data["DATABASE_NAME"] = data["DATABASE_NAME"]
+        # Also check os.environ directly for critical non-VITE variables
+        if not data.get("HF_TOKEN") and os.getenv("HF_TOKEN"):
+            data["HF_TOKEN"] = os.getenv("HF_TOKEN")
+        return data
+
 
 # ── Singleton instance ─────────────────────────────────────────────────────────
 settings = Settings()
 
 
-# ── Gemini Service Initialization ──────────────────────────────────────────────
-
-def initialize_gemini():
-    """
-    Initialize Gemini service at startup.
-    
-    This is called during app startup to pre-initialize the service.
-    In production, missing GEMINI_API_KEY is a hard failure.
-    """
-    if not settings.GEMINI_API_KEY:
-        if settings.IS_PRODUCTION:
-            raise RuntimeError("Missing required environment variable: GEMINI_API_KEY")
-        logger.warning("Gemini API key not configured, AI features will be limited")
-        return None
-    
-    try:
-        from services.gemini_service import GeminiClient
-        client = GeminiClient(settings.GEMINI_API_KEY)
-        if client.is_available:
-            logger.info(
-                "Gemini service initialized",
-                primary_model=settings.GEMINI_MODEL
-            )
-            return client
-        else:
-            if settings.IS_PRODUCTION:
-                raise RuntimeError("Gemini client initialization failed - service unavailable")
-            logger.warning("Gemini client not available")
-            return None
-    except Exception as e:
-        if settings.IS_PRODUCTION:
-            raise RuntimeError(f"Failed to initialize Gemini service: {e}")
-        logger.warning(f"Failed to initialize Gemini service: {e}")
-        return None
-
-
-# Initialize Gemini lazily on first access
-_gemini_client = None
-
-def get_gemini():
-    """Get or create Gemini client."""
-    global _gemini_client
-    if _gemini_client is None and settings.GEMINI_API_KEY:
-        _gemini_client = initialize_gemini()
-    return _gemini_client
+# ── Groq Service Initialization ────────────────────────────────────────────────
+# Initialized lazily via services.groq_service.get_groq_client_async()

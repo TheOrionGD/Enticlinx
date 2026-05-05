@@ -9,7 +9,7 @@ from core.roles import Role, has_permission
 from services.audit_service import log_audit_event
 from services.job_service import derive_note_extraction_status
 from database.mongodb import get_async_db
-from models.extraction import WorkflowStatus
+from models.workflow import WorkflowStatus
 
 logger = structlog.get_logger()
 
@@ -39,6 +39,7 @@ async def _hydrate_note_extraction_fields(note: dict) -> dict:
     note["processed_at"] = None
     note["latency_ms"] = None
     note["ai_analysis"] = None
+    note["clinical_intelligence"] = None
 
     if note["extraction_status"] == "processed":
         db = await get_async_db()
@@ -50,6 +51,7 @@ async def _hydrate_note_extraction_fields(note: dict) -> dict:
             note["processed_at"] = extraction.get("created_at")
             note["latency_ms"] = extraction.get("latency_ms")
             note["ai_analysis"] = extraction.get("ai_analysis")
+            note["clinical_intelligence"] = extraction.get("clinical_intelligence")
             # Routing optimization: if confidence is very high, we could potentially 
             # flag it here, but actual status transition happens in trigger_extraction_async
 
@@ -111,7 +113,7 @@ async def create_note(request: NoteCreateRequest, user_id: str) -> dict:
         patient_name=request.patient_name,
         patient_metadata=request.patient_metadata,
         user_id=user_id,
-        status=WorkflowStatus.DRAFT
+        status=WorkflowStatus.CREATED
     )
 
 
@@ -121,7 +123,7 @@ async def create_note(request: NoteCreateRequest, user_id: str) -> dict:
     out = note.model_dump(by_alias=False)
     out["id"] = str(out["id"])
     out["created_by"] = user_id
-    out["status"] = WorkflowStatus.DRAFT
+    out["status"] = WorkflowStatus.CREATED
     out["entities"] = []
     out["confidence"] = None
     out["model_version"] = None
@@ -300,7 +302,7 @@ async def update_note_with_validation(note_id: str, request: NoteCreateRequest, 
     
     user_id = str(user["_id"])
     user_role = user.get("role")
-    current_status = note.get("status", "DRAFT")
+    current_status = note.get("status", "CREATED")
     
     # 1. State-Based Edit Restriction
     if not can_edit_in_status(user_role, current_status):

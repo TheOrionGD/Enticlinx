@@ -29,7 +29,7 @@ logger = structlog.get_logger()
 
 
 class LLMProvider(Enum):
-    GEMINI = "gemini"
+    GROQ = "groq"
     OPENAI = "openai"
     ANTHROPIC = "anthropic"
     ML_SERVICE = "ml_service"
@@ -37,10 +37,10 @@ class LLMProvider(Enum):
 
 class LLMExtractionService:
     def __init__(self) -> None:
-        self.provider = LLMProvider.GEMINI  # Default provider
-        if not settings.GEMINI_API_KEY:
+        self.provider = LLMProvider.GROQ  # Default provider
+        if not settings.GROQ_API_KEY:
             logger.warning(
-                "VITE_GEMINI_API_KEY is not set. Gemini extraction will fail."
+                "VITE_GROQ_API_KEY is not set. Groq extraction will fail."
             )
 
     @retry(
@@ -56,8 +56,8 @@ class LLMExtractionService:
         prompt = self._build_extraction_prompt(note_text)
 
         try:
-            if self.provider == LLMProvider.GEMINI:
-                return await self._call_gemini(prompt)
+            if self.provider == LLMProvider.GROQ:
+                return await self._call_groq(prompt)
             elif self.provider == LLMProvider.OPENAI:
                 return await self._call_openai(prompt)
             elif self.provider == LLMProvider.ANTHROPIC:
@@ -70,60 +70,97 @@ class LLMExtractionService:
             logger.error("LLM extraction failed", error=str(e))
             raise
 
-    def _build_extraction_prompt(self, note_text: str) -> str:
-        return f"""You are a clinical AI assistant specialized in medical entity extraction. Analyze the following clinical note and extract medical entities.
+    # ------------------------------------------------------------------
+    # CLINICAL_INTELLIGENCE_PROMPT
+    #
+    # Mirrors the primary Gemini prompt used in gemini_service.py.
+    # Produces the canonical structured schema:
+    #   entities   -> { symptoms[], diagnoses[], medications[], procedures[], findings[] }
+    #   icd11_codes -> [ { code, title, confidence } ] – ICD-11, top 3-5 by confidence
+    #   clinical_summary -> 2-line concise narrative
+    #   risk_level  -> LOW | MODERATE | HIGH
+    #   recommendations -> List of actionable strings
+    # ------------------------------------------------------------------
+    CLINICAL_INTELLIGENCE_PROMPT = """\
+You are an advanced clinical intelligence engine integrated into a healthcare system.
 
-Clinical Note:
-{note_text}
+Your task is NOT to summarize or repeat the input.
 
-Instructions:
-1. Extract medical conditions, symptoms, medications, procedures, and anatomical locations
-2. For each entity, provide:
-   - text: the exact text from the note
-   - category: one of [disease, symptom, medication, procedure, anatomy]
-   - confidence: a score between 0.0 and 1.0 indicating your confidence
-3. Return ONLY valid JSON in this exact format:
+You MUST transform unstructured clinical narrative into structured medical intelligence \
+using biomedical reasoning.
+
+--- INPUT CLINICAL NOTE ---
+{clinical_text}
+
+--- STRICT INSTRUCTIONS ---
+
+1. DO NOT repeat or paraphrase the input text.
+2. Extract structured clinical entities:
+   - Symptoms
+   - Diagnoses
+   - Medications
+   - Procedures
+   - Clinical Findings
+
+3. Map extracted entities to relevant ICD-11 codes using semantic understanding \
+(not keyword matching only).
+
+4. Generate a structured JSON output with:
+
 {{
- "entities": [
-   {{
-     "text": "entity text",
-     "category": "disease",
-     "confidence": 0.95
-   }}
- ]
+  "entities": {{
+    "symptoms": [],
+    "diagnoses": [],
+    "medications": [],
+    "procedures": [],
+    "findings": []
+  }},
+  "icd11_codes": [
+    {{
+      "code": "",
+      "title": "",
+      "confidence": 0.0
+    }}
+  ],
+  "clinical_summary": "",
+  "risk_level": "LOW | MODERATE | HIGH",
+  "recommendations": []
 }}
 
-Important:
-- Be precise with entity boundaries
-- Only extract clinically relevant entities
-- Use appropriate confidence scores
-- Return valid JSON only"""
+--- RULES ---
+
+- ICD codes must be medically valid ICD-11 codes \
+(e.g. BA00 for Essential hypertension, 5A11 for Type 2 diabetes mellitus, \
+BA41 for Acute myocardial infarction)
+- Include top 3-5 ICD-11 codes ranked by confidence (highest first)
+- Confidence must be a decimal between 0 and 1
+- clinical_summary must be concise (max 2 lines)
+- risk_level must be exactly one of: LOW, MODERATE, HIGH
+- recommendations must be a JSON array of concise actionable strings
+- Do NOT include unnecessary explanation outside the JSON
+- Output ONLY valid JSON
+
+--- OUTPUT FORMAT STRICTLY JSON ---
+"""
+
+    def _build_extraction_prompt(self, note_text: str) -> str:
+        return self.CLINICAL_INTELLIGENCE_PROMPT.format(clinical_text=note_text)
 
     # ── Provider implementations ───────────────────────────────────────────────
 
+    async def _call_groq(self, prompt: str) -> List[Dict[str, Any]]:
+        """Call Groq API using VITE_GROQ_API_KEY."""
+        from services.groq_service import get_groq_client_async
+        client = await get_groq_client_async()
+        if not client:
+            raise ValueError("Groq client not initialized")
+        
+        res = await client.generate_content(prompt)
+        return self._parse_json_entities(res.get("text", ""))
+
     async def _call_gemini(self, prompt: str) -> List[Dict[str, Any]]:
-        """Call Google Gemini API using VITE_GEMINI_API_KEY."""
-        url = (
-            "https://generativelanguage.googleapis.com/v1beta/models/"
-            f"gemini-flash-lite-latest:generateContent?key={settings.GEMINI_API_KEY}"
-        )
-        payload = {
-            "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {
-                "temperature": 0.1,
-                "topK": 1,
-                "topP": 1,
-                "maxOutputTokens": 2048,
-            },
-        }
-
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            response = await client.post(url, json=payload)
-            response.raise_for_status()
-
-            result = response.json()
-            text = result["candidates"][0]["content"]["parts"][0]["text"]
-            return self._parse_json_entities(text)
+        """[DEPRECATED] Call Google Gemini API."""
+        return await self._call_groq(prompt) # Redirect to Groq
 
     async def _call_openai(self, prompt: str) -> List[Dict[str, Any]]:
         """Call OpenAI API. Key read from OPENAI_API_KEY env var."""
@@ -204,13 +241,62 @@ Important:
 
     @staticmethod
     def _parse_json_entities(text: str) -> List[Dict[str, Any]]:
-        """Extract a JSON object from an LLM text response and return entities."""
-        json_start = text.find("{")
-        json_end = text.rfind("}") + 1
+        """
+        Extract a JSON object from an LLM text response and return a flat entity list.
+
+        Handles two schemas:
+        1. Clinical Intelligence schema (new):
+           { entities: { symptoms[], diagnoses[], medications[], procedures[], findings[] },
+             icd11_codes: [{code, title, confidence}], clinical_summary, risk_level,
+             recommendations }
+        2. Legacy flat-entities schema:
+           { entities: [{text, category, confidence}] }
+
+        Both schemas are normalised to a flat list of entity dicts so callers remain
+        backward-compatible.
+        """
+        # Strip markdown fences
+        cleaned = text.strip()
+        if cleaned.startswith("```json"):
+            cleaned = cleaned[7:]
+        elif cleaned.startswith("```"):
+            cleaned = cleaned[3:]
+        if cleaned.endswith("```"):
+            cleaned = cleaned[:-3]
+        cleaned = cleaned.strip()
+
+        json_start = cleaned.find("{")
+        json_end = cleaned.rfind("}") + 1
         if json_start == -1 or json_end == 0:
             raise ValueError("No JSON object found in LLM response")
-        data = json.loads(text[json_start:json_end])
-        return data.get("entities", [])
+
+        data = json.loads(cleaned[json_start:json_end])
+        entities_raw = data.get("entities", [])
+
+        # --- NEW schema: entities is a dict of buckets ---
+        if isinstance(entities_raw, dict):
+            flat: List[Dict[str, Any]] = []
+            bucket_map = {
+                "symptoms":    "SYMPTOM",
+                "diagnoses":   "DIAGNOSIS",
+                "medications": "MEDICATION",
+                "procedures":  "PROCEDURE",
+                "findings":    "FINDING",
+            }
+            for bucket, entity_type in bucket_map.items():
+                for item in entities_raw.get(bucket, []):
+                    if isinstance(item, str):
+                        flat.append({"text": item, "category": entity_type, "confidence": 0.85})
+                    elif isinstance(item, dict):
+                        item.setdefault("category", entity_type)
+                        flat.append(item)
+            return flat
+
+        # --- LEGACY schema: entities is a flat list ---
+        if isinstance(entities_raw, list):
+            return entities_raw
+
+        return []
 
 
 # Global singleton

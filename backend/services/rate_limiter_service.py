@@ -9,7 +9,8 @@ from core.config import settings
 
 logger = structlog.get_logger()
 
-redis_client = None
+from typing import Any
+redis_client: Any = None
 
 
 async def init_redis():

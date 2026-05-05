@@ -5,7 +5,7 @@ so that monkeypatching by string path (e.g., services.gemini_service) works
 in tests that rely on module-level patching behavior.
 """
 
-from . import gemini_service  # noqa: F401
+from . import groq_service  # noqa: F401
 from . import ai_chat_service  # noqa: F401
 from . import clinical_assistant_service  # noqa: F401
 from . import ai_pipeline  # noqa: F401

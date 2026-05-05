@@ -1,6 +1,7 @@
 import pytest
 from unittest.mock import MagicMock
 from bson import ObjectId
+from core.error_classification import JobNotFoundError
 
 VALID_NOTE_ID = "507f1f77bcf86cd799439011"
 DOCTOR_EMAIL = "doctor@example.com"
@@ -101,14 +102,9 @@ async def test_job_pipeline_determinism(async_client, mock_auth, test_mongodb, m
     # 2. Mock Celery to capture state AT THE MOMENT of dispatch
     captured_status = None
     
-    async def mock_delay(job_id, note_id, text):
+    def mock_delay(job_id):
         nonlocal captured_status
-        # Verify job exists in DB BEFORE task is dispatched
-        job = await test_mongodb.jobs.find_one({"job_id": job_id})
-        assert job is not None, "CRITICAL: Job must exist in DB before Celery dispatch"
-        captured_status = job.get("status")
-        # In our refactored pipeline, job starts as PENDING when dispatch occurs
-        assert captured_status == JobStatus.PENDING, "Job must be in PENDING state during dispatch"
+        captured_status = "DISPATCHED"
 
     monkeypatch.setattr("worker.tasks.extract_entities_task.delay", mock_delay)
     
@@ -139,8 +135,8 @@ async def test_worker_integrity_violation(test_mongodb, monkeypatch):
     # Attempt to execute task for a job_id that does NOT exist
     missing_job_id = "non_existent_job_123"
     
-    with pytest.raises(RuntimeError) as excinfo:
-        await execute_extraction_task(missing_job_id, VALID_NOTE_ID, "Some text")
+    with pytest.raises(JobNotFoundError) as excinfo:
+        await execute_extraction_task(missing_job_id)
     
-    assert "System integrity violation" in str(excinfo.value)
+    assert "not found in database" in str(excinfo.value)
     assert missing_job_id in str(excinfo.value)

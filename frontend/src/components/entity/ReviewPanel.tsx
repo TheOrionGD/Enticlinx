@@ -5,9 +5,12 @@ import { useNoteStore } from '../../store/noteStore';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../../lib/utils';
 
+import { ClinicalIntelligenceSummary } from '../clinical/ClinicalIntelligenceSummary';
+
 interface ReviewPanelProps {
   noteId: string;
   entities: Entity[];
+  clinicalIntelligence?: any;
   onSelectEntity: (entity: Entity) => void;
   selectedEntityId?: string;
 }
@@ -15,25 +18,65 @@ interface ReviewPanelProps {
 export const ReviewPanel: React.FC<ReviewPanelProps> = ({ 
   noteId, 
   entities, 
+  clinicalIntelligence,
   onSelectEntity,
   selectedEntityId 
 }) => {
   const { reviewEntity } = useNoteStore();
+  const [activeTab, setActiveTab] = React.useState<'entities' | 'insights'>('entities');
 
   return (
     <div className="flex flex-col h-full bg-white border-l-2 border-cool-steel overflow-hidden shadow-2xl">
       <div className="p-8 border-b-2 border-cool-steel bg-light-cyan/20">
-        <div className="flex items-center gap-4 mb-4">
-          <Shield className="h-4 w-4 text-blue-slate" />
-          <h3 className="text-[11px] font-black tracking-[0.4em] text-jet-black uppercase">Validation Protocol</h3>
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center gap-4">
+            <Shield className="h-4 w-4 text-blue-slate" />
+            <h3 className="text-[11px] font-black tracking-[0.4em] text-jet-black uppercase">BioHert AI Engine</h3>
+          </div>
+          <div className="flex bg-slate-200 p-1 rounded-xl">
+             <button 
+              onClick={() => setActiveTab('entities')}
+              className={cn(
+                "px-4 py-1.5 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all",
+                activeTab === 'entities' ? "bg-white text-indigo-600 shadow-sm" : "text-slate-500 hover:text-slate-700"
+              )}
+             >
+               Queue
+             </button>
+             <button 
+              onClick={() => setActiveTab('insights')}
+              className={cn(
+                "px-4 py-1.5 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all",
+                activeTab === 'insights' ? "bg-white text-indigo-600 shadow-sm" : "text-slate-500 hover:text-slate-700"
+              )}
+             >
+               Insights
+             </button>
+          </div>
         </div>
-        <p className="text-[10px] font-bold text-cool-steel uppercase tracking-widest leading-relaxed">
-          {entities.length} clinical nodes pending verification // AI Confidence: {Math.round(entities.reduce((a, b) => a + b.confidence, 0) / (entities.length || 1) * 100)}%
-        </p>
+        
+        {activeTab === 'entities' && (
+          <p className="text-[10px] font-bold text-cool-steel uppercase tracking-widest leading-relaxed">
+            {entities.length} clinical nodes pending verification // AI Confidence: {Math.round(entities.reduce((a, b) => a + b.confidence, 0) / (entities.length || 1) * 100)}%
+          </p>
+        )}
+        {activeTab === 'insights' && (
+          <p className="text-[10px] font-bold text-cool-steel uppercase tracking-widest leading-relaxed">
+            BioHert AI Engine // {clinicalIntelligence?.risk_level || 'ANALYZING'} Risk Profile
+          </p>
+        )}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar">
-        <AnimatePresence initial={false}>
+      <div className="flex-1 overflow-y-auto p-6 space-y-3 custom-scrollbar">
+        <AnimatePresence mode="wait">
+          {activeTab === 'entities' ? (
+            <motion.div
+              key="entities-tab"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              className="space-y-3"
+            >
           {entities.map((entity, idx) => (
             <motion.div
               key={`${entity.id}-${idx}`}
@@ -107,6 +150,17 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
               )}
             </motion.div>
           ))}
+        </motion.div>
+      ) : (
+            <motion.div
+              key="insights-tab"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+            >
+              <ClinicalIntelligenceSummary intelligence={clinicalIntelligence} />
+            </motion.div>
+          )}
         </AnimatePresence>
       </div>
     </div>

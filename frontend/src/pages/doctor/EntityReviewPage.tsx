@@ -9,8 +9,10 @@ import {
   FileText,
   ShieldCheck,
   ArrowLeft,
-  RefreshCw
+  RefreshCw,
+  Activity
 } from 'lucide-react';
+import { cn } from '../../lib/utils';
 import Chat from '../Chat';
 
 export const EntityReviewPage: React.FC = () => {
@@ -23,29 +25,42 @@ export const EntityReviewPage: React.FC = () => {
     if (id) fetchNote(id);
   }, [id, fetchNote]);
 
-  const handleStatusTransition = async () => {
+  const handleApprove = async () => {
     if (id) {
       try {
-        await updateStatus(id, 'AUDITED'); // AUDITED = Doctor Reviewed
+        await updateStatus(id, 'AUDIT');
         navigate('/doctor');
       } catch (err) {
-        console.error('Failed to transition status', err);
+        console.error('Failed to approve', err);
+      }
+    }
+  };
+
+  const handleReject = async () => {
+    if (id) {
+      try {
+        await updateStatus(id, 'CREATED');
+        navigate('/doctor');
+      } catch (err) {
+        console.error('Failed to reject', err);
       }
     }
   };
 
   if (isLoading && !currentNote) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+      <div className="min-h-screen flex items-center justify-center bg-[#0f172a]">
         <div className="text-center">
-          <RefreshCw className="w-12 h-12 text-primary-600 animate-spin mx-auto mb-4" />
-          <p className="text-slate-500 font-bold uppercase tracking-widest">Loading Clinical Data...</p>
+          <RefreshCw className="w-12 h-12 text-indigo-500 animate-spin mx-auto mb-4" />
+          <p className="text-slate-400 font-bold uppercase tracking-widest">Hydrating Clinical Context...</p>
         </div>
       </div>
     );
   }
 
-  if (!currentNote) return <div className="p-10 text-center">Note not found.</div>;
+  if (!currentNote) return <div className="p-10 text-center text-white bg-[#0f172a] h-screen">Note not found.</div>;
+
+  const intel = currentNote.clinicalIntelligence;
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
@@ -57,26 +72,39 @@ export const EntityReviewPage: React.FC = () => {
           </button>
           <div>
             <h1 className="text-xl font-black text-slate-900 tracking-tight flex items-center">
-              <ShieldCheck className="w-6 h-6 mr-2 text-primary-600" />
+              <ShieldCheck className="w-6 h-6 mr-2 text-indigo-600" />
               Clinical Entity Review
             </h1>
-            <p className="text-xs text-slate-400 font-bold uppercase tracking-widest">
-              Patient: {currentNote.patient_name || 'Anonymous'} • Case {currentNote.id.substring(0, 8)}
-            </p>
+            <div className="flex items-center gap-2 mt-0.5">
+              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">
+                Patient: {currentNote.patient_name || 'Anonymous'} • Case {currentNote.id.substring(0, 8)}
+              </p>
+              <span className="px-2 py-0.5 bg-indigo-100 text-indigo-700 text-[10px] font-black rounded-full">
+                {currentNote.status}
+              </span>
+            </div>
           </div>
         </div>
         <div className="flex items-center space-x-4">
           <button 
             onClick={() => setShowChat(!showChat)}
             className={`flex items-center space-x-2 px-5 py-2.5 rounded-xl font-bold text-sm uppercase tracking-widest transition-all ${
-              showChat ? 'bg-primary-600 text-white shadow-lg' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              showChat ? 'bg-indigo-600 text-white shadow-lg' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
             }`}
           >
             <MessageCircle className="w-5 h-5" />
             <span>AI Assistant</span>
           </button>
+          <div className="h-8 w-[1px] bg-slate-200 mx-2" />
           <button 
-            onClick={handleStatusTransition}
+            onClick={handleReject}
+            className="flex items-center space-x-2 px-5 py-2.5 bg-rose-50 text-rose-600 border border-rose-100 rounded-xl font-black text-sm uppercase tracking-widest hover:bg-rose-600 hover:text-white transition-all active:scale-95"
+          >
+            <X className="w-5 h-5" />
+            <span>Reject</span>
+          </button>
+          <button 
+            onClick={handleApprove}
             className="flex items-center space-x-2 px-6 py-2.5 bg-slate-900 text-white rounded-xl font-black text-sm uppercase tracking-widest hover:bg-emerald-600 transition-all shadow-md transform active:scale-95"
           >
             <Check className="w-5 h-5" />
@@ -98,6 +126,39 @@ export const EntityReviewPage: React.FC = () => {
                 {currentNote.content}
               </div>
             </section>
+
+            {/* AI Insight Section */}
+            {intel && (
+              <section className="bg-indigo-900 text-white p-8 rounded-[2.5rem] shadow-2xl relative overflow-hidden">
+                <div className="absolute top-0 right-0 p-6 opacity-10">
+                  <Activity className="w-24 h-24" />
+                </div>
+                <h3 className="text-xs font-black text-indigo-300 uppercase tracking-[0.3em] mb-4">AI Clinical Insight</h3>
+                <p className="text-lg font-medium leading-relaxed mb-6 italic">
+                  "{intel.clinical_summary}"
+                </p>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="bg-white/10 p-4 rounded-2xl border border-white/10">
+                    <p className="text-[10px] font-black text-indigo-300 uppercase tracking-widest mb-1">Risk Level</p>
+                    <span className={cn(
+                      "px-3 py-1 rounded-lg text-[10px] font-black",
+                      intel.risk_level === 'HIGH' ? "bg-rose-500 text-white" : 
+                      intel.risk_level === 'MODERATE' ? "bg-amber-500 text-white" : "bg-emerald-500 text-white"
+                    )}>
+                      {intel.risk_level}
+                    </span>
+                  </div>
+                  <div className="bg-white/10 p-4 rounded-2xl border border-white/10">
+                    <p className="text-[10px] font-black text-indigo-300 uppercase tracking-widest mb-1">Suggested Codes</p>
+                    <div className="flex gap-2">
+                      {intel.icd11_codes?.slice(0, 2).map((c: any, i: number) => (
+                        <span key={i} className="text-xs font-mono font-bold text-white">{c.code}</span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </section>
+            )}
 
             {/* Metadata Section */}
             {currentNote.patient_metadata && (
@@ -129,16 +190,16 @@ export const EntityReviewPage: React.FC = () => {
           </div>
         </main>
 
-        {/* Right Side: Entity List / Chat */}
+        {/* Right Side: Intelligence Panels */}
         <aside className="w-[450px] bg-white border-l border-slate-200 flex flex-col shadow-2xl z-10">
           {showChat ? (
             <div className="flex-1 flex flex-col">
-              <div className="p-6 border-b border-slate-100 flex justify-between items-center">
-                <h3 className="font-black text-slate-900 uppercase tracking-widest flex items-center">
-                  <MessageCircle className="w-5 h-5 mr-2 text-primary-600" />
+              <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-[#0f172a] text-white">
+                <h3 className="font-black uppercase tracking-widest flex items-center">
+                  <MessageCircle className="w-5 h-5 mr-2 text-indigo-400" />
                   Clinical AI Support
                 </h3>
-                <button onClick={() => setShowChat(false)} className="text-slate-400 hover:text-slate-600">
+                <button onClick={() => setShowChat(false)} className="text-slate-400 hover:text-white">
                   <X className="w-6 h-6" />
                 </button>
               </div>
@@ -149,52 +210,62 @@ export const EntityReviewPage: React.FC = () => {
           ) : (
             <div className="flex-1 flex flex-col">
               <div className="p-8 border-b border-slate-100">
-                <h3 className="text-xl font-black text-slate-900 uppercase tracking-tight">Extracted Entities</h3>
-                <p className="text-xs text-slate-400 font-bold mt-1 uppercase tracking-widest">Validate medical correctness</p>
+                <h3 className="text-xl font-black text-slate-900 uppercase tracking-tight">Structured Intelligence</h3>
+                <p className="text-xs text-slate-400 font-bold mt-1 uppercase tracking-widest">Bio-Medical Analysis Results</p>
               </div>
-              <div className="flex-1 overflow-y-auto p-6 space-y-4">
-                {currentNote.entities && currentNote.entities.length > 0 ? (
-                  currentNote.entities.map((entity, idx) => (
-                    <div key={idx} className="bg-slate-50 p-6 rounded-2xl border border-slate-200 group hover:border-primary-300 hover:bg-white hover:shadow-lg transition-all">
-                      <div className="flex justify-between items-start mb-3">
-                        <span className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest ${
-                          entity.type === 'PROBLEM' ? 'bg-red-100 text-red-700' :
-                          entity.type === 'MEDICATION' ? 'bg-blue-100 text-blue-700' :
-                          'bg-indigo-100 text-indigo-700'
-                        }`}>
-                          {entity.type}
-                        </span>
-                        <div className="flex space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <button 
-                            onClick={() => reviewEntity(id!, idx, 'approve')}
-                            className="p-1.5 bg-emerald-50 text-emerald-600 rounded-lg hover:bg-emerald-600 hover:text-white transition-colors"
-                          >
-                            <Check className="w-4 h-4" />
-                          </button>
-                          <button 
-                            onClick={() => reviewEntity(id!, idx, 'reject')}
-                            className="p-1.5 bg-rose-50 text-rose-600 rounded-lg hover:bg-rose-600 hover:text-white transition-colors"
-                          >
-                            <X className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
-                      <h4 className="text-lg font-bold text-slate-900 mb-1">{entity.text}</h4>
-                      <div className="flex items-center justify-between text-[11px] font-bold">
-                        <span className="text-slate-400 font-mono">ICD: {entity.icd10Code || 'PENDING'}</span>
-                        <span className="text-primary-600">Conf: {Math.round((entity.confidence || 0) * 100)}%</span>
-                      </div>
-                    </div>
-                  ))
+              <div className="flex-1 overflow-y-auto p-6 space-y-8">
+                {intel ? (
+                  <>
+                    <IntelSection title="Diagnoses" items={intel.entities?.diagnoses} color="rose" />
+                    <IntelSection title="Medications" items={intel.entities?.medications} color="blue" />
+                    <IntelSection title="Symptoms" items={intel.entities?.symptoms} color="amber" />
+                    <IntelSection title="Findings" items={intel.entities?.findings} color="emerald" />
+                  </>
                 ) : (
                   <div className="py-20 text-center text-slate-400 italic">
-                    No entities extracted yet.
+                    {currentNote.entities?.length ? "Processing intelligence..." : "No intelligence extracted yet."}
                   </div>
                 )}
               </div>
             </div>
           )}
         </aside>
+      </div>
+    </div>
+  );
+};
+
+const IntelSection: React.FC<{ title: string, items: any[], color: string }> = ({ title, items, color }) => {
+  if (!items || items.length === 0) return null;
+  
+  const colorClasses: Record<string, string> = {
+    rose: "bg-rose-100 text-rose-700 border-rose-200",
+    blue: "bg-blue-100 text-blue-700 border-blue-200",
+    amber: "bg-amber-100 text-amber-700 border-amber-200",
+    emerald: "bg-emerald-100 text-emerald-700 border-emerald-200",
+    indigo: "bg-indigo-100 text-indigo-700 border-indigo-200"
+  };
+
+  return (
+    <div className="space-y-4">
+      <h4 className="text-xs font-black text-slate-400 uppercase tracking-[0.2em]">{title}</h4>
+      <div className="space-y-2">
+        {items.map((item, idx) => (
+          <div key={idx} className={cn(
+            "p-4 rounded-2xl border flex items-center justify-between group hover:shadow-md transition-all",
+            colorClasses[color] || colorClasses.indigo
+          )}>
+            <span className="font-bold">{item}</span>
+            <div className="flex gap-2">
+               <button className="opacity-0 group-hover:opacity-100 p-1 hover:bg-white rounded transition-all">
+                 <Check size={14} />
+               </button>
+               <button className="opacity-0 group-hover:opacity-100 p-1 hover:bg-white rounded transition-all">
+                 <X size={14} />
+               </button>
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );

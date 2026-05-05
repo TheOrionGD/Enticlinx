@@ -1,118 +1,144 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import { Button } from '../ui/Button';
-import { Server, Database, Brain, Layers } from 'lucide-react';
+import { Shield, Server, Cpu, Brain, Database, Sparkles } from 'lucide-react';
+
+const architectureSteps = [
+  {
+    title: 'Secure Intake',
+    subtitle: 'Encrypted clinical capture',
+    description: 'Patient notes and clinician input enter the system through RBAC-secured forms and protected channels.',
+    icon: Shield,
+    color: 'from-slate-900 to-blue-slate',
+  },
+  {
+    title: 'Orchestration Layer',
+    subtitle: 'FastAPI & API Gateway',
+    description: 'Authenticated requests route through the orchestrator, enforcing policies and real-time session state.',
+    icon: Server,
+    color: 'from-blue-slate to-indigo-500',
+  },
+  {
+    title: 'Async Queue',
+    subtitle: 'Redis + Celery pipeline',
+    description: 'Clinical workloads are queued, prioritized, and processed without blocking the UX.',
+    icon: Cpu,
+    color: 'from-amber-500 to-yellow-400',
+  },
+  {
+    title: 'Neural Extraction',
+    subtitle: 'HAN + Clinical LLM',
+    description: 'Hierarchical attention and multimodal inference extract entities, codes, and insights from free text.',
+    icon: Brain,
+    color: 'from-fuchsia-500 to-purple-600',
+  },
+  {
+    title: 'Trusted Registry',
+    subtitle: 'MongoDB truth store',
+    description: 'Validated clinical records are persisted with audit trails for secure access and analytics.',
+    icon: Database,
+    color: 'from-emerald-500 to-slate-900',
+  },
+];
 
 export const ArchitectureHighlight: React.FC = () => {
   return (
     <section id="architecture" className="py-32 relative overflow-hidden bg-white border-b border-cool-steel">
       <div className="max-w-7xl mx-auto px-6 lg:px-8 relative z-10">
-        <motion.div 
+        <motion.div
           initial={{ opacity: 0, y: 30 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          className="text-center mb-24"
+          className="grid gap-16 lg:grid-cols-[0.9fr_1.1fr] items-center"
         >
-          <h2 className="text-5xl lg:text-7xl font-display font-black uppercase tracking-tighter bg-gradient-to-br from-jet-black via-blue-slate to-jet-black bg-clip-text text-transparent mb-6">
-            Zero-Illusion Architecture
-          </h2>
-          <p className="text-xl font-medium text-text-secondary max-w-3xl mx-auto leading-relaxed">
-            Data-driven. Noise-free. Built for the future of clinical intelligence.
-          </p>
+          <div className="space-y-8">
+            <div className="inline-flex items-center gap-3 rounded-full border border-blue-slate/10 bg-blue-slate/5 px-4 py-2 text-xs uppercase tracking-[0.4em] text-blue-slate font-black">
+              Live architecture flow
+            </div>
+            <div>
+              <h2 className="text-5xl lg:text-6xl font-display font-black uppercase tracking-tighter text-jet-black mb-6">
+                From note capture to validated clinical registry
+              </h2>
+              <p className="text-lg leading-8 text-text-secondary max-w-2xl">
+                EntityEase maps the clinical workflow as a live, animated data stream — from secure entry through orchestration, queue processing, neural extraction, and audit-ready storage.
+              </p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-3xl border border-slate-200 bg-slate-50 p-6 shadow-sm">
+                <div className="flex items-center gap-3 text-blue-slate font-black uppercase tracking-[0.3em] text-xs mb-3">
+                  <Sparkles className="w-4 h-4" />
+                  Dynamic state-driven flow
+                </div>
+                <p className="text-sm leading-7 text-text-primary">
+                  Every stage is animated to show how data is transformed, validated, and routed in real time — not just displayed as a static diagram.
+                </p>
+              </div>
+              <div className="rounded-3xl border border-slate-200 bg-slate-50 p-6 shadow-sm">
+                <div className="flex items-center gap-3 text-blue-slate font-black uppercase tracking-[0.3em] text-xs mb-3">
+                  <Shield className="w-4 h-4" />
+                  Secure clinical trust
+                </div>
+                <p className="text-sm leading-7 text-text-primary">
+                  Access control, audit logging, and encrypted transport are built into the flow so each transition is both visible and trusted.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="relative overflow-hidden rounded-[2rem] border border-slate-200 bg-slate-950/5 p-10 shadow-2xl">
+            <div className="absolute inset-x-0 top-6 h-[1px] bg-gradient-to-r from-transparent via-blue-slate/20 to-transparent" />
+            <div className="relative grid gap-8">
+              {architectureSteps.map((step, index) => {
+                const Icon = step.icon;
+                return (
+                  <motion.div
+                    key={step.title}
+                    initial={{ opacity: 0, x: index % 2 === 0 ? -40 : 40, y: 20 }}
+                    whileInView={{ opacity: 1, x: 0, y: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 0.6, delay: index * 0.1 }}
+                    className="relative rounded-[2rem] border border-slate-200 bg-white/90 p-8 shadow-sm"
+                  >
+                    <div className="flex items-center justify-between gap-3 mb-6">
+                      <div className={`flex h-14 w-14 items-center justify-center rounded-3xl bg-gradient-to-br ${step.color} text-white shadow-lg shadow-slate-900/10`}>
+                        <Icon className="h-7 w-7" />
+                      </div>
+                      <div className="flex items-center gap-2 text-xs uppercase tracking-[0.35em] font-black text-slate-500">
+                        <span>Step {index + 1}</span>
+                      </div>
+                    </div>
+                    <h3 className="text-2xl font-black text-jet-black mb-3">{step.title}</h3>
+                    <p className="text-sm font-semibold uppercase text-blue-slate mb-2">{step.subtitle}</p>
+                    <p className="text-sm leading-7 text-text-secondary">{step.description}</p>
+                    {index < architectureSteps.length - 1 && (
+                      <div className="absolute right-4 top-1/2 hidden h-px w-20 bg-slate-200 lg:block" />
+                    )}
+                  </motion.div>
+                );
+              })}
+            </div>
+            <motion.div
+              className="pointer-events-none absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-gradient-to-b from-blue-slate/40 via-transparent to-transparent"
+              initial={{ height: 0 }}
+              animate={{ height: '100%' }}
+              transition={{ duration: 1.6, ease: 'easeOut' }}
+            />
+            <motion.div
+              className="pointer-events-none absolute left-1/2 top-10 h-4 w-4 -translate-x-1/2 rounded-full bg-blue-slate shadow-[0_0_20px_rgba(59,130,246,0.35)]"
+              animate={{ y: [0, 24, 0] }}
+              transition={{ duration: 2.5, repeat: Infinity, ease: 'easeInOut' }}
+            />
+          </div>
         </motion.div>
 
-        {/* Architecture diagram */}
-        <motion.svg 
-          initial={{ opacity: 0, scale: 0.9 }}
-          whileInView={{ opacity: 1, scale: 1 }}
-          viewport={{ once: true }}
-          viewBox="0 0 1200 800"
-          className="w-full h-auto max-h-[600px] mx-auto filter drop-shadow-2xl"
-        >
-          {/* Background grid */}
-          <defs>
-            <pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse">
-              <path d="M 100 0 L 0 0 0 100" fill="none" stroke="#c0c0c0" strokeOpacity="0.2" strokeWidth="1"/>
-            </pattern>
-            <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#b8860b" />
-              <stop offset="100%" stopColor="#ffd700" />
-            </linearGradient>
-            <linearGradient id="silverGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#8c8c8c" />
-              <stop offset="100%" stopColor="#f5f5f5" />
-            </linearGradient>
-          </defs>
-          <rect width="1200" height="800" fill="url(#grid)" opacity="0.5" />
-
-          {/* Frontend */}
-          <motion.g initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0 }}>
-            <rect x="400" y="50" width="400" height="100" rx="0" fill="#f5f5f5" stroke="#b8860b" strokeWidth="2"/>
-            <text x="600" y="105" textAnchor="middle" fontSize="22" fontWeight="900" fill="#333333" fontFamily="Inter, sans-serif" className="uppercase tracking-tighter">React + Zustand</text>
-            <text x="600" y="125" textAnchor="middle" fontSize="14" fontWeight="600" fill="#666666" fontFamily="Inter, sans-serif" className="uppercase tracking-widest">Real-time UI</text>
-          </motion.g>
-
-          {/* FastAPI */}
-          <motion.g initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.1 }}>
-            <rect x="350" y="200" width="500" height="80" rx="0" fill="#ffffff" stroke="#ffd700" strokeWidth="4"/>
-            <text x="600" y="240" textAnchor="middle" fontSize="20" fontWeight="900" fill="#333333" fontFamily="Inter, sans-serif" className="uppercase tracking-tighter">FastAPI Core</text>
-            <text x="600" y="260" textAnchor="middle" fontSize="14" fontWeight="600" fill="#b8860b" fontFamily="Inter, sans-serif" className="uppercase tracking-widest font-black">REST + WebSocket</text>
-          </motion.g>
-
-          {/* Redis */}
-          <motion.g initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.2 }}>
-            <rect x="500" y="320" width="200" height="60" rx="0" fill="url(#goldGrad)" stroke="#b8860b" strokeWidth="2"/>
-            <text x="600" y="350" textAnchor="middle" fontSize="16" fontWeight="900" fill="#ffffff" fontFamily="Inter, sans-serif" className="uppercase tracking-tight">Redis</text>
-            <text x="600" y="365" textAnchor="middle" fontSize="10" fontWeight="700" fill="#ffffff" fontFamily="Inter, sans-serif" className="uppercase tracking-widest opacity-80">Queue + Cache</text>
-          </motion.g>
-
-          {/* Celery */}
-          <motion.g initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.3 }}>
-            <rect x="300" y="420" width="300" height="60" rx="0" fill="#f5f5f5" stroke="#8c8c8c" strokeWidth="2"/>
-            <text x="450" y="450" textAnchor="middle" fontSize="16" fontWeight="900" fill="#333333" fontFamily="Inter, sans-serif" className="uppercase tracking-tight">Celery Workers</text>
-            <text x="450" y="465" textAnchor="middle" fontSize="10" fontWeight="700" fill="#666666" fontFamily="Inter, sans-serif" className="uppercase tracking-widest">Distributed Tasks</text>
-          </motion.g>
-
-          {/* ML Core */}
-          <motion.g initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.4 }}>
-            <rect x="550" y="520" width="100" height="60" rx="0" fill="#b8860b" stroke="#ffd700" strokeWidth="2"/>
-            <text x="600" y="545" textAnchor="middle" fontSize="14" fontWeight="900" fill="#ffffff" fontFamily="Inter, sans-serif" className="uppercase tracking-tight">Transformer</text>
-            <text x="600" y="560" textAnchor="middle" fontSize="8" fontWeight="700" fill="#ffffff" fontFamily="Inter, sans-serif" className="uppercase tracking-widest">HAN Sentence Analysis</text>
-          </motion.g>
-
-          {/* MongoDB */}
-          <motion.g initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.5 }}>
-            <rect x="450" y="620" width="300" height="60" rx="0" fill="#ffffff" stroke="#c0c0c0" strokeWidth="2"/>
-            <text x="600" y="650" textAnchor="middle" fontSize="16" fontWeight="900" fill="#333333" fontFamily="Inter, sans-serif" className="uppercase tracking-tight">MongoDB (Clinical Truth)</text>
-            <text x="600" y="665" textAnchor="middle" fontSize="12" fontWeight="700" fill="#b8860b" fontFamily="Inter, sans-serif" className="uppercase tracking-widest">Dynamic ICD-11 & Rules</text>
-          </motion.g>
-
-          {/* Connection arrows */}
-          <motion.g initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ delay: 0.6, duration: 2 }}>
-            <path d="M 600 150 Q 600 180 600 200" fill="none" stroke="#b8860b" strokeWidth="3" markerEnd="url(#arrowhead)"/>
-            <path d="M 600 280 Q 600 310 600 320" fill="none" stroke="#ffd700" strokeWidth="3"/>
-            <path d="M 600 380 Q 600 410 600 420" fill="none" stroke="#b8860b" strokeWidth="3"/>
-            <path d="M 600 480 L 600 520" fill="none" stroke="#8c8c8c" strokeWidth="3"/>
-            <path d="M 600 580 L 600 620" fill="none" stroke="#ffd700" strokeWidth="3"/>
-          </motion.g>
-
-          {/* Glow effects */}
-          <motion.circle cx="600" cy="100" r="80" fill="none" stroke="#ffd700" strokeWidth="4" opacity="0.1" pathLength="0.3">
-            <animate attributeName="r" values="80;100;80" dur="4s" repeatCount="indefinite"/>
-          </motion.circle>
-        </motion.svg>
-
-        <motion.div 
+        <motion.div
           initial={{ opacity: 0, y: 30 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          className="text-center mt-24"
+          className="text-center mt-20"
         >
-          <p className="text-lg font-medium text-text-secondary max-w-2xl mx-auto mb-12 leading-relaxed">
-            Zero static data. Zero console noise. Pure data-driven intelligence served dynamically from your clinical cloud.
-          </p>
-          <Button size="lg" className="px-14 py-8 text-lg bg-blue-slate text-cool-steel hover:bg-jet-black hover:text-white uppercase tracking-widest font-black shadow-xl transition-all">
-            <a href="#live-preview">Watch It Work</a>
+          <Button size="lg" className="px-14 py-4 text-lg bg-blue-slate text-white hover:bg-jet-black transition-all shadow-xl">
+            Explore the Workflow
           </Button>
         </motion.div>
       </div>

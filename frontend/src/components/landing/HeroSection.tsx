@@ -41,11 +41,11 @@ export const HeroSection: React.FC = () => {
           transition={{ duration: 0.8 }}
           className="text-6xl lg:text-8xl xl:text-9xl font-display font-black uppercase tracking-tighter leading-[0.9] mb-10 bg-gradient-to-br from-jet-black via-blue-slate to-jet-black bg-clip-text text-transparent drop-shadow-sm"
         >
-          Clinical&nbsp;<br />
-          <span className="text-jet-black">Documentation</span>
+          EntityEase&nbsp;<br />
+          <span className="text-jet-black">HAN Based Extraction</span>
           <br />
           <span className="text-4xl lg:text-6xl xl:text-7xl tracking-[0.1em] font-light text-cool-steel opacity-80">
-            Reimagined
+            Clinical Framework
           </span>
         </motion.h1>
 
@@ -55,9 +55,9 @@ export const HeroSection: React.FC = () => {
           transition={{ delay: 0.4 }}
           className="text-xl lg:text-2xl font-medium text-text-secondary max-w-2xl mx-auto mb-14 leading-relaxed tracking-tight text-center"
         >
-          Transform unstructured clinical notes into structured medical intelligence 
-          with deterministic BioBERT-based extraction and semantic ICD-11 mapping. 
-          Real-time WebSocket synchronization. Enterprise Scale.
+          A production-grade <strong>HAN-based Clinical Entity Extraction Framework</strong>. 
+          Transform unstructured narratives into structured medical intelligence 
+          with deterministic BioBERT-HAN analysis and semantic ICD-11 mapping. 
         </motion.p>
 
         {/* CTA */}

@@ -28,7 +28,7 @@ async def test_extraction_pipeline_integration(test_mongodb, redis_conn, async_c
 
     # Wait for Celery job completion (mock the task execution)
     from worker.tasks import execute_extraction_task
-    await execute_extraction_task(job_id, str(note["_id"]), note["content"])
+    await execute_extraction_task(job_id)
 
     # Verify job completion
     job = await test_mongodb.jobs.find_one({"job_id": job_id})

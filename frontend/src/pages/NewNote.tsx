@@ -22,9 +22,6 @@ export const NewNote = () => {
     try {
       const note = await addNote(title, content, patientName || undefined);
       if (note?.id) {
-        // Automatically trigger extraction as requested in the demo flow
-        const { processNote } = useNoteStore.getState();
-        processNote(note.id); // Fire and forget (it handles its own state)
         navigate(`/notes/${note.id}`);
       }
     } catch (err) {

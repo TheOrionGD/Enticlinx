@@ -15,8 +15,9 @@ export interface ClinicalNote {
     symptoms?: string[];
     [key: string]: any;
   } | null;
-  status: 'DRAFT' | 'SUBMITTED' | 'PROCESSING' | 'REVIEWED' | 'AUDITED' | 'APPROVED' | 'ERROR';
+  status: 'CREATED' | 'PROCESSING' | 'AI_PROCESSED' | 'DOCTOR_REVIEW' | 'AUDIT' | 'FINALIZED' | 'ERROR';
   entities: Entity[];
+  clinicalIntelligence?: any;
   confidence: number | null;
   modelVersion?: string;
   processedAt: string | null;
@@ -86,6 +87,7 @@ export interface ExtractionResponse {
   processedAt: string;
   latencyMs: number;
   entities: Entity[];
+  clinical_intelligence?: any;
   modelVersion: string;
   overallConfidence: number;
 }

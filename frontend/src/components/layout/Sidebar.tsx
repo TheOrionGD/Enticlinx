@@ -1,129 +1,178 @@
-import { Link, useLocation } from 'react-router-dom';
-import { motion } from 'motion/react';
+import React, { useState } from 'react';
+import { useLocation, useNavigate as navigateHook } from 'react-router-dom';
 import {
   LayoutDashboard,
-  FilePlus,
-  Search,
-  ShieldCheck,
-  LogOut,
-  Activity,
-  Users,
+  FileText,
+  Plus,
   ClipboardList,
+  Search,
   MessageSquare,
+  Activity,
+  ChevronLeft,
+  ChevronRight,
+  ShieldAlert
 } from 'lucide-react';
-import { cn } from '../../lib/utils';
 import { useAuthStore } from '../../store/authStore';
-import { useConstantsStore } from '../../store/constantsStore';
+import { cn } from '../../lib/utils';
 
-export const Sidebar = () => {
+interface MenuItem {
+  id: string;
+  label: string;
+  icon: React.ReactNode;
+  path: string;
+}
+
+interface SidebarProps {
+  onWidthChange?: (width: number) => void;
+}
+
+const SIDEBAR_CONFIG: Record<string, MenuItem[]> = {
+  nurse: [
+    { id: 'nurse-dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} />, path: '/nurse/dashboard' },
+    { id: 'new-note', label: 'New Note', icon: <Plus size={20} />, path: '/nurse/new-note' },
+    { id: 'my-notes', label: 'My Notes', icon: <FileText size={20} />, path: '/nurse/my-notes' }
+  ],
+
+  doctor: [
+    { id: 'doctor-dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} />, path: '/doctor/dashboard' },
+    { id: 'review-queue', label: 'Review Queue', icon: <ClipboardList size={20} />, path: '/doctor/review-queue' }
+  ],
+
+  auditor: [
+    { id: 'auditor-dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} />, path: '/auditor/dashboard' },
+    { id: 'audit-queue', label: 'Audit Queue', icon: <ShieldAlert size={20} />, path: '/auditor/audit-queue' }
+  ],
+
+  admin: [
+    { id: 'admin-dashboard', label: 'Admin Dashboard', icon: <LayoutDashboard size={20} />, path: '/admin/dashboard' },
+    { id: 'admin-users', label: 'User Management', icon: <ClipboardList size={20} />, path: '/admin/users' },
+    { id: 'admin-logs', label: 'System Logs', icon: <ShieldAlert size={20} />, path: '/admin/logs' }
+  ]
+};
+
+export const Sidebar: React.FC<SidebarProps> = ({ onWidthChange }) => {
+  const { user } = useAuthStore();
   const location = useLocation();
-  const { user, logout } = useAuthStore();
+  const navigate = navigateHook();
+  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
 
-  const { roles } = useConstantsStore();
+  const roleKey = user?.role?.toLowerCase() ?? '';
+  const filteredItems = SIDEBAR_CONFIG[roleKey] ?? [];
+  const activeCollapsed = isCollapsed && !isHovered;
+  const sidebarWidth = activeCollapsed ? 64 : 240;
 
-  const menuItems = [
-    // Admin
-    { icon: LayoutDashboard, label: 'Dashboard', path: '/admin', roles: [roles.ADMIN || 'admin'] },
-    { icon: Users, label: 'User Mgmt', path: '/admin/users', roles: [roles.ADMIN || 'admin'] },
-    { icon: Activity, label: 'Monitoring', path: '/admin/monitoring', roles: [roles.ADMIN || 'admin'] },
-    { icon: ShieldCheck, label: 'Audit Logs', path: '/admin/audit', roles: [roles.ADMIN || 'admin'] },
-    { icon: ClipboardList, label: 'Analytics', path: '/admin/analytics', roles: [roles.ADMIN || 'admin'] },
-    { icon: ShieldCheck, label: 'Settings', path: '/admin/settings', roles: [roles.ADMIN || 'admin'] },
-
-    // Clinician
-    { icon: LayoutDashboard, label: 'Dashboard', path: '/clinician', roles: [roles.CLINICIAN || 'clinician', roles.DOCTOR || 'doctor', roles.NURSE || 'nurse'] },
-    { icon: FilePlus, label: 'New Note', path: '/notes/new', roles: [roles.CLINICIAN || 'clinician', roles.DOCTOR || 'doctor', roles.NURSE || 'nurse'] },
-    { icon: ClipboardList, label: 'My Notes', path: '/clinician/notes', roles: [roles.CLINICIAN || 'clinician', roles.DOCTOR || 'doctor', roles.NURSE || 'nurse'] },
-    { icon: Users, label: 'Profile', path: '/clinician/profile', roles: [roles.CLINICIAN || 'clinician', roles.DOCTOR || 'doctor', roles.NURSE || 'nurse'] },
-
-    // Auditor
-    { icon: LayoutDashboard, label: 'Dashboard', path: '/auditor', roles: [roles.AUDITOR || 'auditor'] },
-    { icon: ClipboardList, label: 'Review Queue', path: '/auditor/queue', roles: [roles.AUDITOR || 'auditor'] },
-    { icon: FilePlus, label: 'Extraction', path: '/auditor/extraction', roles: [roles.AUDITOR || 'auditor'] },
-    { icon: ShieldCheck, label: 'Flagged', path: '/auditor/flagged', roles: [roles.AUDITOR || 'auditor'] },
-    { icon: Activity, label: 'Audit Reports', path: '/auditor/reports', roles: [roles.AUDITOR || 'auditor'] },
-
-    // CSER
-    { icon: LayoutDashboard, label: 'Dashboard', path: '/cser', roles: [roles.CSER || roles.STAFF || 'staff'] },
-    { icon: ClipboardList, label: 'Reviews', path: '/cser/reviews', roles: [roles.CSER || roles.STAFF || 'staff'] },
-
-    // Patient
-    { icon: LayoutDashboard, label: 'My Health', path: '/patient', roles: [roles.PATIENT || 'patient'] },
-
-    // Shared
-    { icon: Search, label: 'ICD Registry', path: '/icd-browser', roles: [roles.CLINICIAN || 'clinician', roles.DOCTOR || 'doctor', roles.NURSE || 'nurse', roles.ADMIN || 'admin', roles.AUDITOR || 'auditor', roles.CSER || roles.STAFF || 'staff', roles.PATIENT || 'patient'] },
-    { icon: MessageSquare, label: 'Quick Chat', path: '/chat', roles: [roles.CLINICIAN || 'clinician', roles.DOCTOR || 'doctor', roles.NURSE || 'nurse', roles.ADMIN || 'admin', roles.AUDITOR || 'auditor', roles.CSER || roles.STAFF || 'staff', roles.PATIENT || 'patient'] },
-  ];
-
-  const filteredItems = menuItems.filter(item => user && (item.roles as string[]).includes(user.role as string));
-  // Deduplicate by path (keep first match)
-  const uniqueItems = filteredItems.filter((item, idx, arr) => arr.findIndex(a => a.path === item.path && a.roles.join() === item.roles.join()) === idx);
+  React.useEffect(() => {
+    if (onWidthChange) {
+      onWidthChange(sidebarWidth);
+    }
+  }, [sidebarWidth, onWidthChange]);
 
   return (
-    <aside className="fixed left-0 top-0 h-screen w-64 border-r-2 border-jet-black/30 bg-gradient-to-b from-cool-steel to-cool-steel z-20 flex flex-col shadow-2xl">
-      {/* Logo */}
-      <div className="flex items-center gap-4 px-10 py-12">
-        <div className="flex h-10 w-10 items-center justify-center bg-blue-slate border-2 border-jet-black shadow-[0_0_20px_rgba(255,215,0,0.4)]">
-          <Activity className="h-6 w-6 text-cool-steel" />
-        </div>
-        <div className="flex flex-col">
-          <span className="text-xl font-display font-black tracking-[0.3em] text-white uppercase drop-shadow-md">ENTITY</span>
-          <span className="text-[10px] font-black tracking-[0.5em] text-blue-slate uppercase -mt-1">EASE GOLD</span>
+    <aside 
+      className={cn(
+        "fixed left-0 top-0 h-full bg-[#0b0f19] text-slate-400 transition-all duration-500 ease-[cubic-bezier(0.4,0,0.2,1)] z-50 flex flex-col border-r border-white/5 shadow-[20px_0_50px_-20px_rgba(0,0,0,0.5)]",
+        activeCollapsed ? "w-20" : "w-64"
+      )}
+      onMouseEnter={() => isCollapsed && setIsHovered(true)}
+      onMouseLeave={() => isCollapsed && setIsHovered(false)}
+    >
+      {/* Brand - Clinical Intelligence Hub */}
+      <div className="h-24 flex items-center px-6 border-b border-white/5 bg-white/[0.02]">
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 rounded-2xl flex items-center justify-center shadow-[0_0_20px_rgba(99,102,241,0.3)] group-hover:scale-105 transition-transform duration-300">
+            <Activity className="text-white" size={28} />
+          </div>
+          <div className={cn(
+            "flex flex-col transition-all duration-300",
+            activeCollapsed ? "opacity-0 w-0 overflow-hidden" : "opacity-100"
+          )}>
+            <span className="font-black text-xl tracking-tighter text-white leading-none">
+              ENTITY<span className="text-indigo-400">EASE</span>
+            </span>
+            <span className="text-[9px] font-black tracking-[0.3em] text-slate-500 uppercase mt-1">
+              Clinical Intelligence
+            </span>
+          </div>
         </div>
       </div>
 
-      <div className="px-10 mb-8">
-        <span className="text-[9px] font-black tracking-[0.4em] text-white uppercase bg-black/30 border border-blue-slate/30 px-4 py-2 rounded-none block text-center">
-          {user?.role?.toUpperCase()} // AUTHORIZED
-        </span>
-      </div>
+      {/* Toggle Button - Minimalist Design */}
+      <button 
+        onClick={() => setIsCollapsed(!isCollapsed)}
+        className="absolute -right-3 top-24 w-6 h-6 bg-[#0b0f19] border border-white/10 rounded-full flex items-center justify-center text-slate-400 hover:text-white hover:border-indigo-500/50 transition-all duration-300 shadow-xl z-10"
+      >
+        {isCollapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
+      </button>
 
-      {/* Nav */}
-      <nav className="flex-1 space-y-0.5 px-4 overflow-y-auto">
-        {uniqueItems.map((item) => {
+      {/* Navigation - High-end List */}
+      <nav className="flex-1 py-10 px-4 space-y-2 overflow-y-auto custom-scrollbar">
+        {filteredItems.map((item) => {
           const isActive = location.pathname === item.path;
           return (
-            <Link
-              key={`${item.path}-${item.label}`}
-              to={item.path}
+            <button
+              key={item.id}
+              onClick={() => navigate(item.path)}
               className={cn(
-                'group relative flex items-center gap-5 px-8 py-4 text-[10px] font-black tracking-[0.2em] transition-all duration-300 rounded-none border-l-4',
-                isActive
-                  ? 'text-blue-slate bg-black/20 border-blue-slate'
-                  : 'text-light-cyan/60 border-transparent hover:text-white hover:bg-white/5 hover:border-light-cyan/30'
+                "w-full flex items-center gap-4 px-4 py-4 rounded-2xl transition-all duration-300 group relative overflow-hidden",
+                isActive 
+                  ? "bg-indigo-500/10 text-indigo-400" 
+                  : "hover:bg-white/[0.03] hover:text-slate-200"
               )}
             >
+              {/* Active Indicator */}
               {isActive && (
-                <motion.div
-                  layoutId="sidebar-indicator"
-                  className="absolute left-0 top-1/4 h-1/2 w-0.5 bg-blue-slate shadow-[0_0_12px_rgba(255,215,0,0.6)]"
-                />
+                <div className="absolute left-0 top-0 w-1 h-full bg-indigo-500 shadow-[0_0_15px_rgba(99,102,241,0.8)]" />
               )}
-              <item.icon className={cn(
-                'h-5 w-5 flex-shrink-0 transition-all group-hover:scale-110',
-                isActive ? 'text-blue-slate' : 'text-cool-steel group-hover:text-white'
-              )} />
-              <span className="uppercase">{item.label}</span>
-            </Link>
+              
+              <span className={cn(
+                "transition-all duration-300",
+                isActive ? "text-indigo-400 scale-110" : "text-slate-500 group-hover:text-slate-200 group-hover:scale-110"
+              )}>
+                {item.icon}
+              </span>
+              <span className={cn(
+                "font-bold text-sm tracking-tight transition-all duration-300 whitespace-nowrap",
+                activeCollapsed ? "opacity-0 w-0 overflow-hidden" : "opacity-100"
+              )}>
+                {item.label}
+              </span>
+              
+              {/* Hover Glow Effect */}
+              <div className="absolute inset-0 bg-gradient-to-r from-indigo-500/0 via-indigo-500/[0.02] to-indigo-500/0 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000" />
+              
+              {/* Tooltip for collapsed state */}
+              {activeCollapsed && (
+                <div className="absolute left-full ml-6 px-4 py-2 bg-[#1a1f2e] text-white text-[10px] font-black uppercase tracking-widest rounded-xl opacity-0 group-hover:opacity-100 pointer-events-none transition-all duration-300 shadow-2xl border border-white/5 translate-x-2 group-hover:translate-x-0">
+                  {item.label}
+                </div>
+              )}
+            </button>
           );
         })}
       </nav>
 
-      <div className="mt-auto p-8 border-t-2 border-jet-black/30 bg-black/20">
-        <div className="mb-8">
-          <p className="text-[9px] font-black text-white/40 uppercase tracking-[0.4em] mb-2">Authenticated Operator</p>
-          <p className="text-[13px] font-black text-blue-slate truncate uppercase tracking-widest">{user?.name}</p>
-          <p className="text-[9px] font-black text-light-cyan/60 uppercase tracking-[0.3em] mt-1">{user?.role} NODE // PROMETHEUS</p>
-        </div>
-        <button
-          onClick={logout}
-          className="flex w-full items-center justify-center gap-3 py-3 border-2 border-cool-steel/30 text-[10px] font-black tracking-[0.4em] text-light-cyan/80 transition-all duration-300 hover:text-white hover:bg-red-600 hover:border-red-600 group uppercase"
+      {/* Footer - Profile Section */}
+      <div className="p-6 border-t border-white/5 bg-black/20">
+        <button 
+          onClick={() => navigate('/profile')}
+          className="w-full flex items-center gap-4 px-2 py-2 rounded-2xl hover:bg-white/[0.03] transition-all duration-300 group"
         >
-          <LogOut className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
-          Terminate
+          <div className="relative">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-slate-800 to-slate-700 flex items-center justify-center text-sm font-black text-white shadow-inner group-hover:scale-105 transition-transform duration-300">
+              {user?.name?.[0]?.toUpperCase() || 'U'}
+            </div>
+            <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-emerald-500 border-2 border-[#0b0f19] rounded-full" />
+          </div>
+          <div className={cn(
+            "flex flex-col items-start transition-all duration-300",
+            activeCollapsed ? "opacity-0 w-0 overflow-hidden" : "opacity-100"
+          )}>
+            <span className="text-sm font-black text-white truncate w-32 tracking-tight">{user?.name}</span>
+            <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest leading-none mt-1">{user?.role}</span>
+          </div>
         </button>
       </div>
     </aside>
   );
 };
-

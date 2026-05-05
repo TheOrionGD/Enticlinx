@@ -50,6 +50,15 @@ def setup_logger():
     
     # Apply filter to uvicorn access logs
     logging.getLogger("uvicorn.access").addFilter(AuthMeFilter())
+    
+    # Suppress noisy HTTP request logs from httpx and urllib3 (fixes 307/404 huggingface logs)
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("urllib3").setLevel(logging.WARNING)
+    
+    # Suppress HuggingFace Hub warnings
+    logging.getLogger("huggingface_hub").setLevel(logging.ERROR)
+    os.environ["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
+    os.environ["TOKENIZERS_PARALLELISM"] = "false"
 
 setup_logger()
 

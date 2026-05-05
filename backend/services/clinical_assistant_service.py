@@ -11,8 +11,7 @@ from typing import Optional, Dict, Any, List
 
 from database.mongodb import get_async_db
 from models.conversation import ConversationInDB, Message
-from services.groq_service import get_groq_client
-from services.gemini_service import generate_chat_response
+from services.groq_service import get_groq_client, generate_chat_response
 from ML_core.icd_semantic_engine import icd_semantic_engine
 from ML_core.han_service import get_han_extractor
 from services.biobert_service import biobert_service
@@ -190,7 +189,7 @@ class ClinicalAssistantService:
         """
         Try Groq, fallback to Gemini.
         """
-        groq_client = get_groq_client()
+        groq_client = await get_groq_client()
         
         # Build specialized clinical prompt if needed
         if is_clinical:
@@ -212,15 +211,15 @@ USER QUERY: {message}
                 )
                 return reply, "groq"
             except Exception as e:
-                logger.warning("Groq failed, falling back to Gemini", error=str(e))
+                logger.warning("Groq call failed, falling back to cached response or error", error=str(e))
         
-        # Fallback to Gemini
+        # Internal Fallback to Groq-based static generation if API fails
         reply = await generate_chat_response(
             message=full_prompt,
             conversation_history=history,
             context=clinical_context
         )
-        return reply, "gemini"
+        return reply, "groq"
 
     async def _get_formatted_history(self, user_id: str) -> str:
         """Fetch and format conversation history."""

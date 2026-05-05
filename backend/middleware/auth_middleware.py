@@ -23,32 +23,33 @@ async def get_current_user(
     explicit_user_id: str | None = Query(None, alias="user_id")
 ) -> dict:
     """
-    Resolve the current user from explicit request input.
-
-    Behavior:
-      - If the user exists in the database, access is allowed.
-      - If the user cannot be resolved, return 404.
-      - If the user is inactive or invalid, return 403.
+    Resolve the current user strictly from secure session cookies.
+    Query parameter overrides are disabled in production for security.
     """
+    from core.config import settings
     identity = None
-    if user_email:
-        identity = {"email": user_email.strip().lower()}
-    elif explicit_user_id:
-        from bson import ObjectId
-        identity = {"_id": ObjectId(explicit_user_id) if ObjectId.is_valid(explicit_user_id) else explicit_user_id}
-    else:
-        # Check for session cookie as fallback
-        from core.session_auth import SESSION_COOKIE_NAME, validate_session
-        session_id = request.cookies.get(SESSION_COOKIE_NAME)
-        if session_id:
-            session_data = await validate_session(session_id)
-            if session_data:
-                user_id = session_data.get("user_id")
-                from bson import ObjectId
-                identity = {"_id": ObjectId(user_id) if ObjectId.is_valid(user_id) else user_id}
+
+    # 1. Resolve Identity (Session Cookie is Truth)
+    from core.session_auth import SESSION_COOKIE_NAME, validate_session
+    session_id = request.cookies.get(SESSION_COOKIE_NAME)
+    
+    if session_id:
+        session_data = await validate_session(session_id)
+        if session_data:
+            from bson import ObjectId
+            user_id = session_data.get("user_id")
+            identity = {"_id": ObjectId(user_id) if ObjectId.is_valid(user_id) else user_id}
+
+    # 2. Fallback to Query Params (Only in Non-Production)
+    if not identity and not settings.IS_PRODUCTION:
+        if user_email:
+            identity = {"email": user_email.strip().lower()}
+        elif explicit_user_id:
+            from bson import ObjectId
+            identity = {"_id": ObjectId(explicit_user_id) if ObjectId.is_valid(explicit_user_id) else explicit_user_id}
         
-        if not identity:
-            raise HTTPException(status_code=401, detail="User identity is required")
+    if not identity:
+        raise HTTPException(status_code=401, detail="Authentication required")
 
     db = await get_async_db()
     if db is None:

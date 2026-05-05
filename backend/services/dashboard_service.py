@@ -149,15 +149,15 @@ async def get_nurse_dashboard(db):
     Dashboard for Nurses.
     Focuses on ICD validation and entity review tasks.
     """
-    from models.extraction import WorkflowStatus
+    from models.workflow import WorkflowStatus
     
     # CSER handles tasks in SUBMITTED state
     pending_validations = await db.extractions.count_documents({
-        "audit_status": WorkflowStatus.SUBMITTED
+        "audit_status": WorkflowStatus.AI_PROCESSED
     })
     
     reviewed = await db.extractions.count_documents({
-        "audit_status": WorkflowStatus.REVIEWED
+        "audit_status": WorkflowStatus.DOCTOR_REVIEW
     })
     
     pipeline = [{"$group": {"_id": None, "avg_conf": {"$avg": "$average_confidence"}}}]
@@ -166,7 +166,7 @@ async def get_nurse_dashboard(db):
     avg_confidence_score = result[0]["avg_conf"] if result and result[0]["avg_conf"] is not None else 0.0
     
     recent_work_cursor = db.extractions.find({
-        "audit_status": WorkflowStatus.SUBMITTED
+        "audit_status": WorkflowStatus.AI_PROCESSED
     }).sort("created_at", -1).limit(5)
     
     recent_work = await recent_work_cursor.to_list(length=5)
@@ -188,23 +188,23 @@ async def get_auditor_dashboard(db):
     Dashboard for Auditors.
     Focuses on compliance validation and final audit reports.
     """
-    from models.extraction import WorkflowStatus
+    from models.workflow import WorkflowStatus
     
     # Auditor handles tasks in REVIEWED (ready for audit)
     pending_audits = await db.extractions.count_documents({
-        "audit_status": WorkflowStatus.REVIEWED
+        "audit_status": WorkflowStatus.DOCTOR_REVIEW
     })
     
     audited = await db.extractions.count_documents({
-        "audit_status": WorkflowStatus.AUDITED
+        "audit_status": WorkflowStatus.AUDIT
     })
     
     approved = await db.extractions.count_documents({
-        "audit_status": WorkflowStatus.APPROVED
+        "audit_status": WorkflowStatus.FINALIZED
     })
     
     recent_audits_cursor = db.extractions.find({
-        "audit_status": WorkflowStatus.REVIEWED
+        "audit_status": WorkflowStatus.DOCTOR_REVIEW
     }).sort("created_at", -1).limit(5)
     
     recent_audits = await recent_audits_cursor.to_list(length=5)

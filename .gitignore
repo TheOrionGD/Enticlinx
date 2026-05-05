@@ -151,3 +151,41 @@ scratch/
 !README.md
 !tsconfig.json
 !vite.config.*
+
+# ── 🔬 DEBUG & SCRIPTS ──────────────────────────────────────────────────────
+# Ignore temporary debug scripts and testers
+debug_*.py
+check_*.py
+raw_*.py
+find_*.py
+api_tester.py
+modeltest.py
+seed_*.py
+simulate_*.py
+validate_*.py
+verify_*.py
+*.sh
+*.ps1
+!start_backend.ps1
+!validate_fixes.sh
+
+# ── 📊 GENERATED REPORTS & ARTIFACTS ────────────────────────────────────────
+# Ignore AI-generated reports and documentation artifacts
+*REPORT*.md
+*SUMMARY*.md
+*CHECKLIST*.md
+*GUIDE*.md
+*FIX*.md
+*COMPLETE*.md
+ARCHITECTURE_DIAGRAMS.md
+reeor.txt
+startup_log.txt
+~$*
+
+# Root level specific generated files (likely temporary artifacts)
+app
+celery
+concurrency
+results
+task
+transport

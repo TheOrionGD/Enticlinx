@@ -3,15 +3,47 @@ from pydantic import BaseModel, Field, ConfigDict  # type: ignore
 from models.schemas import PyObjectId
 
 
-class JobStatus:
-    PENDING = "pending"       # Created in DB
-    QUEUED = "queued"         # Enqueued in Celery
-    PROCESSING = "processing" # Picked up by worker
-    COMPLETED = "completed"   # Finished successfully
-    FAILED = "failed"         # Finished with error
-    CANCELLED = "cancelled"   # Stopped by user/system
+class JobStatusValue(str):
+    _ORDER = {
+        "pending": 0,
+        "queued": 1,
+        "processing": 2,
+        "completed": 3,
+        "failed": 4,
+        "cancelled": 5,
+    }
 
-    _TRANSITIONS = {
+    def __new__(cls, value: str):
+        return str.__new__(cls, value)
+
+    @classmethod
+    def _get_order(cls, value: object) -> int:
+        if isinstance(value, str):
+            return cls._ORDER.get(value.lower(), 100)
+        return cls._ORDER.get(str(value).lower(), 100)
+
+    def __lt__(self, other: object) -> bool:
+        return self._get_order(self) < self._get_order(other)
+
+    def __le__(self, other: object) -> bool:
+        return self._get_order(self) <= self._get_order(other)
+
+    def __gt__(self, other: object) -> bool:
+        return self._get_order(self) > self._get_order(other)
+
+    def __ge__(self, other: object) -> bool:
+        return self._get_order(self) >= self._get_order(other)
+
+
+class JobStatus:
+    PENDING = JobStatusValue("pending")       # Created in DB
+    QUEUED = JobStatusValue("queued")         # Enqueued in Celery
+    PROCESSING = JobStatusValue("processing") # Picked up by worker
+    COMPLETED = JobStatusValue("completed")   # Finished successfully
+    FAILED = JobStatusValue("failed")         # Finished with error
+    CANCELLED = JobStatusValue("cancelled")   # Stopped by user/system
+
+    _TRANSITIONS: dict[str, list[str]] = {
         PENDING: [QUEUED, PROCESSING, FAILED, CANCELLED],
         QUEUED: [PROCESSING, FAILED, CANCELLED],
         PROCESSING: [COMPLETED, FAILED, CANCELLED],

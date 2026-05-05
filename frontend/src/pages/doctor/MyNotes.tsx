@@ -60,10 +60,11 @@ export const MyNotes = () => {
         >
           <option value="all">All Statuses</option>
           <option value="DRAFT">Draft</option>
-          <option value="PROCESSING">Processing</option>
-          <option value="REVIEWED">Reviewed</option>
-          <option value="AUDITED">Audited</option>
-          <option value="APPROVED">Approved</option>
+          <option value="CREATED">Created</option>
+          <option value="AI_PROCESSED">AI Processed</option>
+          <option value="DOCTOR_REVIEW">Doctor Review</option>
+          <option value="AUDIT">Audit</option>
+          <option value="FINALIZED">Finalized</option>
           <option value="ERROR">Error</option>
 
         </select>
@@ -109,9 +110,9 @@ export const MyNotes = () => {
               </div>
               <div className="flex items-center gap-6">
                 <span className={`px-2.5 py-1 text-[10px] font-bold tracking-widest uppercase border ${
-                  note.status === 'APPROVED' ? 'text-emerald-600 border-emerald-600/30 bg-emerald-50' : 
+                  note.status === 'FINALIZED' ? 'text-emerald-600 border-emerald-600/30 bg-emerald-50' : 
                   note.status === 'ERROR' ? 'text-red-600 border-red-600/30 bg-red-600/5' :
-                  note.status === 'AUDITED' ? 'text-blue-slate border-blue-slate/30 bg-blue-50' :
+                  note.status === 'AUDIT' ? 'text-blue-slate border-blue-slate/30 bg-blue-50' :
                   'text-slate-500 border-slate-300'
                 }`}>
                   {note.status || 'DRAFT'}

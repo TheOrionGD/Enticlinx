@@ -33,7 +33,7 @@ export const DoctorDashboard: React.FC = () => {
   }, [fetchData]);
 
   // Active cases for a doctor are those processed by AI but not yet audited by doctor
-  const activeCases = notes.filter(n => n.status === 'REVIEWED' || n.status === 'PROCESSING');
+  const activeCases = notes.filter(n => n.status === 'AI_PROCESSED' || n.status === 'DOCTOR_REVIEW');
   const recentActivity = notes.slice(0, 5);
 
   return (
@@ -47,13 +47,13 @@ export const DoctorDashboard: React.FC = () => {
           <div className="flex items-center space-x-3">
             <button 
               onClick={fetchData}
-              className="p-3 bg-white border border-slate-200 rounded-2xl text-slate-500 hover:text-primary-600 hover:border-primary-200 transition-all shadow-sm"
+              className="p-3 bg-white border border-slate-200 rounded-2xl text-slate-500 hover:text-indigo-600 hover:border-indigo-200 transition-all shadow-sm"
             >
-              <RefreshCw className={`w-6 h-6 ${isLoading ? 'animate-spin text-primary-600' : ''}`} />
+              <RefreshCw className={`w-6 h-6 ${isLoading ? 'animate-spin text-indigo-600' : ''}`} />
             </button>
             <div className="bg-white border border-slate-200 rounded-2xl px-5 py-3 shadow-sm">
               <span className="text-sm font-bold text-slate-400 uppercase tracking-widest block">Role</span>
-              <span className="text-primary-700 font-bold">Clinical Specialist</span>
+              <span className="text-indigo-700 font-bold">Clinical Specialist</span>
             </div>
           </div>
         </header>
@@ -61,7 +61,7 @@ export const DoctorDashboard: React.FC = () => {
         {/* Stats Grid */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-12">
           {[
-            { label: 'Active Cases', value: activeCases.length, icon: ClipboardList, color: 'bg-amber-50 text-amber-600' },
+            { label: 'Active Queue', value: activeCases.length, icon: ClipboardList, color: 'bg-amber-50 text-amber-600' },
             { label: 'Validated Today', value: stats?.notes_today || 0, icon: BadgeCheck, color: 'bg-emerald-50 text-emerald-600' },
             { label: 'Chat Contexts', value: 14, icon: MessageSquare, color: 'bg-blue-50 text-blue-600' },
             { label: 'Total Patients', value: stats?.patients_handled || 0, icon: Users, color: 'bg-indigo-50 text-indigo-600' },
@@ -87,7 +87,7 @@ export const DoctorDashboard: React.FC = () => {
                   <Search className="w-7 h-7 mr-3 text-slate-400" />
                   Active Cases Awaiting Validation
                 </h2>
-                <Link to="/doctor/notes" className="text-sm font-bold text-primary-600 uppercase tracking-widest hover:text-primary-700">View All</Link>
+                <Link to="/doctor/review-queue" className="text-sm font-bold text-indigo-600 uppercase tracking-widest hover:text-indigo-700">View All</Link>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left">
@@ -104,18 +104,20 @@ export const DoctorDashboard: React.FC = () => {
                         <tr key={caseItem.id} className="hover:bg-slate-50/80 transition-colors group">
                           <td className="px-8 py-6">
                             <div className="flex items-center space-x-4">
-                              <div className="w-12 h-12 bg-primary-50 rounded-xl flex items-center justify-center text-primary-600 font-bold text-lg">
+                              <div className="w-12 h-12 bg-indigo-50 rounded-xl flex items-center justify-center text-indigo-600 font-bold text-lg">
                                 {caseItem.patient_name?.charAt(0) || 'P'}
                               </div>
                               <div>
-                                <p className="font-bold text-slate-900 group-hover:text-primary-600 transition-colors">{caseItem.patient_name || 'Anonymous'}</p>
+                                <p className="font-bold text-slate-900 group-hover:text-indigo-600 transition-colors">{caseItem.patient_name || 'Anonymous'}</p>
                                 <p className="text-xs text-slate-400 font-mono mt-1 uppercase">ID: {caseItem.id.substring(0, 8)} • {caseItem.title}</p>
                               </div>
                             </div>
                           </td>
                           <td className="px-8 py-6">
                             <span className={`px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest ${
-                              caseItem.status === 'REVIEWED' ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-700 animate-pulse'
+                              caseItem.status === 'AI_PROCESSED' ? 'bg-indigo-100 text-indigo-700' : 
+                              caseItem.status === 'DOCTOR_REVIEW' ? 'bg-amber-100 text-amber-700' : 
+                              'bg-slate-100 text-slate-700'
                             }`}>
                               {caseItem.status}
                             </span>
@@ -123,7 +125,7 @@ export const DoctorDashboard: React.FC = () => {
                           <td className="px-8 py-6 text-right">
                             <button 
                               onClick={() => navigate(`/doctor/review/${caseItem.id}`)}
-                              className="px-6 py-2.5 bg-slate-900 text-white rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-primary-600 transition-all shadow-sm active:scale-95"
+                              className="px-6 py-2.5 bg-slate-900 text-white rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-indigo-600 transition-all shadow-sm active:scale-95"
                             >
                               Review & Validate
                             </button>
@@ -166,7 +168,7 @@ export const DoctorDashboard: React.FC = () => {
               <div className="space-y-6">
                 {recentActivity.map((activity, i) => (
                   <div key={i} className="flex items-start space-x-4">
-                    <div className={`mt-1 h-2 w-2 rounded-full flex-shrink-0 ${activity.status === 'AUDITED' ? 'bg-green-500' : 'bg-slate-300'}`} />
+                    <div className={`mt-1 h-2 w-2 rounded-full flex-shrink-0 ${activity.status === 'AUDIT' ? 'bg-green-500' : 'bg-slate-300'}`} />
                     <div>
                       <p className="text-sm font-bold text-slate-800">{activity.title}</p>
                       <p className="text-xs text-slate-400 mt-1">{new Date(activity.created_at).toLocaleDateString()}</p>

@@ -29,10 +29,19 @@ class ConnectionManager:
         self.active_connections: List[WebSocket] = []
         self.user_connections: Dict[str, WebSocket] = {}
         self.role_connections: Dict[str, List[WebSocket]] = {}
-        self._lock = asyncio.Lock()
+        self._lock: Optional[asyncio.Lock] = None
+        self._lock_loop: Optional[asyncio.AbstractEventLoop] = None
+
+    @property
+    def lock(self) -> asyncio.Lock:
+        loop = asyncio.get_event_loop()
+        if self._lock is None or self._lock_loop != loop:
+            self._lock = asyncio.Lock()
+            self._lock_loop = loop
+        return self._lock
 
     async def connect_user(self, websocket: WebSocket, user_id: str, role: str):
-        async with self._lock:
+        async with self.lock:
             self.active_connections.append(websocket)
             self.user_connections[user_id] = websocket
             if role not in self.role_connections:
@@ -41,7 +50,7 @@ class ConnectionManager:
         logger.info("User connected", user_id=user_id, role=role)
 
     async def disconnect_user(self, user_id: str):
-        async with self._lock:
+        async with self.lock:
             ws = self.user_connections.pop(user_id, None)
             if ws:
                 if ws in self.active_connections:
@@ -54,7 +63,7 @@ class ConnectionManager:
         logger.info("User disconnected", user_id=user_id)
 
     async def send_to_user(self, target_user_id: str, message: dict) -> bool:
-        async with self._lock:
+        async with self.lock:
             ws = self.user_connections.get(target_user_id)
         if ws:
             try:
@@ -74,7 +83,7 @@ class ConnectionManager:
             except Exception:
                 disconnected.append(ws)
         for ws in disconnected:
-            async with self._lock:
+            async with self.lock:
                 for role, conns in list(self.role_connections.items()):
                     if ws in conns:
                         conns.remove(ws)
@@ -88,7 +97,7 @@ class ConnectionManager:
 
     async def get_connected_users(self, role: Optional[str] = None) -> List[str]:
         result: List[str] = []
-        async with self._lock:
+        async with self.lock:
             if role:
                 conns = self.role_connections.get(role, [])
                 result = [uid for uid, ws in self.user_connections.items() if ws in conns]

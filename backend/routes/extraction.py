@@ -7,7 +7,8 @@ from fastapi import APIRouter, Body, Depends, HTTPException
 from middleware.auth_middleware import require_permission, require_authenticated
 from core.roles import Role
 from core.response import success_response, error_response
-from models.extraction import ExtractionRequest, WorkflowStatus
+from models.extraction import ExtractionRequest
+from models.workflow import WorkflowStatus
 import services.extraction_service as extraction_service
 from services.note_service import get_note_by_id
 from services.rate_limiter_service import check_rate_limit
@@ -16,6 +17,40 @@ import structlog
 logger = structlog.get_logger()
 
 router = APIRouter(tags=["Extraction"])
+
+
+@router.post("/ai/analyze-note")
+async def analyze_note_endpoint(
+    payload: dict = Body(...),
+    user: dict = Depends(require_authenticated())
+):
+    """
+    Auto-trigger clinical analysis for a note.
+    Payload: { note_id: "...", text: "...", context: "clinical_note" }
+    """
+    note_id = payload.get("note_id")
+    note_text = payload.get("text")
+    
+    if not note_id and not note_text:
+        raise HTTPException(status_code=400, detail="Either note_id or text must be provided")
+    
+    if note_id and not note_text:
+        note = await get_note_by_id(note_id)
+        if not note:
+            raise HTTPException(status_code=404, detail="Note not found")
+        note_text = note.get("content")
+
+    # Map to process_extraction
+    result = await extraction_service.process_extraction(
+        note_id=note_id,
+        note_text=note_text or "",
+        user_id=user.get("email", "system")
+    )
+    
+    if not result.get("success"):
+        raise HTTPException(status_code=500, detail=result.get("error", "Analysis failed"))
+        
+    return success_response(data=result.get("data"), message="Analysis complete")
 
 
 @router.post("")
@@ -196,7 +231,7 @@ async def review_extraction_entity(
 @router.post("/{extraction_id}/transition")
 async def transition_extraction(
     extraction_id: str,
-    transition_data: dict = Body(..., example={"next_status": WorkflowStatus.REVIEWED}),
+    transition_data: dict = Body(..., example={"next_status": WorkflowStatus.AI_PROCESSED}),
     user: dict = Depends(require_authenticated())
 ):
     """

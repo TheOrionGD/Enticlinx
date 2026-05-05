@@ -1,6 +1,7 @@
 """
 Job Service for EntityEase
-Atomic job state management with strict state machine enforcement and execution locks.
+Atomic job state management with strict state machine enforcement,
+execution locks, and enhanced error classification.
 """
 
 import structlog
@@ -11,6 +12,7 @@ from bson import ObjectId
 from database.mongodb import get_async_db
 from models.job import JobInDB, JobStatus
 from services.audit_service import log_audit_event
+from core.error_classification import DatabaseConnectivityError
 
 logger = structlog.get_logger(__name__)
 
@@ -37,12 +39,22 @@ class JobService:
         job_obj = JobInDB(note_id=note_id, user_id=user_id)
         # Synchronize job_id with string version of _id
         job_obj.job_id = str(job_obj.id)
+        job_obj.status = JobStatus.QUEUED
         
         job_data = job_obj.model_dump(by_alias=True)
 
+        logger.info(f"[DB_ACTION] Using collection: {db.jobs.name}", job_id=job_obj.job_id)
         result = await db.jobs.insert_one(job_data)
+        
         if not result.inserted_id:
             raise JobServiceError("Failed to insert job into database")
+
+        # 🔥 CRITICAL FIX: Force read-after-write visibility
+        # This ensures the document is visible to the primary connection before we dispatch the task.
+        await db.jobs.find_one({"_id": result.inserted_id})
+
+        if str(result.inserted_id) != job_obj.job_id:
+            logger.error("CRITICAL: inserted_id mismatch", inserted=str(result.inserted_id), expected=job_obj.job_id)
 
         await log_audit_event(
             "JOB_CREATED",
@@ -50,7 +62,7 @@ class JobService:
             {"job_id": job_obj.job_id, "note_id": note_id}
         )
 
-        logger.info("Job persisted successfully", job_id=job_obj.job_id, note_id=note_id)
+        logger.info("[INSERT SUCCESS] Inserted job", inserted_id=str(result.inserted_id), job_id=job_obj.job_id)
         return job_obj
 
     @staticmethod
@@ -130,14 +142,27 @@ class JobService:
                 existing = await db.jobs.find_one({"job_id": job_id})
                 if existing:
                     current_status = existing.get("status")
-                    logger.warning("Job status conflict", job_id=job_id, expected=from_status, found=current_status)
-                    raise JobServiceError(f"Job status conflict: expected {from_status}, found {current_status}")
+                    logger.warning(
+                        "Job status conflict - cannot transition",
+                        job_id=job_id,
+                        expected=from_status,
+                        found=current_status,
+                        target=to_status
+                    )
+                    raise JobServiceError(
+                        f"Job status conflict: expected {from_status}, found {current_status}"
+                    )
                 else:
                     # CRITICAL: Job missing during state transition
-                    logger.critical("CRITICAL: Job missing during transition", job_id=job_id, target_status=to_status)
+                    logger.critical(
+                        "CRITICAL: Job disappeared during state transition",
+                        job_id=job_id,
+                        target_status=to_status,
+                        expected_from_status=from_status
+                    )
                     raise JobServiceError(f"CRITICAL: Job not found: {job_id}")
 
-            # Log status change
+            # Log status change with full context
             await log_audit_event(
                 f"JOB_{to_status.upper()}",
                 "",  # No email available
@@ -150,7 +175,7 @@ class JobService:
             )
 
             logger.info(
-                "Job status transitioned",
+                "Job status transitioned successfully",
                 job_id=job_id,
                 from_status=from_status,
                 to_status=to_status,
@@ -162,8 +187,15 @@ class JobService:
         except JobServiceError:
             raise
         except Exception as e:
-            logger.error("Job transition failed", error=str(e), job_id=job_id)
-            raise JobServiceError(f"Database error during transition: {str(e)}")
+            error_msg = str(e)
+            logger.error(
+                "Job transition failed - database error",
+                job_id=job_id,
+                from_status=from_status,
+                to_status=to_status,
+                error=error_msg[:100]
+            )
+            raise JobServiceError(f"Database error during transition: {error_msg}")
 
     @staticmethod
     async def mark_as_queued(job_id: str) -> bool:
@@ -266,8 +298,9 @@ class JobService:
         try:
             job_data = await db.jobs.find_one({"job_id": job_id})
             return JobInDB(**job_data) if job_data else None
-        except Exception:
-            return None
+        except Exception as e:
+            logger.exception("Failed to fetch job by ID", job_id=job_id)
+            raise
 
     @staticmethod
     async def get_stuck_jobs(timeout_minutes: int = 30) -> list:
@@ -318,7 +351,9 @@ class JobService:
                     extra_fields={"error_message": "Job timed out and was automatically failed"}
                 )
                 cleaned_count += 1
-            except Exception as e: logger.warning("Silent error suppressed", error=str(e))  # Continue with other jobs
+            except Exception as e:
+                logger.exception("Failed to transition stuck job", job_id=job_id)
+                raise
 
         if cleaned_count > 0:
             logger.warning("Cleaned up stuck jobs", count=cleaned_count)
@@ -332,16 +367,9 @@ async def atomic_transition(
     from_status: str,
     to_status: str,
     extra_fields: dict | None = None,
-) -> dict | None:
+) -> bool:
     """Legacy compatibility wrapper."""
-    try:
-        success = await JobService.atomic_transition(job_id, from_status, to_status, extra_fields)
-        if success:
-            # Return a mock document for compatibility
-            return {"job_id": job_id, "status": to_status}
-        return None
-    except Exception:
-        return None
+    return await JobService.atomic_transition(job_id, from_status, to_status, extra_fields)
 
 
 async def get_job_status(job_id: str) -> dict | None:
@@ -383,8 +411,9 @@ async def derive_note_extraction_status(note_id: str) -> str | None:
             return None
 
         return latest_job.get("status")
-    except Exception:
-        return None
+    except Exception as e:
+        logger.exception("Error deriving note extraction status", note_id=note_id)
+        raise
 
 
 async def check_stuck_jobs():
@@ -461,7 +490,9 @@ async def check_stuck_queued_jobs():
                     JobStatus.FAILED,
                     extra_fields={"error_message": "worker_unavailable: no worker picked up job within timeout"},
                 )
-            except Exception as e: logger.warning("Silent error suppressed", error=str(e))
+            except Exception as e:
+                logger.exception("Failed to transition stuck queued job", job_id=job["job_id"])
+                raise
 
         if stuck_jobs:
             logger.warning("Marked stuck queued jobs as failed", count=len(stuck_jobs))

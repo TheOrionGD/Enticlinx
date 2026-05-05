@@ -1,7 +1,7 @@
 {
-  "name": "react-example",
+  "name": "EntityEase",
   "private": true,
-  "version": "0.0.0",
+  "version": "6.4.7",
   "type": "module",
   "engines": {
     "node": ">=20",

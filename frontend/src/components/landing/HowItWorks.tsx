@@ -5,33 +5,33 @@ import { Button } from '../ui/Button';
 const steps = [
   {
     title: '1. Clinical Ingestion',
-    description: 'Nurses or staff submit raw clinical narratives via the secure input portal.',
+    description: 'Nurses or staff submit raw clinical narratives via secure, session-authorized input portals.',
     icon: '📄',
-    color: 'from-blue-slate to-jet-black'
+    color: 'from-indigo-500 to-purple-600'
   },
   {
-    title: '2. Neural Transformation',
-    description: 'Async processing via HAN & BioBERT to extract medical entities with high confidence.',
+    title: '2. HAN-Based Extraction',
+    description: 'Real-time processing via HAN-based neural models and Groq to extract structured clinical intelligence.',
     icon: '🧠',
-    color: 'from-jet-black to-blue-slate'
+    color: 'from-purple-600 to-indigo-500'
   },
   {
     title: '3. Physician Review',
-    description: 'Doctors validate AI findings and interact with the Reasoning Assistant for clarity.',
+    description: 'Doctors validate structured insights and interact with the AI Reasoning Engine for clarification.',
     icon: '🩺',
-    color: 'from-cool-steel to-cool-steel'
+    color: 'from-indigo-400 to-indigo-600'
   },
   {
     title: '4. Compliance Audit',
-    description: 'Auditors perform final QA on validated records to ensure billing and legal accuracy.',
+    description: 'Auditors perform final QA on validated records ensuring absolute billing and legal precision.',
     icon: '⚖️',
-    color: 'from-blue-slate to-cool-steel'
+    color: 'from-slate-700 to-slate-900'
   },
   {
-    title: '5. Registry Commit',
-    description: 'Finalized data is cryptographically signed and committed to the permanent registry.',
+    title: '5. Finalized Release',
+    description: 'Audit-ready records are committed to the secure clinical registry and synchronized across roles.',
     icon: '✅',
-    color: 'from-success-green to-jet-black'
+    color: 'from-emerald-500 to-teal-600'
   },
 ];
 

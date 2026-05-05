@@ -33,6 +33,7 @@ export interface ExtractionResponse {
   model_version: string;
   requires_review: boolean;
   created_at: string;
+  clinical_intelligence?: any;
 }
 
 export interface Entity {
@@ -73,7 +74,6 @@ export const extractionApi = {
       }
     );
     
-    // Parse standardized response format
     const data = response.data;
     if (data.success && data.data) {
       return {
@@ -83,6 +83,19 @@ export const extractionApi = {
     }
     
     throw new Error(data.error || 'Failed to start extraction');
+  },
+
+  async analyzeNote(noteId: string): Promise<ExtractionResponse> {
+    const response = await apiClient.post<ApiResponse<ExtractionResponse>>('/ai/analyze-note', {
+      note_id: noteId
+    });
+
+    const data = response.data;
+    if (data.success && data.data) {
+      return data.data;
+    }
+
+    throw new Error(data.error || 'AI analysis failed');
   },
 
   /**

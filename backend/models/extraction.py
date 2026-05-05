@@ -1,27 +1,9 @@
 from datetime import datetime, timezone
-from typing import List, Optional, Dict
-from pydantic import BaseModel, Field, ConfigDict
+from typing import List, Literal, Optional, Dict, Any
+from pydantic import BaseModel, Field, ConfigDict, field_validator
 from models.schemas import PyObjectId
 
-class WorkflowStatus:
-    DRAFT = "DRAFT"
-    SUBMITTED = "SUBMITTED"
-    PROCESSING = "PROCESSING"
-    REVIEWED = "REVIEWED"
-    AUDITED = "AUDITED"
-    APPROVED = "APPROVED"
-
-    _HIERARCHY = [DRAFT, SUBMITTED, PROCESSING, REVIEWED, AUDITED, APPROVED]
-
-    @classmethod
-    def get_next(cls, current: str) -> str | None:
-        try:
-            idx = cls._HIERARCHY.index(current)
-            if idx + 1 < len(cls._HIERARCHY):
-                return cls._HIERARCHY[idx + 1]
-        except ValueError:
-            pass
-        return None
+from models.workflow import WorkflowStatus
 
 class EntityItem(BaseModel):
     text: str = Field(..., min_length=1)
@@ -30,6 +12,39 @@ class EntityItem(BaseModel):
     icd11_code: str = Field(..., min_length=1)
     icd_code: str = Field(..., min_length=1)
     icd_confidence: float = Field(..., ge=0.0, le=1.0)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Clinical Intelligence Schema (Advanced Prompt Output)
+# ─────────────────────────────────────────────────────────────────────────────
+
+class ClinicalEntities(BaseModel):
+    symptoms: List[str] = Field(default_factory=list)
+    conditions: List[str] = Field(default_factory=list)
+    medications: List[str] = Field(default_factory=list)
+    procedures: List[str] = Field(default_factory=list)
+    vitals: Dict[str, Any] = Field(default_factory=dict)
+    lab_results: Dict[str, Any] = Field(default_factory=dict)
+
+class ICDMapping(BaseModel):
+    term: str = Field(default="")
+    icd_code: str = Field(default="")
+    description: str = Field(default="")
+    confidence: float = Field(default=0.0)
+
+class RiskAssessment(BaseModel):
+    level: Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"] = Field(default="MEDIUM")
+    reasoning: str = Field(default="")
+
+class ClinicalIntelligenceOutput(BaseModel):
+    summary: str = Field(default="")
+    entities: ClinicalEntities = Field(default_factory=ClinicalEntities)
+    icd_mapping: List[ICDMapping] = Field(default_factory=list)
+    risk_assessment: RiskAssessment = Field(default_factory=RiskAssessment)
+    clinical_flags: List[str] = Field(default_factory=list)
+    recommended_actions: List[str] = Field(default_factory=list)
+    confidence_score: float = Field(default=0.0)
+
 
 class ExtractionInDB(BaseModel):
     id: PyObjectId = Field(default_factory=PyObjectId, alias="_id")
@@ -47,10 +62,12 @@ class ExtractionInDB(BaseModel):
     icd_codes: List[str] = Field(default_factory=list)
     confidence_scores: List[float] = Field(default_factory=list)
     user_corrections: Optional[Dict[str, str]] = None  # code: corrected_code
-    audit_status: str = Field(default=WorkflowStatus.SUBMITTED)  # SUBMITTED, IN_REVIEW, AUDITED, APPROVED
+    audit_status: str = Field(default=WorkflowStatus.AI_PROCESSED)  # AI_PROCESSED, DOCTOR_REVIEW, AUDIT, FINALIZED
     audit_history: List[Dict] = Field(default_factory=list)
     entity_reviews: List[Dict] = Field(default_factory=list)  # [{"index": int, "action": str, "timestamp": datetime}]
     ai_analysis: Optional[str] = None
+    # Rich clinical intelligence output (set when advanced prompt is used)
+    clinical_intelligence: Optional[Dict[str, Any]] = None
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -66,6 +83,7 @@ class ExtractionResponse(BaseModel):
     audit_history: List[Dict]
     entity_reviews: List[Dict] = Field(default_factory=list)
     ai_analysis: Optional[str] = None
+    clinical_intelligence: Optional[Dict[str, Any]] = None
     created_at: datetime
     
     # Dataset collection fields

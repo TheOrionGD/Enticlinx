@@ -73,6 +73,11 @@ os.environ["VITE_DATABASE_NAME"] = "entityease_test"
 
 # Import database layer and settings
 from core.config import settings
+
+# --- CRITICAL: Override settings at the object level to prevent production leakage ---
+settings.NODE_ENV = "test"
+settings.DATABASE_NAME = "entityease_test"
+
 from database.mongodb import db_layer, connect_to_mongo
 from utils.password import hash_password
 
@@ -102,12 +107,19 @@ def mock_mongo_client():
 async def db_cleanup(mock_mongo_client, monkeypatch):
     """Clear and seed database before each test."""
     import database.mongodb as mongodb
-    monkeypatch.setattr(mongodb, 'connect_to_mongo', AsyncMock())
+    async def mock_connect_to_mongo():
+        return None
+    monkeypatch.setattr(mongodb, 'connect_to_mongo', mock_connect_to_mongo)
     monkeypatch.setattr('services.extraction_service.get_client', lambda: None)
     db_layer.client = mock_mongo_client
     db_layer.db = mock_mongo_client[settings.DATABASE_NAME]
     db = db_layer.db
     
+    # --- SAFETY CHECK ---
+    if settings.DATABASE_NAME != "entityease_test":
+        logger.critical("PRODUCTION_GUARD_TRIGGERED: Attempted to clean database with name: " + settings.DATABASE_NAME)
+        raise RuntimeError(f"Safety violation: Cannot clean database {settings.DATABASE_NAME} during tests")
+
     # Clean up collections using the async client
     logger.info("Cleaning up database collections")
     collections = await db.list_collection_names()
@@ -296,14 +308,97 @@ def mock_startup_deps(monkeypatch):
     monkeypatch.setattr(RateLimiterMiddleware, "dispatch", mock_dispatch)
 
 @pytest.fixture
-def mock_auth(monkeypatch):
+def mock_auth(monkeypatch, test_mongodb):
+    """
+    Setup a valid session-based authentication for tests.
+    Uses the hardened get_current_user logic.
+    """
+    user_id = ObjectId("507f1f77bcf86cd799439011")
     user = {
-        "_id": ObjectId("507f1f77bcf86cd799439011"), 
+        "_id": user_id, 
         "role": "doctor", 
         "email": "doctor@example.com", 
+        "name": "Dr. Test",
         "status": "active"
     }
+    
+    # 1. Bypass DB resolution for speed in unit tests if needed, 
+    # but here we set up the dependency override for get_current_user
     from middleware.auth_middleware import get_current_user
     app.dependency_overrides[get_current_user] = lambda: user
+    
     yield user
-    del app.dependency_overrides[get_current_user]
+    
+    if get_current_user in app.dependency_overrides:
+        del app.dependency_overrides[get_current_user]
+
+@pytest.fixture
+def system_auth(test_mongodb):
+    """Setup a system-level authentication for tests."""
+    from core.roles import SYSTEM_ACTOR_AI, Role
+    from middleware.auth_middleware import get_current_user
+    
+    user = {
+        "_id": ObjectId("507f1f77bcf86cd799439012"),
+        "role": Role.DOCTOR, # System actor is effectively a high-privilege actor
+        "email": "system@entityease.com",
+        "username": SYSTEM_ACTOR_AI,
+        "name": "System AI",
+        "status": "active"
+    }
+    
+    app.dependency_overrides[get_current_user] = lambda: user
+    yield user
+    
+    if get_current_user in app.dependency_overrides:
+        del app.dependency_overrides[get_current_user]
+
+@pytest.fixture
+async def session_cookie(async_client, test_mongodb):
+    """
+    Seed a real session in MongoDB and return the cookie name/value.
+    Used for integration tests that don't override dependencies.
+    """
+    from core.session_auth import SESSION_COOKIE_NAME, create_session
+    user_id = "507f1f77bcf86cd799439011"
+    session_id = await create_session(user_id, role="doctor")
+    async_client.cookies.set(SESSION_COOKIE_NAME, session_id)
+    return {SESSION_COOKIE_NAME: session_id}
+
+@pytest.fixture(autouse=True)
+def mock_ai_intelligence(monkeypatch):
+    """Mock the clinical intelligence pipeline with the production schema."""
+    mock_intel = MagicMock()
+    mock_intel.generate_content = AsyncMock(return_value={"text": '{"entities": []}'})
+    mock_intel.chat = MagicMock()
+    mock_intel.chat.completions = MagicMock()
+    mock_intel.chat.completions.create = AsyncMock(return_value=MagicMock(choices=[MagicMock(message=MagicMock(content='{"remedies": [], "protocols": [], "markers": [], "markers": [], "confidence": 0.0}'))]))
+    
+    mock_intel.generate_intelligence = AsyncMock(return_value={
+        "success": True,
+        "data": {
+            "entities": {
+                "diagnoses": ["Type 2 Diabetes"],
+                "symptoms": ["Frequent urination", "Thirst"],
+                "medications": ["Metformin"],
+                "procedures": ["Blood glucose test"],
+                "findings": ["HbA1c 8.5%"],
+                "confidence_scores": {
+                    "diagnoses": 0.98,
+                    "symptoms": 0.95,
+                    "medications": 0.99,
+                    "procedures": 0.90
+                }
+            },
+            "icd11_codes": [
+                {"code": "5A11", "title": "Type 2 diabetes mellitus", "confidence": 0.98}
+            ],
+            "clinical_summary": "Patient exhibits classic diabetic symptoms with elevated HbA1c.",
+            "risk_level": "MODERATE",
+            "recommendations": ["Initiate Metformin", "Refer to endocrinology"]
+        }
+    })
+    # Patch the accessor function instead of a non-existent global variable
+    monkeypatch.setattr("services.groq_service.get_groq_client", AsyncMock(return_value=mock_intel))
+
+

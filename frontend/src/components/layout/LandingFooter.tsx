@@ -18,13 +18,13 @@ const Footer: React.FC = () => {
                   Entity<span className="text-jet-black">Ease</span>
                 </h3>
                 <p className="text-[9px] font-black tracking-[0.4em] uppercase text-text-secondary">
-                  Clinical Intelligence Platform
+                  HAN Extraction Framework
                 </p>
               </div>
             </div>
             <p className="text-xs text-text-secondary font-medium leading-relaxed max-w-md">
-              Enterprise-grade AI for clinical documentation. ICD-11 mapping, async processing, 
-              and medical-grade accuracy built for healthcare scale.
+              A production-grade <strong>HAN-based Clinical Entity Extraction Framework</strong>. 
+              Built for healthcare scale, medical-grade accuracy, and ICD-11 mapping.
             </p>
           </div>
 

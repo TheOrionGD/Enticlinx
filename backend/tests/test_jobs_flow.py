@@ -41,13 +41,19 @@ async def test_job_completion_flow(test_mongodb):
         "_id": ObjectId(),
         "job_id": job_id,
         "note_id": note_id,
-        "status": JobStatus.PENDING,
+        "status": JobStatus.QUEUED,
         "created_at": "2024-01-01T00:00:00Z"
     }
     await test_mongodb.jobs.insert_one(job)
     
+    # Insert note so worker can fetch text
+    await test_mongodb.notes.insert_one({
+        "_id": ObjectId(note_id),
+        "content": note_text
+    })
+    
     # Execute task
-    await execute_extraction_task(job_id, note_id, note_text)
+    await execute_extraction_task(job_id)
     
     # Verify job completed
     updated_job = await test_mongodb.jobs.find_one({"job_id": job_id})
@@ -70,12 +76,18 @@ async def test_job_failure_handling(test_mongodb):
         "_id": ObjectId(),
         "job_id": job_id,
         "note_id": note_id,
-        "status": JobStatus.PENDING
+        "status": JobStatus.QUEUED
     }
     await test_mongodb.jobs.insert_one(job)
     
+    # Insert note so worker can fetch text
+    await test_mongodb.notes.insert_one({
+        "_id": ObjectId(note_id),
+        "content": invalid_note_text
+    })
+    
     # Execute task (should handle gracefully)
-    await execute_extraction_task(job_id, note_id, invalid_note_text)
+    await execute_extraction_task(job_id)
     
     # Verify job status
     updated_job = await test_mongodb.jobs.find_one({"job_id": job_id})

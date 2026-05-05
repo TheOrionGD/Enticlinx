@@ -15,12 +15,11 @@ interface AuthActions {
 export function getRoleRedirectPath(role: UserRole): string {
   const normRole = role?.toLowerCase();
   switch (normRole) {
-    case 'admin': return '/admin';
-    case 'doctor': return '/doctor';
-    case 'nurse': return '/nurse';
-    case 'coder': return '/coder';
-    case 'auditor': return '/auditor';
-    case 'staff': return '/staff';
+    case 'admin': return '/admin/dashboard';
+    case 'doctor': return '/doctor/dashboard';
+    case 'nurse': return '/nurse/dashboard';
+    case 'auditor': return '/auditor/dashboard';
+    case 'coder': return '/doctor/dashboard';
     case 'patient': return '/patient';
     default:
       console.warn('Unknown role for redirect:', role, '- redirecting to login');

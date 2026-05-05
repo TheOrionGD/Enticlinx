@@ -12,7 +12,21 @@
 /**
  * Backend status types for notes, as defined in api.types.ts
  */
-export type NoteStatus = 'DRAFT' | 'PROCESSING' | 'REVIEWED' | 'AUDITED' | 'APPROVED' | 'ERROR' | 'pending' | 'processing' | 'processed' | 'error';
+export type NoteStatus =
+  | 'DRAFT'
+  | 'CREATED'
+  | 'PROCESSING'
+  | 'AI_PROCESSED'
+  | 'REVIEWED'
+  | 'DOCTOR_REVIEW'
+  | 'AUDIT'
+  | 'FINALIZED'
+  | 'APPROVED'
+  | 'ERROR'
+  | 'pending'
+  | 'processing'
+  | 'processed'
+  | 'error';
 
 /**
  * Badge component variant types
@@ -41,9 +55,13 @@ export type NoteStatusString = Extract<NoteStatus, string>;
  */
 export const STATUS_VARIANT_MAP: Readonly<Record<NoteStatus, BadgeStatusVariant>> = {
   DRAFT: 'pending',
+  CREATED: 'pending',
   PROCESSING: 'processing',
-  REVIEWED: 'processed',
-  AUDITED: 'processed',
+  AI_PROCESSED: 'processing',
+  REVIEWED: 'processing',
+  DOCTOR_REVIEW: 'processing',
+  AUDIT: 'processed',
+  FINALIZED: 'success',
   APPROVED: 'success',
   ERROR: 'error',
   // Legacy mappings
@@ -58,9 +76,13 @@ export const STATUS_VARIANT_MAP: Readonly<Record<NoteStatus, BadgeStatusVariant>
  */
 export const STATUS_DISPLAY_LABELS: Readonly<Record<NoteStatus, string>> = {
   DRAFT: 'Draft',
+  CREATED: 'Created',
   PROCESSING: 'Processing',
+  AI_PROCESSED: 'AI Processed',
   REVIEWED: 'Reviewed',
-  AUDITED: 'Audited',
+  DOCTOR_REVIEW: 'Doctor Review',
+  AUDIT: 'Audit',
+  FINALIZED: 'Finalized',
   APPROVED: 'Approved',
   ERROR: 'Error',
   // Legacy labels
@@ -92,7 +114,7 @@ export function isValidNoteStatus(value: unknown): value is NoteStatus {
     return false;
   }
   const validStatuses: readonly NoteStatus[] = [
-    'DRAFT', 'PROCESSING', 'REVIEWED', 'AUDITED', 'APPROVED', 'ERROR',
+    'DRAFT', 'CREATED', 'PROCESSING', 'AI_PROCESSED', 'REVIEWED', 'DOCTOR_REVIEW', 'AUDIT', 'FINALIZED', 'APPROVED', 'ERROR',
     'pending', 'processing', 'processed', 'error'
   ];
   return validStatuses.includes(value as NoteStatus);
@@ -133,12 +155,12 @@ export function isErrorStatus(status: NoteStatus): boolean {
  * Checks if a NoteStatus represents a completed state.
  */
 export function isCompletedStatus(status: NoteStatus): boolean {
-  return status === 'APPROVED' || status === 'processed' || status === 'ERROR' || status === 'error';
+  return status === 'APPROVED' || status === 'FINALIZED' || status === 'AUDIT' || status === 'processed' || status === 'ERROR' || status === 'error';
 }
 
 /**
  * Checks if a NoteStatus represents an in-progress state.
  */
 export function isInProgressStatus(status: NoteStatus): boolean {
-  return ['DRAFT', 'PROCESSING', 'REVIEWED', 'AUDITED', 'pending', 'processing'].includes(status);
+  return ['DRAFT', 'CREATED', 'PROCESSING', 'AI_PROCESSED', 'REVIEWED', 'DOCTOR_REVIEW', 'pending', 'processing'].includes(status);
 }

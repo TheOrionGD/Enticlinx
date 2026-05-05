@@ -1,14 +1,17 @@
 from fastapi import APIRouter, Body, Depends, HTTPException
 from typing import List
+import logging
 from database.mongodb import get_async_db
 from bson import ObjectId
 from datetime import datetime, timezone, timedelta
 
 from core.response import SuccessResponse
-from core.roles import Role
+from core.roles import Role, can_transition
 from middleware.auth_middleware import get_current_user, require_permission
 from models.note import NoteCreateRequest, NoteResponse
-from services.note_service import create_note, get_notes, get_note_by_id, delete_note
+from services.note_service import create_note, get_notes, get_note_by_id, delete_note, lock_note, unlock_note
+from services.extraction_service import trigger_extraction_async
+from routes.ws import manager
 
 router = APIRouter(tags=["Notes"])
 
@@ -19,7 +22,35 @@ async def create_new_note(
     user: dict = Depends(require_permission("notes.submit"))
 ):
     note_data = await create_note(request, str(user["_id"]))
-    return SuccessResponse(data=note_data, message="Note created successfully")
+    
+    # Ensure status is CREATED
+    db = await get_async_db()
+    await db.notes.update_one({"_id": ObjectId(note_data["id"])}, {"$set": {"status": "CREATED"}})
+    note_data["status"] = "CREATED"
+
+    # --- AUTO-TRIGGER AI EXTRACTION ---
+    # Trigger extraction immediately as requested for flawless lifecycle
+    try:
+        await trigger_extraction_async(
+            note_id=note_data["id"],
+            note_text=request.content,
+            user_email=user.get("email", "unknown")
+        )
+    except Exception as e:
+        # Don't fail the note creation if extraction trigger fails, but log it
+        print(f"FAILED TO AUTO-TRIGGER EXTRACTION: {str(e)}")
+
+    # --- BROADCAST TO DOCTORS ---
+    # Notify doctors that a new note is awaiting their queue (after AI)
+    await manager.broadcast({
+        "type": "NOTE_CREATED",
+        "note_id": note_data["id"],
+        "patient_name": request.patient_name,
+        "submitted_by": user.get("name"),
+        "timestamp": datetime.now(timezone.utc).isoformat()
+    }, role_filter="doctor")
+
+    return SuccessResponse(data=note_data, message="Note created and extraction initialized")
 
 
 @router.get("", response_model=SuccessResponse[List[NoteResponse]])
@@ -100,10 +131,13 @@ async def remove_note(id: str, user: dict = Depends(get_current_user)):
     if not success:
         raise HTTPException(status_code=404, detail="Note not found")
     return SuccessResponse(data=success, message="Note deleted")
-@router.post("/{id}/status", response_model=SuccessResponse[NoteResponse])
-async def transition_note_status(id: str, status: str, user: dict = Depends(get_current_user)):
+@router.post("/{id}/transition", response_model=SuccessResponse[NoteResponse])
+async def transition_note(id: str, payload: dict = Body(...), user: dict = Depends(get_current_user)):
     """Transition note through workflow states using strict FSM, Locking, and Forensic Logging."""
-    from models.extraction import WorkflowStatus
+    status = payload.get("status")
+    if not status:
+        raise HTTPException(status_code=400, detail="Status is required")
+    from models.workflow import WorkflowStatus
     from core.roles import can_transition, SYSTEM_ACTOR_AI
     from services.audit_service import log_audit_event
     
@@ -114,7 +148,7 @@ async def transition_note_status(id: str, status: str, user: dict = Depends(get_
         
     user_id = str(user["_id"])
     user_role = user.get("role")
-    current_status = note.get("status", "DRAFT")
+    current_status = note.get("status", "CREATED")
     target_status = status.upper()
     
     is_system = user.get("username") == SYSTEM_ACTOR_AI
@@ -172,14 +206,14 @@ async def transition_note_status(id: str, status: str, user: dict = Depends(get_
         "locked_at": None
     }
     
-    # Reset priority if transitioning back to DRAFT (rejection or recovery)
-    if target_status == "DRAFT":
+    # Reset priority if transitioning back to CREATED (rejection or recovery)
+    if target_status == "CREATED":
         update_fields["review_priority"] = "NORMAL"
         
     await db.notes.update_one({"_id": ObjectId(id)}, {"$set": update_fields})
     
     # 4b. Sync Extraction status for key transitions
-    if target_status in ["AUDITED", "APPROVED", "DRAFT"]:
+    if target_status in ["AUDIT", "FINALIZED", "CREATED"]:
         try:
             # Update the latest extraction for this note
             await db.extractions.update_one(
@@ -194,7 +228,25 @@ async def transition_note_status(id: str, status: str, user: dict = Depends(get_
     
     # 5. Broadcast real-time update
     try:
-        from routes.ws import manager
+        # DOCTOR APPROVES -> AUDIT (Notify Auditor)
+        if target_status == "AUDIT":
+            await manager.broadcast({
+                "type": "NOTE_REVISED",
+                "note_id": id,
+                "message": f"Case {id[:8]} approved by Dr. {user.get('name')} and ready for audit.",
+                "timestamp": datetime.now(timezone.utc).isoformat()
+            }, role_filter="auditor")
+        
+        # AUDITOR FINALIZES -> FINALIZED (Notify Nurse)
+        elif target_status == "FINALIZED":
+            await manager.broadcast({
+                "type": "NOTE_AUDITED",
+                "note_id": id,
+                "message": f"Case {id[:8]} has been finalized and released.",
+                "timestamp": datetime.now(timezone.utc).isoformat()
+            }, role_filter="nurse")
+
+        # Generic update for everyone else watching
         await manager.broadcast({
             "type": "note_status_updated",
             "note_id": id,

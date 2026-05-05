@@ -50,8 +50,8 @@ async def lifespan(app: FastAPI):
     try:
         validate_env()
     except Exception as e:
-        logger.critical("Environment validation failed - STOPPING SYSTEM", error=str(e))
-        raise SystemExit("Environment validation failed")
+        logger.critical("Environment validation failed - SYSTEM DEGRADED", error=str(e))
+        return
 
     # In tests, skip external and heavy startup checks entirely.
     if settings.NODE_ENV == "test":
@@ -65,8 +65,16 @@ async def lifespan(app: FastAPI):
         await mongodb.connect_to_mongo()
         logger.info("MongoDB connection established")
     except Exception as e:
-        logger.critical("MongoDB connection failed - STOPPING SYSTEM", error=str(e))
-        raise SystemExit("MongoDB connection failed")
+        if settings.IS_PRODUCTION:
+            logger.critical("MongoDB connection failed - SYSTEM DEGRADED", error=str(e))
+            return
+        else:
+            logger.warning(
+                "⚠️ MongoDB connection failed - starting in DEGRADED MODE. "
+                "Check Atlas IP whitelist and network connectivity.",
+                error=str(e)[:200],
+                hint="Visit MongoDB Atlas → Network Access → Add your current IP address"
+            )
 
     # 3. Database indexes
     try:
@@ -77,8 +85,11 @@ async def lifespan(app: FastAPI):
         await db_indexes.create_indexes()
         logger.info("Database indexes created")
     except Exception as e:
-        logger.critical("Database initialization failed - STOPPING SYSTEM", error=str(e))
-        raise SystemExit("Database initialization failed")
+        if settings.IS_PRODUCTION:
+            logger.critical("Database initialization failed - SYSTEM DEGRADED", error=str(e))
+            return
+        else:
+            logger.warning("Database initialization skipped - MongoDB unavailable", error=str(e)[:150])
 
     # 4. Redis connection (for rate limiting)
     try:
@@ -89,8 +100,8 @@ async def lifespan(app: FastAPI):
         logger.info("Redis connection verified")
     except Exception as e:
         if settings.IS_PRODUCTION:
-            logger.critical("❌ Redis connection failed - STOPPING SYSTEM", error=str(e))
-            raise SystemExit("Redis connection failed")
+            logger.critical("❌ Redis connection failed - SYSTEM DEGRADED", error=str(e))
+            return
         else:
             logger.warning(
                 "⚠️ Redis unavailable - rate limiting will use in-memory fallback (no Docker needed)",
@@ -104,16 +115,16 @@ async def lifespan(app: FastAPI):
         await ensure_pipeline_initialized()
         logger.info("ML pipeline initialized")
     except Exception as e:
-        logger.critical("ML pipeline initialization failed - STOPPING SYSTEM", error=str(e))
-        raise SystemExit("ML pipeline initialization failed")
+        logger.critical("ML pipeline initialization failed - SYSTEM DEGRADED", error=str(e))
+        return
 
     # 6. ICD Dataset validation
     try:
         from services.icd_service import icd_service
         icd_service.load_codes()
     except Exception as e:
-        logger.critical("ICD service initialization failed - STOPPING SYSTEM", error=str(e))
-        raise SystemExit("ICD service initialization failed")
+        logger.critical("ICD service initialization failed - SYSTEM DEGRADED", error=str(e))
+        return
 
     # 7. Worker queue validation (Celery)
     try:
@@ -128,18 +139,32 @@ async def lifespan(app: FastAPI):
             logger.info("Worker queue (Celery) verified")
     except Exception as e:
         if settings.IS_PRODUCTION:
-            logger.critical("Worker queue validation failed - STOPPING SYSTEM", error=str(e))
-            raise SystemExit("Worker queue validation failed")
+            logger.critical("Worker queue validation failed - SYSTEM DEGRADED", error=str(e))
+            return
         else:
             logger.warning("Worker queue validation failed - continuing in degraded mode (no Docker needed)", error=str(e))
 
-    # 8. Gemini AI service
+    # 8. Groq AI service
     try:
-        from services.gemini_service import ensure_gemini_initialized
-        await ensure_gemini_initialized()
+        from services.groq_service import check_groq_health
+        health = await check_groq_health()
+        if health == "healthy":
+            logger.info("Groq AI service verified")
+        elif settings.IS_PRODUCTION:
+            raise Exception(health)
+        else:
+            logger.warning(
+                "Groq AI service unavailable - continuing in degraded mode",
+                health=health,
+            )
     except Exception as e:
-        logger.critical("❌ Gemini AI service initialization failed - STOPPING SYSTEM", error=str(e))
-        raise SystemExit("Gemini AI service initialization failed")
+        if settings.IS_PRODUCTION:
+            logger.critical("❌ Groq AI service initialization failed - SYSTEM DEGRADED", error=str(e))
+            return
+        logger.warning(
+            "Groq AI service initialization failed - continuing in degraded mode",
+            error=str(e),
+        )
 
     # 9. Code Integrity and Reliability Check
     try:
@@ -148,10 +173,10 @@ async def lifespan(app: FastAPI):
             logger.critical("System integrity scan failed - STOPPING SYSTEM")
             raise SystemExit("System integrity violation detected")
     except Exception as e:
-        if isinstance(e, SystemExit): raise e
+        if isinstance(e, SystemExit): return
         logger.error("Integrity check failed to execute", error=str(e))
         if settings.IS_PRODUCTION:
-            raise SystemExit("Integrity check execution failure in production")
+            return
 
     logger.info("ALL SYSTEMS VALIDATED - EntityEase API READY")
 

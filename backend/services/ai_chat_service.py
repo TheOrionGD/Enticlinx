@@ -89,12 +89,12 @@ class AIChatService:
     async def _ensure_initialized(self):
         """Ensure service dependencies are initialized."""
         if not self._initialized:
-            # Pre-initialize Gemini client
+            # Pre-initialize Groq client
             try:
-                from services.gemini_service import ensure_gemini_initialized
-                await ensure_gemini_initialized()
+                from services.groq_service import get_groq_client_async
+                await get_groq_client_async()
                 self._initialized = True
-                logger.info("AIChatService initialized with Gemini integration")
+                logger.info("AIChatService initialized with Groq integration")
             except Exception as e:
                 logger.error("Failed to initialize AIChatService", error=str(e))
                 raise AIChatServiceError(f"Service initialization failed: {e}")
@@ -284,70 +284,6 @@ Please provide a clinically accurate response considering the above context.
         
         return enhanced_message
     
-    async def _call_gemini_chat(
-        self, 
-        message: str, 
-        user_id: str,
-        context: Optional[Dict[str, Any]]
-    ) -> Dict[str, Any]:
-        """
-        Call Gemini for chat completion.
-        
-        Args:
-            message: User message
-            user_id: User identifier
-            context: Optional context
-            
-        Returns:
-            Dict with reply and model info
-        """
-        try:
-            from services.gemini_service import get_gemini_client_async
-            
-            client = await get_gemini_client_async()
-            
-            if client is None or not client.is_available:
-                raise AIChatServiceError("Gemini service unavailable")
-            
-            # Build prompt with conversation context
-            conversation = self._format_conversation(user_id)
-            
-            # Add context if provided (e.g., clinical note)
-            context_info = ""
-            if context:
-                if "clinical_note" in context:
-                    context_info = f"\n\nClinical Note Context:\n{context['clinical_note'][:2000]}"
-                elif "symptoms" in context:
-                    context_info = f"\n\nPatient Symptoms:\n{context['symptoms']}"
-            
-            prompt = f"""You are a clinical AI assistant. Provide helpful, accurate medical information.
-
-{context_info}
-
-Conversation History:
-{conversation}
-
-Current User Message: {message}
-
-Provide a helpful, professional response:"""
-            
-            # Call Gemini
-            response = await asyncio.wait_for(
-                client.generate_content(prompt),
-                timeout=30.0
-            )
-            
-            return {
-                "reply": response.get("text", "I apologize, but I couldn't generate a response. Please try again."),
-                "model": response.get("model", "gemini")
-            }
-            
-        except asyncio.TimeoutError:
-            logger.warning("Gemini chat timeout", user_id=user_id)
-            raise AIChatServiceError("AI response timed out")
-        except Exception as e:
-            logger.error("Gemini chat error", user_id=user_id, error=str(e))
-            raise AIChatServiceError(f"AI service error: {e}")
     
     async def _get_icd_suggestions(
         self, 
@@ -478,12 +414,12 @@ Provide a helpful, professional response:"""
         self._add_to_history(user_id, "user", message)
         
         try:
-            from services.gemini_service import get_gemini_client_async
+            from services.groq_service import get_groq_client_async
             
-            client = await get_gemini_client_async()
+            client = await get_groq_client_async()
             
             if client is None or not client.is_available:
-                raise AIChatServiceError("Gemini service unavailable")
+                raise AIChatServiceError("Groq service unavailable")
             
             # Build streaming prompt
             conversation = self._format_conversation(user_id)
@@ -531,7 +467,7 @@ Assistant:"""
                     "icd_engine": len(icd_suggestions) > 0
                 },
                 "metadata": {
-                    "model": response.get("model", "gemini"),
+                    "model": "groq",
                     "streaming": on_chunk is not None
                 }
             }

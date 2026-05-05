@@ -10,11 +10,11 @@ class NoteInDB(BaseModel):
     patient_name: Optional[str] = None
     patient_metadata: Optional[dict] = Field(None, description="Age, symptoms, vitals, etc.")
     user_id: str  # MongoDB user._id
-    status: str = "DRAFT"  # WorkflowStatus: DRAFT, SUBMITTED, REVIEWED, AUDITED, APPROVED
-    locked_by: Optional[str] = None  # user_id of the person holding the lock
+    status: str = "CREATED"  # WorkflowStatus: CREATED, AI_PROCESSED, DOCTOR_REVIEW, AUDIT, FINALIZED
+    locked_by: Optional[str] = None
     locked_at: Optional[datetime] = None
-    review_priority: str = "NORMAL"  # LOW_PRIORITY_REVIEW, HIGH_PRIORITY_REVIEW
-    compliance_flags: List[dict] = Field(default_factory=list) # [{"user": str, "issue": str, "timestamp": datetime}]
+    review_priority: str = "NORMAL"
+    compliance_flags: List[dict] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
@@ -28,24 +28,25 @@ class NoteCreateRequest(BaseModel):
 
 class NoteResponse(BaseModel):
     id: str
-    title: str = "Untitled Note"
-    content: str
+    title: Optional[str] = "Untitled Note"
+    content: Optional[str] = None
     patient_name: Optional[str] = None
     patient_metadata: Optional[dict] = None
-    user_id: str
-    created_by: str
+    user_id: Optional[str] = None
+    created_by: Optional[str] = None
     status: Optional[str] = None
     locked_by: Optional[str] = None
     locked_at: Optional[datetime] = None
-    review_priority: str = "NORMAL"
+    review_priority: Optional[str] = "NORMAL"
     entities: list[dict] = Field(default_factory=list)
+    clinical_intelligence: Optional[dict] = None
     confidence: Optional[float] = None
     model_version: Optional[str] = None
     processed_at: Optional[datetime] = None
     latency_ms: Optional[float] = None
     ai_analysis: Optional[str] = None
-    created_at: datetime
-    updated_at: datetime
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
     
     @field_serializer('created_at', 'updated_at', 'processed_at', 'locked_at')
     def serialize_datetime(self, dt: datetime | None) -> str | None:

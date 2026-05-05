@@ -62,7 +62,7 @@ async def doctor_auth(client):
 @pytest.mark.asyncio
 async def test_auth_me(admin_auth):
     """Validate /auth/me returns the logged-in user profile."""
-    r = await admin_auth.get("/auth/me", params={"user_email": ADMIN_USER["email"]})
+    r = await admin_auth.get("/auth/me")
     assert r.status_code == 200
     data = r.json()
     assert data["success"] is True
@@ -77,7 +77,7 @@ async def test_register_user_hierarchy(admin_auth):
         "password": "AuditorPassword123!",
         "role": "AUDITOR"
     }
-    r = await admin_auth.post("/auth/register", params={"user_email": ADMIN_USER["email"]}, json=new_auditor)
+    r = await admin_auth.post("/auth/register", json=new_auditor)
     assert r.status_code in [200, 201], f"Register failed: {r.text}"
     assert r.json()["data"]["role"] == "AUDITOR"
 
@@ -88,14 +88,14 @@ async def test_register_user_hierarchy(admin_auth):
 @pytest.mark.asyncio
 async def test_admin_list_users(admin_auth):
     """Validate admin can list all system users."""
-    r = await admin_auth.get("/admin/users", params={"user_email": ADMIN_USER["email"]})
+    r = await admin_auth.get("/admin/users")
     assert r.status_code == 200
     assert isinstance(r.json()["data"], list)
 
 @pytest.mark.asyncio
 async def test_admin_health_check(admin_auth):
     """Validate admin health check returns detailed system stats."""
-    r = await admin_auth.get("/admin/health", params={"user_email": ADMIN_USER["email"]})
+    r = await admin_auth.get("/admin/health")
     assert r.status_code == 200
     data = r.json()["data"]
     assert "database" in data
@@ -121,17 +121,17 @@ async def test_full_workflow_integration(doctor_auth):
         "content": "Patient presents with severe headache and hypertension for 3 days.",
         "patient_name": "John Doe"
     }
-    r = await doctor_auth.post("/notes", params={"user_email": DOCTOR_USER["email"]}, json=payload)
+    r = await doctor_auth.post("/notes", json=payload)
     assert r.status_code in [200, 201]
     note_id = r.json()["data"]["id"]
     
     # ── Step 2: Trigger AI extraction ──
     payload = {"note_id": note_id}
-    r = await doctor_auth.post("/extraction", params={"user_email": DOCTOR_USER["email"]}, json=payload)
+    r = await doctor_auth.post("/extraction", json=payload)
     assert r.status_code in [200, 201, 202]
     
     # ── Step 3: Verify results retrieval ──
-    r = await doctor_auth.get(f"/extraction/results/{note_id}", params={"user_email": DOCTOR_USER["email"]})
+    r = await doctor_auth.get(f"/extraction/results/{note_id}")
     # If using async jobs, it might be 404 until done, but in integration tests we often mock or wait.
     # Given the existing tests, we assert 200 or 404 (if job-based)
     assert r.status_code in [200, 404] 
@@ -141,11 +141,11 @@ async def test_full_workflow_integration(doctor_auth):
         "note_text": "Patient has hypertension.",
         "note_id": note_id
     }
-    r = await doctor_auth.post("/icd/generate", params={"user_email": DOCTOR_USER["email"]}, json=payload)
+    r = await doctor_auth.post("/icd/generate", json=payload)
     assert r.status_code == 200
     assert "icd_codes" in r.json()["data"]
 
-    sr = await doctor_auth.get("/icd/search", params={"user_email": DOCTOR_USER["email"], "q": "headache"})
+    sr = await doctor_auth.get("/icd/search", params={"q": "headache"})
     assert sr.status_code == 200
 
 
@@ -153,7 +153,7 @@ async def test_full_workflow_integration(doctor_auth):
 async def test_ai_chat_interaction(doctor_auth):
     """Validate conversational AI assistant."""
     payload = {"message": "What is the ICD-11 code for Type 2 Diabetes?"}
-    r = await doctor_auth.post("/chat", params={"user_email": DOCTOR_USER["email"]}, json=payload)
+    r = await doctor_auth.post("/chat", json=payload)
     assert r.status_code == 200
     assert "reply" in r.json()["data"]
 
@@ -164,7 +164,7 @@ async def test_ai_chat_interaction(doctor_auth):
 @pytest.mark.asyncio
 async def test_dashboard_load(admin_auth):
     """Validate role-based dashboard data retrieval."""
-    r = await admin_auth.get("/dashboard/stats", params={"user_email": ADMIN_USER["email"]})
+    r = await admin_auth.get("/dashboard/stats")
     assert r.status_code == 200
     assert r.json()["data"]["role"].upper() == "ADMIN"
 
@@ -187,7 +187,7 @@ async def test_system_constants(admin_auth):
 @pytest.mark.asyncio
 async def test_audit_log_access(admin_auth):
     """Validate access to system audit logs."""
-    r = await admin_auth.get("/audit/logs", params={"user_email": ADMIN_USER["email"]})
+    r = await admin_auth.get("/audit/logs")
     assert r.status_code == 200
     assert "logs" in r.json()["data"]
 
@@ -207,7 +207,7 @@ async def test_system_health_public(async_client):
 @pytest.mark.asyncio
 async def test_logout_and_session_clear(admin_auth):
     """Validate logout invalidates the session."""
-    r = await admin_auth.post("/auth/logout", params={"user_email": ADMIN_USER["email"]})
+    r = await admin_auth.post("/auth/logout")
     assert r.status_code == 200
     
     # Next request should be unauthorized

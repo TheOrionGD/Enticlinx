@@ -25,7 +25,7 @@ def _load_entity_patterns():
         metadata = db.clinical_metadata.find_one({"key": "entity_keyword_patterns"})
         if metadata and "data" in metadata:
             _ENTITY_KEYWORD_PATTERNS = metadata["data"]
-            logger.info(f"Loaded {len(_ENTITY_KEYWORD_PATTERNS)} entity extraction categories from MongoDB")
+            logger.debug(f"Loaded {len(_ENTITY_KEYWORD_PATTERNS)} entity extraction categories from MongoDB")
         else:
             logger.warning("Entity keyword patterns not found in MongoDB. Using empty patterns.")
             _ENTITY_KEYWORD_PATTERNS = {}
@@ -283,16 +283,16 @@ class AIPipeline:
         return await self._extract_entities_biobert(text)
     
     async def _extract_entities_biobert(self, text: str) -> List[Dict[str, Any]]:
-        """BioBERT NER fallback for entity extraction."""
+        """BioBERT NER for entity extraction."""
         try:
-            from services.biobert_service import BioBERTService
-            biobert = BioBERTService()
-            # Use BioBERT for NER (placeholder - implement proper NER)
-            # For now, use rule-based as BioBERT doesn't have NER endpoint
-            return self._rule_based_extraction(text)
+            from services.biobert_service import biobert_service
+            entities = await biobert_service.extract_entities(text)
+            if entities:
+                logger.info(f"BioBERT NER extracted {len(entities)} entities")
+                return entities
         except Exception as e:
             logger.warning(f"BioBERT NER failed: {e}")
-            return self._rule_based_extraction(text)
+        return self._rule_based_extraction(text)
     
     async def _refine_entities_biobert(self, text: str, entities: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         """Step 2: Entity refinement using BioBERT (local)."""
@@ -338,7 +338,7 @@ class AIPipeline:
 
     async def _perform_llm_analysis(self, note_text: str, entities: List[Dict[str, Any]]) -> tuple:
         """
-        Perform LLM analysis with fallback chain: Groq → Gemini → BioBERT
+        Perform LLM analysis using Groq with BioBERT local fallback.
         Returns (analysis_result, model_used)
         """
         # Prepare context for LLM
@@ -369,18 +369,7 @@ Please provide:
         except Exception as e:
             logger.warning(f"Groq analysis failed: {e}")
         
-        # SECONDARY: Fallback to Gemini
-        try:
-            from services.gemini_service import get_gemini_client_async
-            gemini_client = await get_gemini_client_async()
-            
-            if gemini_client and gemini_client.is_available:
-                response = await gemini_client.generate_content(context)
-                return self._parse_llm_response(response.get("text", "")), "Gemini"
-        except Exception as e:
-            logger.warning(f"Gemini analysis failed: {e}")
-        
-        # TERTIARY: Local BioBERT-based reasoning
+        # SECONDARY: Local BioBERT-based reasoning (if Groq fails)
         try:
             clinical_summary = f"Patient presents with {len(entities)} identified clinical entities."
             reasoning = f"Local analysis identified entities: {entities_summary}"

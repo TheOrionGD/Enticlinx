@@ -4,7 +4,7 @@ from core.response import SuccessResponse
 from core.roles import Role
 from middleware.auth_middleware import require_permission
 from models.user import UserCreateRequest
-from models.extraction import WorkflowStatus
+from models.workflow import WorkflowStatus
 from services.user_service import get_all_users, create_user, update_user_role
 from services.audit_service import get_audit_logs
 from database.mongodb import get_async_db
@@ -74,7 +74,7 @@ async def system_health(user: dict = Depends(require_permission("system.manage")
     total_extractions = await db.extractions.count_documents({})
     # Pending reviews are those in SUBMITTED or REVIEWED state
     pending_reviews = await db.extractions.count_documents({
-        "audit_status": {"$in": [WorkflowStatus.SUBMITTED, WorkflowStatus.REVIEWED]}
+        "audit_status": {"$in": [WorkflowStatus.DOCTOR_REVIEW, WorkflowStatus.AI_PROCESSED]}
     })
 
     return SuccessResponse(data={

@@ -21,8 +21,8 @@ export const PatientDashboard: React.FC = () => {
     const fetchPatientData = async () => {
       try {
         const data = await notesApi.getNotes();
-        // Patients only see APPROVED records
-        setNotes(data.filter(n => n.status === 'APPROVED'));
+        // Patients only see finalized records
+        setNotes(data.filter(n => n.status === 'FINALIZED'));
       } catch (error) {
         console.error('Failed to fetch patient data:', error);
       } finally {
