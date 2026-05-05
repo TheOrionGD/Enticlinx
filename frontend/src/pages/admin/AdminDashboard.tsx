@@ -144,182 +144,181 @@ export const AdminDashboard = () => {
   }, [logs, filter, roleFilter]);
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-display font-medium text-text-primary tracking-wide">Admin Dashboard</h1>
-          <p className="text-text-secondary mt-1 font-medium">System status and overview</p>
-        </div>
-        <div className="flex gap-4">
-          <button 
-            onClick={handleRefresh}
-            className="p-2 text-base-500 hover:text-text-primary transition-colors"
-          >
-            <RefreshCw className={isLoadingStats ? "h-5 w-5 animate-spin" : "h-5 w-5"} />
-          </button>
-          <Button onClick={handleExportLogs} variant="outline" size="sm" className="gap-2">
-            <Download className="h-4 w-4" /> Export logs
-          </Button>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="bg-white border border-cool-steel p-6 shadow-sm border-t-2 border-t-blue-slate/30 transition-all hover:shadow-md">
-          <div className="flex items-center gap-4">
-            <div className="h-12 w-12 flex items-center justify-center bg-blue-slate shadow-[0_0_15px_rgba(255,215,0,0.15)] text-cool-steel">
-              <Users className="h-6 w-6" />
-            </div>
-            <div>
-              <p className="text-sm font-bold tracking-widest text-text-secondary uppercase">Total Users</p>
-              {isLoadingStats ? <Skeleton className="h-8 w-16 mt-1" /> : <h3 className="text-2xl font-display font-bold text-text-primary">{metrics.totalUsers}</h3>}
-            </div>
+    <div className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8 bg-slate-50 min-h-screen">
+      <div className="max-w-full">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+          <div>
+            <h1 className="text-2xl md:text-3xl font-display font-bold text-slate-900 tracking-tight">Admin Dashboard</h1>
+            <p className="text-slate-600 mt-1 font-medium">System status and overview</p>
           </div>
-        </div>
-        
-        <div className="bg-white border border-cool-steel p-6 shadow-sm border-t-2 border-t-blue-slate/30 transition-all hover:shadow-md">
-          <div className="flex items-center gap-4">
-            <div className="h-12 w-12 flex items-center justify-center bg-cool-steel shadow-[0_0_15px_rgba(192,192,192,0.15)] text-jet-black">
-              <Activity className="h-6 w-6" />
-            </div>
-            <div>
-              <p className="text-sm font-bold tracking-widest text-text-secondary uppercase">AI Requests</p>
-              {isLoadingStats ? <Skeleton className="h-8 w-16 mt-1" /> : <h3 className="text-2xl font-display font-bold text-text-primary">{metrics.totalAiRequests}</h3>}
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white border border-cool-steel p-6 shadow-sm border-t-2 border-t-blue-slate/30 transition-all hover:shadow-md">
-          <div className="flex items-center gap-4">
-            <div className="h-12 w-12 flex items-center justify-center bg-light-blue border border-blue-slate/20 text-jet-black">
-              <ShieldCheck className="h-6 w-6" />
-            </div>
-            <div>
-              <p className="text-sm font-bold tracking-widest text-text-secondary uppercase">Extractions</p>
-              {isLoadingStats ? <Skeleton className="h-8 w-16 mt-1" /> : <h3 className="text-2xl font-display font-bold text-text-primary">{metrics.totalExtractions}</h3>}
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white border border-cool-steel p-6 shadow-sm border-t-2 border-t-blue-slate/30 transition-all hover:shadow-md">
-          <div className="flex items-center gap-4">
-            <div className="h-12 w-12 flex items-center justify-center bg-cool-steel/10 border border-cool-steel/20 text-text-primary">
-              <Database className="h-6 w-6" />
-            </div>
-            <div>
-              <p className="text-sm font-bold tracking-widest text-text-secondary uppercase">Avg Latency</p>
-              {isLoadingStats ? <Skeleton className="h-8 w-16 mt-1" /> : <h3 className="text-2xl font-display font-bold text-text-primary">{metrics.latency}ms</h3>}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <Card className="overflow-hidden">
-        <div className="flex items-center justify-between border-b border-cool-steel bg-light-cyan/30 p-6">
-          <h3 className="text-xs font-bold tracking-widest text-jet-black uppercase">System Audit Stream</h3>
-          <div className="flex gap-4">
-            <select 
-              value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value)}
-              className="bg-white border border-cool-steel px-3 py-1.5 text-[10px] font-bold tracking-widest text-text-primary focus:outline-none transition-colors uppercase rounded-none"
+          <div className="flex gap-3">
+            <button 
+              onClick={handleRefresh}
+              className="p-2.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors border border-slate-200 rounded-lg"
             >
-              <option value="all">All Roles</option>
-              <option value="clinician">Doctor / Clinician</option>
-              <option value="nurse">Nurse</option>
-              <option value="auditor">Medical Coder</option>
-              <option value="admin">Administrator</option>
-              <option value="patient">Patient</option>
-            </select>
+              <RefreshCw className={isLoadingStats ? "h-5 w-5 animate-spin" : "h-5 w-5"} />
+            </button>
+            <Button onClick={handleExportLogs} variant="outline" size="sm" className="gap-2 border-2">
+              <Download className="h-4 w-4" /> Export
+            </Button>
+          </div>
+        </div>
 
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-secondary" />
-              <input
-                type="text"
-                placeholder="Search logs..."
-                className="bg-white border border-cool-steel pl-10 pr-4 py-1.5 text-[10px] font-bold tracking-widest text-text-primary placeholder:text-cool-steel focus:outline-none focus:border-blue-slate/50 transition-colors rounded-none"
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-              />
+        <div className="grid gap-4 md:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 mb-8">
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 hover:shadow-md transition-all">
+            <div className="flex items-center gap-4">
+              <div className="h-12 w-12 bg-slate-100 rounded-xl flex items-center justify-center border border-slate-200">
+                <Users className="h-6 w-6 text-slate-700" />
+              </div>
+              <div>
+                <p className="text-[10px] font-black tracking-[0.3em] text-slate-400 uppercase mb-1">Total Users</p>
+                {isLoadingStats ? <Skeleton className="h-8 w-16" /> : <h3 className="text-2xl font-display font-bold text-slate-900">{metrics.totalUsers}</h3>}
+              </div>
+            </div>
+          </div>
+          
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 hover:shadow-md transition-all">
+            <div className="flex items-center gap-4">
+              <div className="h-12 w-12 bg-slate-100 rounded-xl flex items-center justify-center border border-slate-200">
+                <Activity className="h-6 w-6 text-slate-700" />
+              </div>
+              <div>
+                <p className="text-[10px] font-black tracking-[0.3em] text-slate-400 uppercase mb-1">AI Requests</p>
+                {isLoadingStats ? <Skeleton className="h-8 w-16" /> : <h3 className="text-2xl font-display font-bold text-slate-900">{metrics.totalAiRequests}</h3>}
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 hover:shadow-md transition-all">
+            <div className="flex items-center gap-4">
+              <div className="h-12 w-12 bg-slate-100 rounded-xl flex items-center justify-center border border-slate-200">
+                <ShieldCheck className="h-6 w-6 text-slate-700" />
+              </div>
+              <div>
+                <p className="text-[10px] font-black tracking-[0.3em] text-slate-400 uppercase mb-1">Extractions</p>
+                {isLoadingStats ? <Skeleton className="h-8 w-16" /> : <h3 className="text-2xl font-display font-bold text-slate-900">{metrics.totalExtractions}</h3>}
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 hover:shadow-md transition-all">
+            <div className="flex items-center gap-4">
+              <div className="h-12 w-12 bg-slate-100 rounded-xl flex items-center justify-center border border-slate-200">
+                <Database className="h-6 w-6 text-slate-700" />
+              </div>
+              <div>
+                <p className="text-[10px] font-black tracking-[0.3em] text-slate-400 uppercase mb-1">Avg Latency</p>
+                {isLoadingStats ? <Skeleton className="h-8 w-16" /> : <h3 className="text-2xl font-display font-bold text-slate-900">{metrics.latency}ms</h3>}
+              </div>
             </div>
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          {isLoadingLogs && logs.length === 0 ? (
-            <div className="p-6 space-y-4">
-              {[...Array(5)].map((_, i) => (
-                <div key={i} className="flex gap-4">
-                  <Skeleton className="h-10 w-32" />
-                  <Skeleton className="h-10 flex-1" />
-                  <Skeleton className="h-10 w-24" />
-                  <Skeleton className="h-10 w-40" />
-                  <Skeleton className="h-10 w-20" />
-                </div>
-              ))}
+        <Card className="overflow-hidden">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 bg-slate-50 p-6">
+            <h3 className="text-[11px] font-black tracking-[0.3em] text-slate-900 uppercase">System Audit Stream</h3>
+            <div className="flex gap-3 flex-col sm:flex-row">
+              <select 
+                value={roleFilter}
+                onChange={(e) => setRoleFilter(e.target.value)}
+                className="bg-slate-50 border border-slate-200 px-4 py-2.5 text-[10px] font-bold text-slate-900 focus:outline-none uppercase tracking-widest rounded-lg"
+              >
+                <option value="all">All Roles</option>
+                <option value="clinician">Doctor / Clinician</option>
+                <option value="nurse">Nurse</option>
+                <option value="auditor">Medical Coder</option>
+                <option value="admin">Administrator</option>
+                <option value="patient">Patient</option>
+              </select>
+
+              <div className="relative">
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Search logs..."
+                  className="bg-slate-50 border border-slate-200 pl-12 pr-4 py-2.5 text-[11px] font-medium text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none transition-colors rounded-lg"
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value)}
+                />
+              </div>
             </div>
-          ) : (
-            <table className="w-full text-left">
-              <thead>
-                <tr className="bg-light-cyan/50 text-base-500 uppercase text-[9px] font-bold tracking-widest border-b border-cool-steel">
-                  <th className="px-6 py-4">Timestamp</th>
-                  <th className="px-6 py-4">User</th>
-                  <th className="px-6 py-4">Role</th>
-                  <th className="px-6 py-4">Action</th>
-                  <th className="px-6 py-4">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-cool-steel">
-                {filteredLogs.map((log) => (
-                  <tr key={log.id} className="hover:bg-cool-steel/20 transition-colors">
-                    <td className="px-6 py-4 text-[10px] text-base-500 font-mono">
-                      {new Date(log.timestamp).toLocaleString()}
-                    </td>
-                    <td className="px-6 py-4 text-sm text-text-primary font-medium">
-                      {log.user}
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className="text-[10px] font-bold text-jet-black uppercase tracking-widest">{log.role}</span>
-                    </td>
-                    <td className="px-6 py-4 text-xs text-text-secondary">
-                      {(log.action || '').replace('_', ' ').toUpperCase()}
-                    </td>
-                    <td className="px-6 py-4">
-                      <Badge variant={(log.status || 'failure') === 'success' ? 'processed' : 'error'}>
-                        {(log.status || 'UNKNOWN').toUpperCase()}
-                      </Badge>
-                    </td>
-                  </tr>
+          </div>
+
+          <div className="overflow-x-auto">
+            {isLoadingLogs && logs.length === 0 ? (
+              <div className="p-6 space-y-4">
+                {[...Array(5)].map((_, i) => (
+                  <div key={i} className="flex gap-4">
+                    <Skeleton className="h-10 w-32" />
+                    <Skeleton className="h-10 flex-1" />
+                    <Skeleton className="h-10 w-24" />
+                    <Skeleton className="h-10 w-40" />
+                    <Skeleton className="h-10 w-20" />
+                  </div>
                 ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-
-        {/* Pagination Controls */}
-        <div className="flex items-center justify-between p-6 bg-light-cyan/30 border-t border-cool-steel">
-          <p className="text-[10px] font-bold tracking-widest text-base-500 uppercase">
-            Showing {logs.length} of {totalLogs} entries
-          </p>
-          <div className="flex gap-2">
-            <button
-              onClick={() => handlePageChange(currentPage - 1)}
-              disabled={currentPage === 0 || isLoadingLogs}
-              className="p-2 border border-cool-steel text-base-500 hover:text-text-primary disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <div className="flex items-center px-4 bg-light-cyan border border-cool-steel text-[10px] font-bold text-text-primary tracking-widest">
-              PAGE {currentPage + 1}
-            </div>
-            <button
-              onClick={() => handlePageChange(currentPage + 1)}
-              disabled={!hasMore || isLoadingLogs}
-              className="p-2 border border-cool-steel text-base-500 hover:text-text-primary disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
+              </div>
+            ) : (
+              <table className="w-full text-left border-collapse">
+                <thead className="bg-slate-50">
+                  <tr className="border-b border-slate-200">
+                    <th className="px-6 py-4 text-[9px] font-bold text-slate-500 uppercase tracking-[0.2em]">Timestamp</th>
+                    <th className="px-6 py-4 text-[9px] font-bold text-slate-500 uppercase tracking-[0.2em]">User</th>
+                    <th className="px-6 py-4 text-[9px] font-bold text-slate-500 uppercase tracking-[0.2em]">Role</th>
+                    <th className="px-6 py-4 text-[9px] font-bold text-slate-500 uppercase tracking-[0.2em]">Action</th>
+                    <th className="px-6 py-4 text-[9px] font-bold text-slate-500 uppercase tracking-[0.2em]">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredLogs.map((log) => (
+                    <tr key={log.id} className="hover:bg-slate-50 transition-colors">
+                      <td className="px-6 py-4 text-[10px] text-slate-500 font-mono">
+                        {new Date(log.timestamp).toLocaleString()}
+                      </td>
+                      <td className="px-6 py-4 text-sm text-slate-900">{log.user}</td>
+                      <td className="px-6 py-4">
+                        <span className="text-[10px] font-bold text-slate-900 uppercase tracking-widest">{log.role}</span>
+                      </td>
+                      <td className="px-6 py-4 text-xs text-slate-600">
+                        {(log.action || '').replace('_', ' ').toUpperCase()}
+                      </td>
+                      <td className="px-6 py-4">
+                        <Badge variant={(log.status || 'failure') === 'success' ? 'processed' : 'error'}>
+                          {(log.status || 'UNKNOWN').toUpperCase()}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </div>
-        </div>
-      </Card>
+
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-6 bg-slate-50 border-t border-slate-200">
+            <p className="text-[10px] font-black tracking-widest text-slate-500 uppercase">
+              Showing {logs.length} of {totalLogs} entries
+            </p>
+            <div className="flex gap-2">
+              <button
+                onClick={() => handlePageChange(currentPage - 1)}
+                disabled={currentPage === 0 || isLoadingLogs}
+                className="p-2 border border-slate-200 text-slate-500 hover:text-slate-900 hover:border-slate-300 disabled:opacity-30 disabled:cursor-not-allowed rounded-lg transition-colors"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <div className="flex items-center px-4 bg-slate-100 border border-slate-200 rounded-lg">
+                <span className="text-[10px] font-bold text-slate-700 tracking-widest">PAGE {currentPage + 1}</span>
+              </div>
+              <button
+                onClick={() => handlePageChange(currentPage + 1)}
+                disabled={!hasMore || isLoadingLogs}
+                className="p-2 border border-slate-200 text-slate-500 hover:text-slate-900 hover:border-slate-300 disabled:opacity-30 disabled:cursor-not-allowed rounded-lg transition-colors"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </Card>
+      </div>
     </div>
   );
 };

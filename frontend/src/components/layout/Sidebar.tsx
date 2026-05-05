@@ -50,13 +50,19 @@ const SIDEBAR_CONFIG: Record<string, MenuItem[]> = {
   ]
 };
 
-export const Sidebar: React.FC<SidebarProps> = ({ onWidthChange }) => {
+interface SidebarProps {
+  onWidthChange?: (width: number) => void;
+  collapsed?: boolean;
+  onCollapseChange?: (collapsed: boolean) => void;
+}
+
+export const Sidebar: React.FC<SidebarProps> = ({ onWidthChange, collapsed, onCollapseChange }) => {
   const { user } = useAuthStore();
   const location = useLocation();
   const navigate = navigateHook();
-  const [isCollapsed, setIsCollapsed] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
 
+  const isCollapsed = collapsed ?? false;
   const roleKey = user?.role?.toLowerCase() ?? '';
   const filteredItems = SIDEBAR_CONFIG[roleKey] ?? [];
   const activeCollapsed = isCollapsed && !isHovered;
@@ -68,11 +74,18 @@ export const Sidebar: React.FC<SidebarProps> = ({ onWidthChange }) => {
     }
   }, [sidebarWidth, onWidthChange]);
 
+  const handleCollapseToggle = () => {
+    const newCollapsed = !isCollapsed;
+    if (onCollapseChange) {
+      onCollapseChange(newCollapsed);
+    }
+  };
+
   return (
     <aside 
       className={cn(
-        "fixed left-0 top-0 h-full bg-[#0b0f19] text-slate-400 transition-all duration-500 ease-[cubic-bezier(0.4,0,0.2,1)] z-50 flex flex-col border-r border-white/5 shadow-[20px_0_50px_-20px_rgba(0,0,0,0.5)]",
-        activeCollapsed ? "w-20" : "w-64"
+        "fixed left-0 top-0 h-full bg-[#0b0f19] text-slate-400 transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] z-50 flex flex-col border-r border-white/5 shadow-[20px_0_50px_-20px_rgba(0,0,0,0.5)]",
+        activeCollapsed ? "w-16" : "w-60"
       )}
       onMouseEnter={() => isCollapsed && setIsHovered(true)}
       onMouseLeave={() => isCollapsed && setIsHovered(false)}
@@ -99,7 +112,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onWidthChange }) => {
 
       {/* Toggle Button - Minimalist Design */}
       <button 
-        onClick={() => setIsCollapsed(!isCollapsed)}
+        onClick={() => { if (onCollapseChange) onCollapseChange(!isCollapsed); }}
         className="absolute -right-3 top-24 w-6 h-6 bg-[#0b0f19] border border-white/10 rounded-full flex items-center justify-center text-slate-400 hover:text-white hover:border-indigo-500/50 transition-all duration-300 shadow-xl z-10"
       >
         {isCollapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}

@@ -60,36 +60,13 @@ async def lifespan(app: FastAPI):
         logger.info("Shutting down EntityEase API")
         return
 
-    # 2. MongoDB connection
-    try:
-        await mongodb.connect_to_mongo()
-        logger.info("MongoDB connection established")
-    except Exception as e:
-        if settings.IS_PRODUCTION:
-            logger.critical("MongoDB connection failed - SYSTEM DEGRADED", error=str(e))
-            return
-        else:
-            logger.warning(
-                "⚠️ MongoDB connection failed - starting in DEGRADED MODE. "
-                "Check Atlas IP whitelist and network connectivity.",
-                error=str(e)[:200],
-                hint="Visit MongoDB Atlas → Network Access → Add your current IP address"
-            )
+    # 2. MongoDB connection is deferred until the first CRUD action.
+    #    This avoids eager startup connection attempts and prevents MongoDB
+    #    timeout handling during application bootstrap.
+    logger.info("MongoDB connection deferred until first database request")
 
-    # 3. Database indexes
-    try:
-        from database.validate_collections import validate_and_seed_collections
-        await validate_and_seed_collections()
-        logger.info("Database collections validated")
-
-        await db_indexes.create_indexes()
-        logger.info("Database indexes created")
-    except Exception as e:
-        if settings.IS_PRODUCTION:
-            logger.critical("Database initialization failed - SYSTEM DEGRADED", error=str(e))
-            return
-        else:
-            logger.warning("Database initialization skipped - MongoDB unavailable", error=str(e)[:150])
+    # 3. Database initialization and index creation are deferred until the first
+    #    actual database operation is executed via get_async_db().
 
     # 4. Redis connection (for rate limiting)
     try:

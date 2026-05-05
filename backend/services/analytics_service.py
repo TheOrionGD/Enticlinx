@@ -51,6 +51,40 @@ async def _get_admin_analytics(db, start_date, end_date, days: int) -> Dict[str,
     rejection_rate = await db.extractions.count_documents({"audit_status": "rejected"})
     total_extractions = await db.extractions.count_documents({})
     
+    # Extraction entities by category (daily)
+    entities_pipeline = [
+        {"$match": {"created_at": {"$gte": start_date, "$lt": end_date}}},
+        {"$unwind": "$entities"},
+        {"$group": {
+            "_id": {
+                "date": {"$dateToString": {"format": "%Y-%m-%d", "date": "$created_at"}},
+                "type": "$entities.type"
+            },
+            "count": {"$sum": 1}
+        }},
+        {"$sort": {"_id.date": 1, "_id.type": 1}}
+    ]
+    entities_raw = await db.extractions.aggregate(entities_pipeline).to_list(length=None)
+    
+    # Group by date, then by type
+    entities_by_date = {}
+    for item in entities_raw:
+        date = item["_id"]["date"]
+        etype = item["_id"]["type"].lower()
+        count = item["count"]
+        if date not in entities_by_date:
+            entities_by_date[date] = {}
+        entities_by_date[date][etype] = count
+    
+    # Convert to list with consistent keys
+    entity_types = ["problems", "medications", "anatomy"]  # based on chart
+    extraction_entities_trend = []
+    for date in sorted(entities_by_date.keys()):
+        day_data = {"name": date.split("-")[2]}  # day of month
+        for etype in entity_types:
+            day_data[etype] = entities_by_date[date].get(etype, 0)
+        extraction_entities_trend.append(day_data)
+
     # Top clinicians (last 30 days)
     clinician_pipeline = [
         {"$match": {"created_at": {"$gte": start_date, "$lt": end_date}}},
@@ -71,14 +105,13 @@ async def _get_admin_analytics(db, start_date, end_date, days: int) -> Dict[str,
     return {
         "notes_per_day": notes_per_day,
         "api_usage": api_usage,
+        "extraction_entities_trend": extraction_entities_trend,
         "total_users": total_users,
         "total_extractions": total_extractions,
         "rejection_rate": rejection_rate,
         "avg_daily_notes": sum(d["count"] for d in notes_per_day) / len(notes_per_day) if notes_per_day else 0,
         "top_clinicians": top_clinicians
     }
-
-async def _get_auditor_analytics(db, base_match: Dict, user_id: str = None) -> Dict[str, Any]:
     pipeline = [
         {"$match": {**base_match, "audit_status": {"$ne": "pending"}}},
         {"$group": {

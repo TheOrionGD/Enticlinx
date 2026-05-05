@@ -702,8 +702,10 @@ async def get_extraction_by_job_id(job_id: str) -> dict | None:
     """
     db = await get_async_db()
     
-    # First find the job
-    job = await db.jobs.find_one({"job_id": job_id})
+    from services.job_service import JobService
+
+    # First find the job by either job_id or ObjectId string
+    job = await db.jobs.find_one(JobService._build_job_lookup_query(job_id))
     if not job:
         return None
     
@@ -794,12 +796,30 @@ async def trigger_extraction_async(
     try:
         from pymongo import ReadPreference
         db = await get_async_db()
-        primary_coll = db.jobs.with_options(read_preference="primary") # type: ignore
+        primary_coll = db.jobs.with_options(read_preference=ReadPreference.PRIMARY) # type: ignore
         
-        existing = await primary_coll.find_one({"_id": ObjectId(job_id)})
+        existing = None
+        if ObjectId.is_valid(job_id):
+            existing = await primary_coll.find_one({"_id": ObjectId(job_id)})
         if not existing:
             existing = await primary_coll.find_one({"job_id": job_id})
-            
+
+        if not existing:
+            # Wait briefly for primary visibility before dispatching
+            for attempt in range(6):
+                await asyncio.sleep(0.5)
+                if ObjectId.is_valid(job_id):
+                    existing = await primary_coll.find_one({"_id": ObjectId(job_id)})
+                if not existing:
+                    existing = await primary_coll.find_one({"job_id": job_id})
+                if existing:
+                    logger.info(
+                        "DISPATCH_GUARD_RECOVERY: Job became visible on primary",
+                        job_id=job_id,
+                        attempt=attempt + 1
+                    )
+                    break
+
         if not existing:
             logger.warning("DISPATCH_GUARD_MISS: Job not immediately visible on primary, proceeding anyway", job_id=job_id)
         else:
@@ -812,12 +832,11 @@ async def trigger_extraction_async(
         from worker.tasks import extract_entities_task  # type: ignore
         logger.info(f"[DISPATCH] Enqueueing extraction task for job_id={job_id}", job_id=job_id)
         
-        # DISPATCH Task ONLY After Confirmation
-        # Add Dispatch Delay: countdown=1 to allow MongoDB replica propagation
-        extract_entities_task.apply_async(
-            args=[job_id],
-            countdown=1
-        )
+        try:
+            extract_entities_task.delay(job_id)
+        except TypeError:
+            logger.warning("Task delay signature not supported, falling back to apply_async", job_id=job_id)
+            extract_entities_task.apply_async(args=[job_id], countdown=3)
         
         logger.info(f"[DISPATCH_SUCCESS] job_id={job_id} task queued for worker", job_id=job_id)
     except Exception as e:

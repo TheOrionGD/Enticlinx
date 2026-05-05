@@ -210,7 +210,7 @@ const HealthPanel = () => {
       const data = await usersApi.getSystemHealth();
       setHealth(data);
     } catch {
-      // silently fail for now
+      setHealth(null);
     } finally {
       setLoading(false);
     }
@@ -229,24 +229,24 @@ const HealthPanel = () => {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h3 className="text-[11px] font-bold tracking-[0.2em] text-text-primary uppercase">System Services</h3>
-        <button onClick={fetchHealth} className="flex items-center gap-2 text-[10px] font-bold text-base-600 hover:text-text-primary uppercase tracking-widest transition-colors">
+        <h3 className="text-[11px] font-bold tracking-[0.2em] text-slate-900 uppercase">System Services</h3>
+        <button onClick={fetchHealth} className="flex items-center gap-2 text-[10px] font-bold text-slate-500 hover:text-slate-900 uppercase tracking-widest transition-colors">
           <RefreshCw className="h-3.5 w-3.5" />
           Refresh
         </button>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
         {services.map(({ label, status, icon: Icon }) => (
           <div key={label} className={cn(
-            'border-2 p-6 rounded-none flex items-center gap-6 shadow-sm transition-all',
-            status === 'healthy' ? 'bg-light-blue/10 border-blue-slate/30' : 'bg-red-50 border-red-200'
+            'border-2 p-6 rounded-xl flex items-center gap-6 shadow-sm transition-all',
+            status === 'healthy' ? 'bg-blue-50 border-blue-slate' : 'bg-red-50 border-red-200'
           )}>
-            <div className={cn('flex h-12 w-12 items-center justify-center rounded-none border-2', status === 'healthy' ? 'border-blue-slate text-jet-black bg-white' : 'border-red-300 text-red-600 bg-white')}>
+            <div className={cn('flex h-12 w-12 items-center justify-center rounded-xl border-2', status === 'healthy' ? 'border-blue-slate bg-white text-jet-black' : 'border-red-200 text-red-600 bg-white')}>
               <Icon className="h-6 w-6" />
             </div>
             <div>
-              <p className="text-[10px] font-black text-cool-steel uppercase tracking-[0.3em] mb-1">{label}</p>
-              <p className={cn('text-sm font-black uppercase tracking-widest', status === 'healthy' ? 'text-text-primary' : 'text-red-700')}>
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em] mb-1">{label}</p>
+              <p className={cn('text-sm font-black uppercase tracking-widest', status === 'healthy' ? 'text-slate-900' : 'text-red-700')}>
                 {status.toUpperCase()}
               </p>
             </div>
@@ -254,16 +254,16 @@ const HealthPanel = () => {
         ))}
       </div>
       {health && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mt-8">
-          {[
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mt-8">
+          {[ 
             { label: 'Platform Nodes', value: health.total_users },
             { label: 'Intelligence Records', value: health.total_notes },
             { label: 'ML Extractions', value: health.total_extractions },
             { label: 'Quality Reviews', value: health.pending_reviews },
           ].map(({ label, value }) => (
-            <div key={label} className="bg-white border border-cool-steel p-6 rounded-none shadow-sm hover:border-blue-slate transition-all group">
-              <p className="text-[9px] font-black tracking-[0.3em] text-cool-steel uppercase group-hover:text-jet-black transition-colors">{label}</p>
-              <p className="text-3xl font-display font-black text-text-primary mt-3 tracking-tighter">{value}</p>
+            <div key={label} className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm hover:border-slate-300 hover:shadow-md transition-all group">
+              <p className="text-[9px] font-black tracking-[0.3em] text-slate-400 uppercase group-hover:text-slate-600 transition-colors">{label}</p>
+              <p className="text-2xl md:text-3xl font-display font-black text-slate-900 mt-3 tracking-tighter">{value}</p>
             </div>
           ))}
         </div>
@@ -303,24 +303,24 @@ const LogsPanel = ({ roleOptions }: { roleOptions: string[] }) => {
     <div className="space-y-4">
       <div className="flex items-center gap-4 flex-wrap">
         <div className="relative flex-1 min-w-52">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-cool-steel" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
           <input
             type="text"
             placeholder="Filter by user or action..."
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            className="w-full bg-light-cyan border border-cool-steel pl-9 pr-4 py-2.5 text-[11px] font-medium text-text-primary placeholder:text-cool-steel focus:border-blue-slate/50 focus:outline-none transition-all uppercase tracking-wider"
+            className="w-full bg-slate-50 border border-slate-200 pl-9 pr-4 py-2.5 text-[11px] font-medium text-slate-900 placeholder:text-slate-400 focus:border-blue-slate focus:outline-none transition-all uppercase tracking-wider rounded-lg"
           />
         </div>
         <select
           value={roleFilter}
           onChange={(e) => setRoleFilter(e.target.value)}
-          className="bg-light-cyan border border-cool-steel px-4 py-2.5 text-[10px] font-bold text-text-primary focus:outline-none uppercase tracking-widest"
+          className="bg-slate-50 border border-slate-200 px-4 py-2.5 text-[10px] font-bold text-slate-900 focus:outline-none uppercase tracking-widest rounded-lg"
         >
           <option value="all">All Roles</option>
           {roleOptions.map(r => <option key={r} value={r}>{r}</option>)}
         </select>
-        <button onClick={fetchLogs} className="flex items-center gap-2 border border-cool-steel bg-white px-4 py-2.5 text-[10px] font-bold text-base-600 hover:text-text-primary transition-colors uppercase tracking-widest">
+        <button onClick={fetchLogs} className="flex items-center gap-2 border border-slate-200 bg-slate-50 px-4 py-2.5 text-[10px] font-bold text-slate-700 hover:text-slate-900 hover:border-slate-300 transition-colors uppercase tracking-widest rounded-lg">
           <RefreshCw className="h-3.5 w-3.5" />
           Refresh
         </button>
@@ -330,26 +330,26 @@ const LogsPanel = ({ roleOptions }: { roleOptions: string[] }) => {
       ) : filtered.length === 0 ? (
         <EmptyState icon={Database} title="No Logs Found" description="No audit entries match the current filters." />
       ) : (
-        <div className="overflow-x-auto border border-cool-steel rounded-panel">
+        <div className="overflow-x-auto border border-slate-200 rounded-xl">
           <table className="w-full text-left">
-            <thead className="bg-white/50">
+            <thead className="bg-slate-50">
               <tr>
                 {['Timestamp', 'User', 'Action', 'Details'].map(h => (
-                  <th key={h} className="px-6 py-4 text-[9px] font-bold text-cool-steel uppercase tracking-[0.2em]">{h}</th>
+                  <th key={h} className="px-6 py-4 text-[9px] font-bold text-slate-500 uppercase tracking-[0.2em]">{h}</th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-cool-steel">
+            <tbody className="divide-y divide-slate-100">
               {filtered.map((log, i) => (
-                <tr key={log.id || i} className="hover:bg-white/30 transition-colors">
-                  <td className="px-6 py-4 text-[10px] font-bold text-cool-steel tracking-wider whitespace-nowrap">
+                <tr key={log.id || i} className="hover:bg-slate-50 transition-colors">
+                  <td className="px-6 py-4 text-[10px] font-bold text-slate-500 tracking-wider whitespace-nowrap">
                     {log.timestamp ? new Date(log.timestamp).toLocaleString().toUpperCase() : '—'}
                   </td>
-                  <td className="px-6 py-4 text-[11px] font-bold text-text-primary">{log.user || '—'}</td>
+                  <td className="px-6 py-4 text-[11px] font-bold text-slate-900">{log.user || '—'}</td>
                   <td className="px-6 py-4 text-[10px] font-medium text-blue-slate uppercase tracking-wide">
                     {(log.action || '').replace(/_/g, ' ')}
                   </td>
-                  <td className="px-6 py-4 text-[10px] text-text-secondary truncate max-w-xs">
+                  <td className="px-6 py-4 text-[10px] text-slate-500 truncate max-w-xs">
                     {log.details ? JSON.stringify(log.details) : '—'}
                   </td>
                 </tr>
@@ -418,7 +418,7 @@ export const AdminDashboardView = ({ stats }: AdminDashboardViewProps) => {
 
   const kpiCards = [
     { label: 'Total Users', value: analytics?.total_users ?? stats?.total_users ?? 0, icon: Users, color: 'text-blue-slate' },
-    { label: 'Total Notes', value: stats?.total_notes ?? 0, icon: FileText, color: 'text-jet-black' },
+    { label: 'Total Notes', value: stats?.total_notes ?? 0, icon: FileText, color: 'text-slate-900' },
     { label: 'AI Requests', value: analytics?.total_extractions ?? stats?.total_ai_requests ?? 0, icon: Activity, color: 'text-clinical-amber' },
   ];
 
@@ -430,154 +430,161 @@ export const AdminDashboardView = ({ stats }: AdminDashboardViewProps) => {
   ];
 
   if (loading) {
-    return <div className="flex items-center justify-center p-12"><Spinner /></div>;
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+        <div className="h-12 w-12 border-4 border-blue-slate border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    );
   }
 
   return (
-    <div className="space-y-8">
-      {/* KPI Cards */}
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-        {kpiCards.map((card, idx) => (
-          <motion.div
-            key={card.label}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: idx * 0.08 }}
-            className="bg-white border-2 border-cool-steel p-8 rounded-none shadow-sm hover:border-blue-slate transition-all group"
-          >
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-[10px] font-black tracking-[0.4em] text-cool-steel uppercase mb-4 opacity-70">{card.label}</p>
-                <p className="text-5xl font-display font-black text-text-primary tracking-tighter">{card.value.toLocaleString()}</p>
-              </div>
-              <div className={cn('p-3 bg-light-cyan border-2 border-cool-steel rounded-none transition-all group-hover:bg-light-blue/20 group-hover:border-blue-slate', card.color.replace('text-clinical-', 'text-gold-'))}>
-                <card.icon className="h-6 w-6" />
-              </div>
-            </div>
-          </motion.div>
-        ))}
+    <div className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8 bg-slate-50 min-h-screen">
+      <div className="max-w-full">
+        <div className="space-y-6">
+           {/* KPI Cards */}
+           <div className="grid gap-4 md:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+            {kpiCards.map((card, idx) => (
+              <motion.div
+                key={card.label}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: idx * 0.08 }}
+                className="bg-white rounded-2xl shadow-sm border p-6 hover:shadow-md transition-all"
+              >
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-[10px] font-black tracking-[0.4em] text-slate-400 uppercase mb-4">{card.label}</p>
+                    <p className="text-3xl md:text-4xl font-display font-black text-slate-900 tracking-tighter">{card.value.toLocaleString()}</p>
+                  </div>
+                  <div className={cn('p-3 bg-slate-50 border border-slate-200 rounded-xl transition-all hover:bg-slate-100 hover:border-slate-300', card.color.replace('text-clinical-', 'text-gold-'))}>
+                    <card.icon className="h-5 w-5" />
+                  </div>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+
+          {/* Tabs */}
+          <div className="flex border-b border-slate-200 gap-6 overflow-x-auto">
+            {tabs.map(tab => (
+              <button
+                key={tab.key}
+                onClick={() => setActiveTab(tab.key)}
+                className={cn(
+                  'pb-4 text-[10px] font-black tracking-[0.3em] uppercase transition-all border-b-2 -mb-px whitespace-nowrap',
+                  activeTab === tab.key
+                    ? 'border-blue-slate text-slate-900'
+                    : 'border-transparent text-slate-400 hover:text-slate-600 hover:border-slate-300'
+                )}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <AnimatePresence mode="wait">
+            {/* Overview Tab */}
+            {activeTab === 'overview' && (
+              <motion.div
+                key="overview"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                className="space-y-6"
+              >
+                {analytics ? (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <Chart data={analytics.notes_per_day || []} title="Notes Per Day" color="#4B8E85" type="area" />
+                    <Chart data={analytics.api_usage || []} title="API Usage (AI Extractions)" color="#8E704B" type="bar" />
+                  </div>
+                ) : (
+                  <EmptyState icon={Activity} title="No Analytics Data" description="Analytics will appear as data is collected." />
+                )}
+              </motion.div>
+            )}
+
+            {/* Users Tab */}
+            {activeTab === 'users' && (
+              <motion.div
+                key="users"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                className="space-y-4"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                  <div className="relative flex-1">
+                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                    <input
+                      type="text"
+                      placeholder="Search users..."
+                      value={userSearch}
+                      onChange={(e) => setUserSearch(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 pl-12 pr-4 py-3 text-[11px] font-medium text-slate-900 placeholder:text-slate-400 focus:border-blue-slate focus:outline-none transition-all rounded-lg"
+                    />
+                  </div>
+                  <Button onClick={() => setShowAddModal(true)} size="sm" className="whitespace-nowrap">
+                    <Plus className="h-3.5 w-3.5 mr-2" />
+                    Add User
+                  </Button>
+                </div>
+                {usersLoading ? (
+                  <div className="flex items-center justify-center p-12"><Spinner /></div>
+                ) : filteredUsers.length === 0 ? (
+                  <EmptyState icon={Users} title="No Users Found" description="Add your first user or adjust the search filter." />
+                ) : (
+                  <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table className="w-full text-left">
+                      <thead className="bg-slate-50">
+                        <tr>
+                          {['Email', 'Name', 'Role', 'Created', 'Actions'].map(h => (
+                            <th key={h} className="px-6 py-4 text-[9px] font-bold text-slate-500 uppercase tracking-[0.2em]">{h}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {filteredUsers.map(user => (
+                          <UserRow
+                            key={user.email}
+                            user={user}
+                            onDelete={handleDeleteUser}
+                            onRoleChange={handleRoleChange}
+                            roleOptions={roleOptions}
+                          />
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </motion.div>
+            )}
+
+            {/* Logs Tab */}
+            {activeTab === 'logs' && (
+              <motion.div key="logs" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+                <LogsPanel roleOptions={roleOptions} />
+              </motion.div>
+            )}
+
+            {/* Health Tab */}
+            {activeTab === 'health' && (
+              <motion.div key="health" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+                <HealthPanel />
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Add User Modal */}
+          <AnimatePresence>
+            {showAddModal && (
+              <AddUserModal onClose={() => setShowAddModal(false)} onAdd={handleAddUser} roleOptions={roleOptions} />
+            )}
+          </AnimatePresence>
+        </div>
+
+        {/* Quick Chat */}
+        <QuickChatContainer />
       </div>
-
-      {/* Tabs */}
-      <div className="flex border-b-2 border-cool-steel gap-10">
-        {tabs.map(tab => (
-          <button
-            key={tab.key}
-            onClick={() => setActiveTab(tab.key)}
-            className={cn(
-              'pb-5 text-[10px] font-black tracking-[0.3em] uppercase transition-all border-b-4 -mb-[2px]',
-              activeTab === tab.key
-                ? 'border-blue-slate text-text-primary'
-                : 'border-transparent text-cool-steel hover:text-text-primary hover:border-cool-steel'
-            )}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      <AnimatePresence mode="wait">
-        {/* Overview Tab */}
-        {activeTab === 'overview' && (
-          <motion.div
-            key="overview"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            className="space-y-6"
-          >
-            {analytics ? (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <Chart data={analytics.notes_per_day || []} title="Notes Per Day" color="#4B8E85" type="area" />
-                <Chart data={analytics.api_usage || []} title="API Usage (AI Extractions)" color="#8E704B" type="bar" />
-              </div>
-            ) : (
-              <EmptyState icon={Activity} title="No Analytics Data" description="Analytics will appear as data is collected." />
-            )}
-          </motion.div>
-        )}
-
-        {/* Users Tab */}
-        {activeTab === 'users' && (
-          <motion.div
-            key="users"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            className="space-y-4"
-          >
-            <div className="flex items-center gap-4">
-              <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-cool-steel" />
-                <input
-                  type="text"
-                  placeholder="Search users..."
-                  value={userSearch}
-                  onChange={(e) => setUserSearch(e.target.value)}
-                  className="w-full bg-light-cyan border border-cool-steel pl-9 pr-4 py-2.5 text-[11px] font-medium text-text-primary placeholder:text-cool-steel focus:border-blue-slate/50 focus:outline-none transition-all"
-                />
-              </div>
-              <Button onClick={() => setShowAddModal(true)} size="sm">
-                <Plus className="h-3.5 w-3.5 mr-2" />
-                Add User
-              </Button>
-            </div>
-            {usersLoading ? (
-              <div className="flex items-center justify-center p-12"><Spinner /></div>
-            ) : filteredUsers.length === 0 ? (
-              <EmptyState icon={Users} title="No Users Found" description="Add your first user or adjust the search filter." />
-            ) : (
-              <div className="overflow-x-auto border border-cool-steel rounded-panel">
-                <table className="w-full text-left">
-                  <thead className="bg-white/50">
-                    <tr>
-                      {['Email', 'Name', 'Role', 'Created', 'Actions'].map(h => (
-                        <th key={h} className="px-6 py-4 text-[9px] font-bold text-cool-steel uppercase tracking-[0.2em]">{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredUsers.map(user => (
-                      <UserRow
-                        key={user.email}
-                        user={user}
-                        onDelete={handleDeleteUser}
-                        onRoleChange={handleRoleChange}
-                        roleOptions={roleOptions}
-                      />
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </motion.div>
-        )}
-
-        {/* Logs Tab */}
-        {activeTab === 'logs' && (
-          <motion.div key="logs" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-            <LogsPanel roleOptions={roleOptions} />
-          </motion.div>
-        )}
-
-        {/* Health Tab */}
-        {activeTab === 'health' && (
-          <motion.div key="health" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-            <HealthPanel />
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Add User Modal */}
-      <AnimatePresence>
-        {showAddModal && (
-          <AddUserModal onClose={() => setShowAddModal(false)} onAdd={handleAddUser} roleOptions={roleOptions} />
-        )}
-      </AnimatePresence>
-
-      {/* Quick Chat */}
-      <QuickChatContainer />
     </div>
   );
 };
-

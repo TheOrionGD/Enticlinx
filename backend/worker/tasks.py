@@ -246,11 +246,11 @@ def extract_entities_task(self, job_id: str):
             logger.info("Task completed successfully", job_id=job_id)
             return "SUCCESS"
         except JobNotFoundError as e:
-            # Classification Override: Treat as retriable (up to 5 times) to handle extreme lag
             retry_count = self.request.retries if self.request else 0
-            if retry_count < 5:
+            max_retries = getattr(self, "max_retries", 5)
+            if retry_count < max_retries:
                 logger.warning(
-                    f"Job not found (retry {retry_count}/5) - possible write lag",
+                    f"Job not found (retry {retry_count}/{max_retries}) - possible write lag",
                     job_id=job_id,
                     error=str(e)
                 )
@@ -259,7 +259,9 @@ def extract_entities_task(self, job_id: str):
             logger.critical(
                 "PERMANENT ERROR: JobNotFoundError after max retries",
                 job_id=job_id,
-                error=str(e)[:100]
+                error=str(e)[:100],
+                retry_count=retry_count,
+                max_retries=max_retries
             )
             PIPELINE_FAILURES.inc()
             try:

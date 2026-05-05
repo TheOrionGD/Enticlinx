@@ -102,13 +102,10 @@ async def connect_to_mongo():
     
     # ── Atlas-Compatible Configuration ────────────────────────────────────────
     connection_params = {
-        "serverSelectionTimeoutMS": 30000,  # 30s — Atlas can be slow to respond
-        "connectTimeoutMS": 20000,          # 20s — time to open connection
-        "socketTimeoutMS": 30000,           # 30s — reasonable for operations
         "appName": "entityease",
-        "retryWrites": True,                # Allow retries for transient errors
-        "retryReads": True,                 # Allow retries for transient errors
-        "w": "majority",                    # Force write consistency
+        "retryWrites": True,                # Allow retries for transient failures
+        "retryReads": True,                 # Allow retries for transient failures
+        "w": "majority",                  # Force write consistency
         "readPreference": "primaryPreferred", # Prefer primary but allow secondary reads
     }
 
@@ -198,8 +195,6 @@ def get_sync_db() -> Database:
         from core.config import settings
         
         connection_params = {
-            "serverSelectionTimeoutMS": 5000,
-            "connectTimeoutMS": 5000,
             "appName": "entityease_sync",
             "w": "majority",
             "readPreference": "primary",

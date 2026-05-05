@@ -130,8 +130,10 @@ class JobService:
 
         # Atomic update with status check
         query = {
-            "job_id": job_id,
-            "status": from_status
+            "$and": [
+                JobService._build_job_lookup_query(job_id),
+                {"status": from_status}
+            ]
         }
 
         try:
@@ -139,7 +141,7 @@ class JobService:
 
             if result.modified_count == 0:
                 # Check if job exists with different status
-                existing = await db.jobs.find_one({"job_id": job_id})
+                existing = await db.jobs.find_one(JobService._build_job_lookup_query(job_id))
                 if existing:
                     current_status = existing.get("status")
                     logger.warning(
@@ -281,6 +283,13 @@ class JobService:
             return False
 
     @staticmethod
+    def _build_job_lookup_query(job_id: str) -> dict:
+        """Build a robust job lookup query for either job_id or Mongo _id."""
+        if ObjectId.is_valid(job_id):
+            return {"$or": [{"job_id": job_id}, {"_id": ObjectId(job_id)}]}
+        return {"job_id": job_id}
+
+    @staticmethod
     async def get_job_by_id(job_id: str) -> Optional[JobInDB]:
         """
         Get job by ID.
@@ -296,7 +305,7 @@ class JobService:
             return None
 
         try:
-            job_data = await db.jobs.find_one({"job_id": job_id})
+            job_data = await db.jobs.find_one(JobService._build_job_lookup_query(job_id))
             return JobInDB(**job_data) if job_data else None
         except Exception as e:
             logger.exception("Failed to fetch job by ID", job_id=job_id)

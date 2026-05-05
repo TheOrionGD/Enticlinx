@@ -1,16 +1,45 @@
+import { useState, useEffect } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
-
-const data = [
-  { name: 'Mon', problems: 400, medications: 240, anatomy: 240 },
-  { name: 'Tue', problems: 300, medications: 139, anatomy: 221 },
-  { name: 'Wed', problems: 200, medications: 980, anatomy: 229 },
-  { name: 'Thu', problems: 278, medications: 390, anatomy: 200 },
-  { name: 'Fri', problems: 189, medications: 480, anatomy: 218 },
-  { name: 'Sat', problems: 239, medications: 380, anatomy: 250 },
-  { name: 'Sun', problems: 349, medications: 430, anatomy: 210 },
-];
+import { dashboardApi } from '../../api/dashboardApi';
 
 export const ExtractedEntitiesChart = () => {
+  const [data, setData] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        setLoading(true);
+        const analyticsData = await dashboardApi.getAnalytics('admin', 7); // 7 days for the chart
+        const trendData = analyticsData?.extraction_entities_trend ?? [];
+        setData(trendData);
+      } catch (err) {
+        setError('Failed to load extraction data');
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="bg-white border border-cool-steel p-6 h-[400px] flex items-center justify-center">
+        <div className="text-base-500 animate-pulse">Loading extraction data...</div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="bg-white border border-cool-steel p-6 h-[400px] flex items-center justify-center">
+        <div className="text-red-500">{error}</div>
+      </div>
+    );
+  }
   return (
     <div className="bg-white border border-cool-steel p-6 h-[400px]">
       <div className="mb-6">

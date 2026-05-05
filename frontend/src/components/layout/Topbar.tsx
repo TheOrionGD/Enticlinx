@@ -1,10 +1,14 @@
-import { Bell, Shield, Cpu, LogOut, ChevronDown } from 'lucide-react';
+import { Bell, Shield, Cpu, LogOut, ChevronDown, Menu } from 'lucide-react';
 import { useRef, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
 import { useToastStore } from '../../store/toastStore';
 
-export const Topbar = () => {
+interface TopbarProps {
+  onMenuToggle?: () => void;
+}
+
+export const Topbar = ({ onMenuToggle }: TopbarProps) => {
   const { user, logout } = useAuthStore();
   const { addToast } = useToastStore();
   const navigate = useNavigate();
@@ -53,6 +57,13 @@ export const Topbar = () => {
   return (
     <header className="sticky top-0 z-10 flex h-24 w-full items-center justify-between border-b-2 border-cool-steel bg-white/90 px-12 backdrop-blur-md shadow-sm">
       <div className="flex items-center gap-8">
+        <button
+          onClick={onMenuToggle}
+          className="flex h-12 w-12 items-center justify-center border-2 border-cool-steel bg-white text-cool-steel hover:text-jet-black hover:border-blue-slate transition-all lg:hidden"
+          title="Toggle Navigation"
+        >
+          <Menu className="h-5 w-5" />
+        </button>
         <div className="flex items-center gap-4">
           <div className="h-2 w-2 bg-blue-slate shadow-blue-slate/20 animate-pulse" />
           <div className="flex flex-col">
