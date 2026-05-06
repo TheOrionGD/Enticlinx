@@ -23,49 +23,6 @@ BASE_DIR = os.path.dirname(os.path.dirname(__file__))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
-class MockRedis:
-    def __init__(self):
-        self.storage = {}
-        self.expirations = {}
-
-    async def incr(self, key):
-        current = int(self.storage.get(key, 0)) + 1
-        self.storage[key] = str(current)
-        return current
-
-    async def expire(self, key, seconds):
-        self.expirations[key] = time.time() + seconds
-        return True
-
-    async def ttl(self, key):
-        if key not in self.storage:
-            return -2
-        expires_at = self.expirations.get(key)
-        if expires_at is None:
-            return -1
-        remaining = int(expires_at - time.time())
-        return remaining if remaining >= 0 else -2
-
-    async def get(self, key):
-        if await self.ttl(key) == -2:
-            return None
-        return self.storage.get(key)
-
-    async def delete(self, key):
-        self.storage.pop(key, None)
-        self.expirations.pop(key, None)
-        return 1
-
-    async def flushdb(self):
-        self.storage.clear()
-        self.expirations.clear()
-        return True
-
-    async def aclose(self):
-        return None
-
-mock_redis_client = MockRedis()
-
 # Force test environment variables
 os.environ["NODE_ENV"] = "test"
 os.environ["VITE_NODE_ENV"] = "test"
@@ -128,9 +85,9 @@ async def db_cleanup(mock_mongo_client, monkeypatch):
             await db[col].delete_many({})
     logger.info("Database cleanup completed")
 
-    # Use in-memory mock Redis for rate limiting tests
-    r = mock_redis_client
-    await r.flushdb()
+    # Reset Rate Limiter
+    from services.rate_limiter_service import _reset_all_rate_limits
+    await _reset_all_rate_limits()
 
     # Seed Admin User
     admin_id = ObjectId("507f1f77bcf86cd799439012")
@@ -213,9 +170,9 @@ async def db_cleanup(mock_mongo_client, monkeypatch):
 
     # Removed real connection reset since we are mocked
 
-    # Reset Rate Limiter Redis client to in-memory mock
-    import services.rate_limiter_service as rl
-    rl.redis_client = mock_redis_client
+    # Reset Rate Limiter
+    from services.rate_limiter_service import _reset_all_rate_limits
+    await _reset_all_rate_limits()
 
     yield db_layer.db
 
@@ -229,11 +186,6 @@ async def async_client():
     ) as client:
         yield client
 
-@pytest.fixture
-async def redis_conn():
-    await mock_redis_client.flushdb()
-    yield mock_redis_client
-    await mock_redis_client.flushdb()
 
 @pytest.fixture
 def test_mongodb():
@@ -298,7 +250,7 @@ def mock_startup_deps(monkeypatch):
 
     # Mock health metrics
     def mock_get_metrics():
-        return {"success": True, "data": {"prometheus": "ok", "redis_ping": True, "mongo_ping": True}}
+        return {"success": True, "data": {"prometheus": "ok", "cache_layer": "healthy", "mongo_ping": True}}
     monkeypatch.setattr("routes.health.get_metrics", mock_get_metrics)
 
     # Mock RateLimiterMiddleware
@@ -369,7 +321,7 @@ async def session_cookie(async_client, test_mongodb):
 def mock_ai_intelligence(monkeypatch):
     """Mock the clinical intelligence pipeline with the production schema."""
     mock_intel = MagicMock()
-    mock_intel.generate_content = AsyncMock(return_value={"text": '{"entities": []}'})
+    mock_intel.generate_content = AsyncMock(return_value={"text": '{"entities": {}}'})
     mock_intel.chat = MagicMock()
     mock_intel.chat.completions = MagicMock()
     mock_intel.chat.completions.create = AsyncMock(return_value=MagicMock(choices=[MagicMock(message=MagicMock(content='{"remedies": [], "protocols": [], "markers": [], "markers": [], "confidence": 0.0}'))]))

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 
 export const DoctorDashboard: React.FC = () => {
+  console.log('DoctorDashboard: Rendering clinical workspace...');
   const { user } = useAuthStore();
   const { notes, fetchNotes, isLoading } = useNoteStore();
   const [stats, setStats] = useState<any>(null);

@@ -14,7 +14,11 @@ import { Search, User as UserIcon, MessageCircle } from 'lucide-react';
  * Receives: Backend ConnectionManager.send_to_user(target_user_id)
  * Role-based, private user-to-user chat
  */
-export default function UserChatPanel() {
+interface UserChatPanelProps {
+  hideHeader?: boolean;
+}
+
+export default function UserChatPanel({ hideHeader = false }: UserChatPanelProps) {
   const [messages, setMessages] = useState<WSMessage[]>([]);
   const [inputContent, setInputContent] = useState('');
   const [targetUserId, setTargetUserId] = useState('');
@@ -156,70 +160,76 @@ export default function UserChatPanel() {
   const isSendDisabled = !inputContent.trim() || !targetUserId.trim() || !user || !connected;
 
   return (
-    <div className="h-full flex flex-col bg-gradient-to-b from-emerald-50 to-green-100">
+    <div className="h-full flex flex-col bg-transparent">
       {/* Header */}
-      <div className="p-6 border-b bg-white/90 backdrop-blur-sm shadow-sm sticky top-0 z-10">
-        <div className="flex flex-col gap-1">
-          <h2 className="text-2xl font-bold bg-gradient-to-r from-emerald-600 via-green-600 to-emerald-700 bg-clip-text text-transparent">
-            👥 Live User Chat
-          </h2>
-          <div className="flex items-center gap-4 text-sm">
-            <span className={cn(
-              'px-3 py-1 rounded-full font-mono text-xs font-semibold',
-              connectedStatus === 'connected' ? 'bg-emerald-100 text-emerald-800' :
-              connectedStatus === 'connecting' ? 'bg-yellow-100 text-yellow-800 animate-pulse' :
-              'bg-gray-100 text-gray-500'
-            )}>
-              {connectedStatus === 'connected' ? '● Live' : connectedStatus === 'connecting' ? '● Connecting...' : '● Offline'}
-            </span>
-            <span className="text-xs opacity-75">Your ID: {user?.id.slice(-8)}</span>
+      {!hideHeader && (
+        <div className="p-8 border-b border-white/10 bg-white/[0.02] backdrop-blur-xl sticky top-0 z-10">
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="h-2 w-2 bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.8)] animate-pulse" />
+                <h2 className="text-[13px] font-black tracking-[0.4em] text-white uppercase">
+                  Collaborative Intelligence
+                </h2>
+              </div>
+              <span className={cn(
+                'px-3 py-1 border text-[8px] font-black uppercase tracking-widest',
+                connectedStatus === 'connected' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' :
+                connectedStatus === 'connecting' ? 'bg-yellow-500/10 text-yellow-400 border-yellow-500/30 animate-pulse' :
+                'bg-white/5 text-slate-500 border-white/10'
+              )}>
+                {connectedStatus === 'connected' ? 'Link Established' : connectedStatus === 'connecting' ? 'Synchronizing...' : 'Offline'}
+              </span>
+            </div>
+            <p className="text-[9px] font-black tracking-[0.2em] text-slate-400 uppercase mt-1.5 opacity-70">
+              Internal Node: {user?.id.slice(-12).toUpperCase()} // encrypted channel
+            </p>
           </div>
         </div>
-      </div>
+      )}
 
       {/* User Selection */}
-      <div className="px-6 py-4 bg-white/50 border-b border-green-100">
-        <div className="relative group">
-          <label className="text-[10px] font-bold text-emerald-800 uppercase tracking-widest mb-2 block">
-            Select Team Member
+      <div className="px-8 py-6 border-b border-white/5 bg-white/[0.01]">
+        <div className="relative">
+          <label className="text-[8px] font-black text-indigo-400 uppercase tracking-[0.3em] mb-3 block">
+            Select Target Operator
           </label>
-          <div className="flex gap-2">
-            <div className="relative flex-1">
-              <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-emerald-600" />
-              <select 
-                value={targetUserId}
-                onChange={(e) => setTargetUserId(e.target.value)}
-                className="w-full bg-white border border-green-200 rounded-xl pl-10 pr-4 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 appearance-none shadow-sm transition-all"
-              >
-                <option value="">Choose a user...</option>
-                {availableUsers.map(u => (
-                  <option key={u.id} value={u.id}>{u.name || u.email} ({u.role})</option>
-                ))}
-              </select>
-            </div>
+          <div className="relative group">
+            <UserIcon className="absolute left-4 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-500 group-focus-within:text-indigo-400 transition-colors" />
+            <select 
+              value={targetUserId}
+              onChange={(e) => setTargetUserId(e.target.value)}
+              className="w-full glass-surface border-white/10 pl-12 pr-6 py-3 text-[11px] font-bold text-slate-300 focus:border-indigo-500/50 appearance-none transition-all cursor-pointer uppercase tracking-wider"
+            >
+              <option value="" className="bg-slate-900">Select Team Member...</option>
+              {availableUsers.map(u => (
+                <option key={u.id} value={u.id} className="bg-slate-900">{u.name || u.email} [{u.role}]</option>
+              ))}
+            </select>
           </div>
           {selectedUser && (
-            <div className="mt-2 flex items-center justify-between bg-emerald-100/50 p-2 rounded-lg border border-emerald-200">
-              <div className="flex items-center gap-2">
-                <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="text-xs font-bold text-emerald-900 tracking-wide uppercase">Messaging: {selectedUser.name || selectedUser.email}</span>
+            <div className="mt-4 flex items-center justify-between glass-surface border-emerald-500/20 bg-emerald-500/5 p-3">
+              <div className="flex items-center gap-3">
+                <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
+                <span className="text-[9px] font-black text-emerald-400 tracking-[0.2em] uppercase">Target: {selectedUser.name || selectedUser.email}</span>
               </div>
-              <button onClick={() => setTargetUserId('')} className="text-[10px] text-emerald-700 hover:text-emerald-950 font-bold uppercase underline">Change</button>
+              <button onClick={() => setTargetUserId('')} className="text-[8px] font-black text-slate-500 hover:text-white uppercase tracking-widest transition-colors">Disconnect</button>
             </div>
           )}
         </div>
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-6 space-y-4">
+      <div className="flex-1 overflow-y-auto p-8 space-y-6 custom-scrollbar">
         {messages.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full text-gray-500">
-            <div className="w-24 h-24 bg-emerald-100 rounded-3xl flex items-center justify-center mb-6 shadow-2xl animate-bounce">
-              <span className="text-4xl">💬</span>
+          <div className="flex flex-col items-center justify-center h-full">
+            <div className="w-20 h-20 glass-surface border border-white/10 flex items-center justify-center mb-8 shadow-2xl relative">
+              <div className="absolute inset-0 bg-emerald-500/10 blur-2xl" />
+              <span className="text-3xl relative z-10">💬</span>
             </div>
-            <h3 className="text-xl font-bold mb-2 text-gray-900">Role-based Messaging Ready</h3>
-            <p className="text-lg mb-4 text-center max-w-md mx-auto opacity-90">
-              Select a team member above to start a private clinical consultation.
+            <h3 className="text-[14px] font-black tracking-[0.3em] text-white uppercase mb-4">Secure Channel Ready</h3>
+            <p className="text-[10px] font-black tracking-[0.1em] text-slate-400 uppercase text-center max-w-[280px]">
+              Establish connection with an operator to begin encrypted clinical consultation.
             </p>
           </div>
         ) : (
@@ -227,28 +237,25 @@ export default function UserChatPanel() {
             <div
               key={`${message.timestamp}-${index}`}
               className={cn(
-                'flex gap-3 p-4 rounded-2xl shadow-md max-w-md transition-all hover:shadow-lg',
+                'flex gap-4 p-5 transition-all duration-300',
                 message.from_user_id === user?.id
-                  ? 'ml-auto bg-gradient-to-r from-emerald-500 to-green-600 text-white border-none shadow-xl'
-                  : 'bg-white border border-green-200/50 backdrop-blur-sm'
+                  ? 'ml-auto glass-surface border-indigo-500/30 bg-indigo-500/5 max-w-[85%]'
+                  : 'mr-auto glass-surface-strong border-white/10 max-w-[85%]'
               )}
             >
               <div className="flex-1 min-w-0">
-                <div className="flex items-baseline gap-2 mb-1">
+                <div className="flex items-center justify-between mb-2">
                   <span className={cn(
-                    "font-bold text-xs uppercase tracking-wider",
-                    message.from_user_id === user?.id ? "text-emerald-100" : "text-emerald-800"
+                    "text-[9px] font-black uppercase tracking-[0.2em]",
+                    message.from_user_id === user?.id ? "text-indigo-400" : "text-emerald-400"
                   )}>
-                    {message.from_user_id === user?.id ? 'You' : (message.from_username?.split(' ')[0] || 'Member')}
+                    {message.from_user_id === user?.id ? 'System User' : (message.from_username?.toUpperCase() || 'EXTERNAL NODE')}
                   </span>
+                  <p className="text-[8px] text-slate-500 font-mono">
+                    {new Date(message.timestamp || 0).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                  </p>
                 </div>
-                <p className="text-sm leading-relaxed break-words">{message.content}</p>
-                <p className={cn(
-                  "text-[9px] font-mono mt-2 tracking-wide opacity-50",
-                  message.from_user_id === user?.id ? "text-white" : "text-gray-500"
-                )}>
-                  {new Date(message.timestamp || 0).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
-                </p>
+                <p className="text-[13px] leading-relaxed text-slate-200 font-medium tracking-wide break-words">{message.content}</p>
               </div>
             </div>
           ))
@@ -257,20 +264,20 @@ export default function UserChatPanel() {
       </div>
 
       {/* Input */}
-      <div className="p-6 border-t bg-white/90 backdrop-blur-sm shadow-2xl">
+      <div className="p-8 border-t border-white/10 bg-white/[0.01] backdrop-blur-xl">
         {Object.entries(typingUsers).length > 0 && (
-          <div className="flex items-center gap-2 mb-2 px-2 animate-pulse">
-            <div className="flex gap-1">
-              <span className="h-1 w-1 bg-emerald-600 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-              <span className="h-1 w-1 bg-emerald-600 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-              <span className="h-1 w-1 bg-emerald-600 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+          <div className="flex items-center gap-3 mb-4 px-2">
+            <div className="flex gap-1.5">
+              <span className="h-1 w-1 bg-indigo-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+              <span className="h-1 w-1 bg-indigo-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+              <span className="h-1 w-1 bg-indigo-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
             </div>
-            <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-widest">
-              {Object.values(typingUsers).join(', ')} is typing...
+            <span className="text-[8px] font-black text-indigo-400/80 uppercase tracking-[0.2em]">
+              {Object.values(typingUsers).join(', ')} is transmitting...
             </span>
           </div>
         )}
-        <div className="flex gap-3 items-end">
+        <div className="flex gap-4 items-end">
           <textarea
             value={inputContent}
             onChange={(e) => {
@@ -278,20 +285,15 @@ export default function UserChatPanel() {
               handleTyping();
             }}
             onKeyDown={handleKeyPress}
-            placeholder={targetUserId ? "Type message..." : "Select a user first"}
-            className="flex-1 resize-none border border-green-200 rounded-xl px-4 py-3 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 min-h-[44px] max-h-24 placeholder-gray-400 shadow-sm text-sm transition-all"
+            placeholder={targetUserId ? "TRANSMIT MESSAGE..." : "PENDING CONNECTION..."}
+            className="flex-1 resize-none glass-surface border-white/10 px-6 py-4 text-[13px] font-medium text-white focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/20 min-h-[56px] max-h-32 placeholder:text-slate-600 placeholder:uppercase placeholder:text-[10px] placeholder:tracking-[0.2em] custom-scrollbar transition-all"
             disabled={!user || !connected || !targetUserId}
             rows={1}
           />
           <button
             onClick={sendChatMessage}
             disabled={isSendDisabled}
-            className={cn(
-              'px-6 py-3 rounded-xl font-bold shadow-lg transition-all min-h-[44px] flex-shrink-0 flex items-center gap-2 uppercase tracking-widest text-xs',
-              isSendDisabled
-                ? 'bg-gray-200 text-gray-400 cursor-not-allowed shadow-none'
-                : 'bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-700 hover:to-green-700 text-white shadow-xl active:scale-95'
-            )}
+            className="h-[56px] glass-surface border-indigo-500/50 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 hover:text-white font-black text-[10px] uppercase tracking-[0.3em] px-8 transition-all active:scale-95 disabled:opacity-30 disabled:grayscale flex items-center gap-3"
           >
             <MessageCircle className="h-4 w-4" />
             Send

@@ -31,7 +31,10 @@ export const useAuth = (options?: { skipCheck?: boolean }) => {
   }, [initializeAuth, options?.skipCheck]);
 
   const finalLoading = (isLoading || !hasChecked) && !options?.skipCheck;
-  console.log('[useAuth] State:', { isAuthenticated, isLoading, hasChecked, finalLoading });
+  
+  useEffect(() => {
+    console.log('[useAuth] State:', { isAuthenticated, isLoading, hasChecked, finalLoading });
+  }, [isAuthenticated, isLoading, hasChecked, finalLoading]);
 
   return {
     user,

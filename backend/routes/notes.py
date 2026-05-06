@@ -1,7 +1,10 @@
 from fastapi import APIRouter, Body, Depends, HTTPException
 from typing import List
 import logging
+import structlog
 from database.mongodb import get_async_db
+
+logger = structlog.get_logger(__name__)
 from bson import ObjectId
 from datetime import datetime, timezone, timedelta
 
@@ -11,6 +14,7 @@ from middleware.auth_middleware import get_current_user, require_permission
 from models.note import NoteCreateRequest, NoteResponse
 from services.note_service import create_note, get_notes, get_note_by_id, delete_note, lock_note, unlock_note
 from services.extraction_service import trigger_extraction_async
+from services.predictive_service import generate_predictive_insights
 from routes.ws import manager
 
 router = APIRouter(tags=["Notes"])
@@ -57,7 +61,7 @@ async def create_new_note(
 async def list_notes(
     skip: int = 0, 
     limit: int = 50, 
-    status: str = None,
+    status: str | None = None,
     user: dict = Depends(get_current_user)
 ):
     user_role = user.get("role")
@@ -147,10 +151,18 @@ async def transition_note(id: str, payload: dict = Body(...), user: dict = Depen
         raise HTTPException(status_code=404, detail="Note not found")
         
     user_id = str(user["_id"])
-    user_role = user.get("role")
-    current_status = note.get("status", "CREATED")
-    target_status = status.upper()
+    user_role = str(user.get("role", ""))
+    current_status = str(note.get("status", "CREATED")).upper().strip()
+    target_status = str(status).upper().strip()
     
+    # 0. Idempotency Check: If already in target status, just return success
+    if current_status == target_status:
+        # If the user holds the lock, release it as a transition normally would
+        if note.get("locked_by") == user_id:
+            await db.notes.update_one({"_id": ObjectId(id)}, {"$set": {"locked_by": None, "locked_at": None}})
+            note = await get_note_by_id(id)
+        return SuccessResponse(data=note, message=f"Note is already in {target_status} status")
+
     is_system = user.get("username") == SYSTEM_ACTOR_AI
     
     # 1. Mandatory Lock Ownership: Must hold lock to change status (except SYSTEM_AI)
@@ -216,7 +228,7 @@ async def transition_note(id: str, payload: dict = Body(...), user: dict = Depen
     if target_status in ["AUDIT", "FINALIZED", "CREATED"]:
         try:
             # Update the latest extraction for this note
-            await db.extractions.update_one(
+            await db.extractions.find_one_and_update(
                 {"note_id": id}, 
                 {"$set": {"audit_status": target_status, "updated_at": datetime.now(timezone.utc)}},
                 sort=[("created_at", -1)]
@@ -311,3 +323,29 @@ async def flag_note(id: str, issue: str = Body(..., embed=True), user: dict = De
     await log_audit_event("NOTE_FLAGGED", str(user["_id"]), {"note_id": id, "issue": issue})
     
     return SuccessResponse(data=updated_note, message="Note flagged for compliance review")
+
+
+@router.post("/analyze-insights", response_model=SuccessResponse[List[dict]])
+async def analyze_clinical_insights(
+    payload: dict = Body(...),
+    user: dict = Depends(require_permission("notes.submit"))
+):
+    """
+    Real-time clinical narrative analysis for predictive insights.
+    """
+    content = payload.get("content", "")
+    patient_name = payload.get("patient_name", "")
+    
+    # Optional: Fetch patient history from DB if needed
+    history = []
+    if patient_name:
+        db = await get_async_db()
+        # Fetch last 3 notes for this patient to provide context
+        past_notes = await db.notes.find(
+            {"patient_name": patient_name, "status": "FINALIZED"},
+            sort=[("created_at", -1)]
+        ).limit(3).to_list(length=3)
+        history = [n["content"] for n in past_notes if "content" in n]
+
+    insights = await generate_predictive_insights(content, history)
+    return SuccessResponse(data=insights, message="Clinical insights generated")

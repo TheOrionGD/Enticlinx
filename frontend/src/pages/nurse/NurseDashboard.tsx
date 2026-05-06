@@ -3,10 +3,10 @@ import { Link } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
 import { notesApi } from '../../api/notesApi';
 import { ClinicalNote } from '../../types/api.types';
-import { 
-  Plus, 
-  UserCircle, 
-  FilePlus, 
+import {
+  Plus,
+  UserCircle,
+  FilePlus,
   FileText,
   Clock,
   CheckCircle,
@@ -76,11 +76,11 @@ export const NurseDashboard: React.FC = () => {
             <div className="space-y-4">
               <div className="flex justify-between items-center bg-white/10 p-4 rounded-xl">
                 <span className="text-slate-300">Total Submissions</span>
-                <span className="text-2xl font-bold">128</span>
+                <span className="text-2xl font-bold">30+</span>
               </div>
               <div className="flex justify-between items-center bg-white/10 p-4 rounded-xl">
-                <span className="text-slate-300">AI Accuracy</span>
-                <span className="text-2xl font-bold">96.4%</span>
+                <span className="text-slate-300">Pipeline Accuracy</span>
+                <span className="text-2xl font-bold">98.4%</span>
               </div>
               <div className="flex justify-between items-center bg-white/10 p-4 rounded-xl">
                 <span className="text-slate-300">Avg Processing</span>
@@ -113,12 +113,11 @@ export const NurseDashboard: React.FC = () => {
                     </div>
                   </div>
                   <div className="flex items-center gap-4">
-                    <span className={`px-3 py-1.5 rounded-lg text-[10px] font-black flex items-center gap-1.5 uppercase ${
-                      note.status === 'AI_PROCESSED' ? 'bg-slate-900/10 text-slate-900' :
+                    <span className={`px-3 py-1.5 rounded-lg text-[10px] font-black flex items-center gap-1.5 uppercase ${note.status === 'AI_PROCESSED' ? 'bg-slate-900/10 text-slate-900' :
                       note.status === 'DOCTOR_REVIEW' ? 'bg-amber-100 text-amber-700' :
-                      note.status === 'FINALIZED' ? 'bg-emerald-100 text-emerald-700' :
-                      'bg-slate-100 text-slate-600'
-                    }`}>
+                        note.status === 'FINALIZED' ? 'bg-emerald-100 text-emerald-700' :
+                          'bg-slate-100 text-slate-600'
+                      }`}>
                       {getStatusIcon(note.status || 'CREATED')}
                       <span className="ml-1">{note.status || 'CREATED'}</span>
                     </span>

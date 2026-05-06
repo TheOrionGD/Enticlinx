@@ -68,23 +68,8 @@ async def lifespan(app: FastAPI):
     # 3. Database initialization and index creation are deferred until the first
     #    actual database operation is executed via get_async_db().
 
-    # 4. Redis connection (for rate limiting)
-    try:
-        from middleware.rate_limiter import test_redis_connection
-        redis_ok = await test_redis_connection()
-        if not redis_ok:
-            raise Exception("Redis connection failed")
-        logger.info("Redis connection verified")
-    except Exception as e:
-        if settings.IS_PRODUCTION:
-            logger.critical("❌ Redis connection failed - SYSTEM DEGRADED", error=str(e))
-            return
-        else:
-            logger.warning(
-                "⚠️ Redis unavailable - rate limiting will use in-memory fallback (no Docker needed)",
-                error=str(e),
-                node_env=settings.NODE_ENV
-            )
+    # 4. Redis connection (Removed)
+    logger.info("Redis connection skipped - using in-memory rate limiting")
 
     # 5. ML Model validation
     try:
@@ -103,23 +88,8 @@ async def lifespan(app: FastAPI):
         logger.critical("ICD service initialization failed - SYSTEM DEGRADED", error=str(e))
         return
 
-    # 7. Worker queue validation (Celery)
-    try:
-        from worker.tasks import test_celery_connection
-        celery_ok = await test_celery_connection()
-        if not celery_ok:
-            if settings.IS_PRODUCTION:
-                raise Exception("Celery worker queue unavailable")
-            else:
-                logger.warning("Worker queue (Celery/Redis) unavailable - background extraction tasks disabled")
-        else:
-            logger.info("Worker queue (Celery) verified")
-    except Exception as e:
-        if settings.IS_PRODUCTION:
-            logger.critical("Worker queue validation failed - SYSTEM DEGRADED", error=str(e))
-            return
-        else:
-            logger.warning("Worker queue validation failed - continuing in degraded mode (no Docker needed)", error=str(e))
+    # 7. Worker queue validation (Removed)
+    logger.info("Worker queue (Celery) skipped - using in-process background tasks")
 
     # 8. Groq AI service
     try:
@@ -206,6 +176,7 @@ app.include_router(upload.router, prefix="/api/v1/upload", tags=["Upload"])
 app.include_router(settings_router.router, prefix="/api/v1/settings", tags=["Settings"])
 
 app.include_router(ws.router, prefix="/api/v1/ws", tags=["WebSocket"])
+app.include_router(ws.router, prefix="/ws", tags=["WebSocket"], include_in_schema=False)
 app.include_router(analytics.router, prefix="/api/v1", tags=["Analytics"])
 
 # Mount static files

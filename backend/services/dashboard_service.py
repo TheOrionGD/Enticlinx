@@ -190,21 +190,35 @@ async def get_auditor_dashboard(db):
     """
     from models.workflow import WorkflowStatus
     
-    # Auditor handles tasks in REVIEWED (ready for audit)
-    pending_audits = await db.extractions.count_documents({
-        "audit_status": WorkflowStatus.DOCTOR_REVIEW
-    })
-    
-    audited = await db.extractions.count_documents({
+    # Auditor handles tasks in AUDIT (ready for audit after doctor approval)
+    pending_reviews = await db.extractions.count_documents({
         "audit_status": WorkflowStatus.AUDIT
     })
     
     approved = await db.extractions.count_documents({
         "audit_status": WorkflowStatus.FINALIZED
     })
+
+    # For now, edited/rejected are derived or 0 until we have explicit tracking
+    # But we can count extractions that were sent back to DOCTOR_REVIEW as 'rejected' 
+    # and those that have user_corrections as 'edited'
+    rejected = await db.extractions.count_documents({
+        "audit_status": WorkflowStatus.DOCTOR_REVIEW,
+        "audit_history.action": "reject"
+    })
+    
+    edited = await db.extractions.count_documents({
+        "user_corrections": {"$exists": True, "$ne": {}}
+    })
+
+    from datetime import datetime, timezone
+    today_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    notes_today = await db.extractions.count_documents({
+        "created_at": {"$gte": today_start}
+    })
     
     recent_audits_cursor = db.extractions.find({
-        "audit_status": WorkflowStatus.DOCTOR_REVIEW
+        "audit_status": WorkflowStatus.AUDIT
     }).sort("created_at", -1).limit(5)
     
     recent_audits = await recent_audits_cursor.to_list(length=5)
@@ -214,8 +228,10 @@ async def get_auditor_dashboard(db):
         if "created_at" in ext: ext["created_at"] = ext["created_at"].isoformat()
             
     return {
-        "pending_audits": pending_audits,
-        "audited_count": audited,
-        "approved_count": approved,
+        "pending_reviews": pending_reviews,
+        "approved": approved,
+        "rejected": rejected,
+        "edited": edited,
+        "notes_today": notes_today,
         "recent_audits": recent_audits
     }

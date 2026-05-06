@@ -463,7 +463,9 @@ export const AuditorDashboardView = ({ stats }: AuditorDashboardViewProps) => {
                             </div>
                             {review.icd_codes?.length > 0 && (
                               <div className="flex flex-wrap gap-2">
-                                {review.icd_codes.slice(0, 4).map((code, i) => (
+                                {review.icd_codes
+                                  ?.filter(code => code !== 'ERROR_MAPPING_FAILED')
+                                  .slice(0, 4).map((code, i) => (
                                   <div key={i} className="flex items-center gap-2 bg-white border border-slate-200 px-3 py-1.5 shadow-sm group-hover:border-slate-300 transition-colors rounded-lg">
                                     <span className="text-[10px] font-black text-slate-900 tracking-widest">{code}</span>
                                     <div className="h-1 w-10 bg-slate-100 overflow-hidden rounded">

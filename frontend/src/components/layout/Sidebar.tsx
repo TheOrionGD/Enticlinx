@@ -10,7 +10,17 @@ import {
   Activity,
   ChevronLeft,
   ChevronRight,
-  ShieldAlert
+  Users,
+  User,
+  Bed,
+  Truck,
+  BookOpen,
+  ShieldAlert,
+  Server,
+  BarChart3,
+  Settings as SettingsIcon,
+  UserCog,
+  UserPlus
 } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import { cn } from '../../lib/utils';
@@ -29,13 +39,15 @@ interface SidebarProps {
 const SIDEBAR_CONFIG: Record<string, MenuItem[]> = {
   nurse: [
     { id: 'nurse-dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} />, path: '/nurse/dashboard' },
+    { id: 'patient-info', label: 'Patient Info', icon: <UserPlus size={20} />, path: '/nurse/patient-info' },
     { id: 'new-note', label: 'New Note', icon: <Plus size={20} />, path: '/nurse/new-note' },
     { id: 'my-notes', label: 'My Notes', icon: <FileText size={20} />, path: '/nurse/my-notes' }
   ],
 
   doctor: [
     { id: 'doctor-dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} />, path: '/doctor/dashboard' },
-    { id: 'review-queue', label: 'Review Queue', icon: <ClipboardList size={20} />, path: '/doctor/review-queue' }
+    { id: 'review-queue', label: 'Review Queue', icon: <ClipboardList size={20} />, path: '/doctor/review-queue' },
+    { id: 'doctor-profile', label: 'Profile', icon: <UserCog size={20} />, path: '/doctor/profile' }
   ],
 
   auditor: [
@@ -44,9 +56,18 @@ const SIDEBAR_CONFIG: Record<string, MenuItem[]> = {
   ],
 
   admin: [
-    { id: 'admin-dashboard', label: 'Admin Dashboard', icon: <LayoutDashboard size={20} />, path: '/admin/dashboard' },
+    { id: 'admin-dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} />, path: '/admin/dashboard' },
+    { id: 'admin-doctors', label: 'Doctors', icon: <User size={20} />, path: '/admin/doctors' },
+    { id: 'admin-staff', label: 'Staff', icon: <Users size={20} />, path: '/admin/staff' },
+    { id: 'admin-patients', label: 'Patients', icon: <Users size={20} />, path: '/admin/patients' },
+    { id: 'admin-rooms', label: 'Room Allotment', icon: <Bed size={20} />, path: '/admin/rooms' },
+    { id: 'admin-records', label: 'Records', icon: <BookOpen size={20} />, path: '/admin/records' },
+    { id: 'admin-ambulance', label: 'Ambulance', icon: <Truck size={20} />, path: '/admin/ambulance' },
+    { id: 'admin-reports', label: 'Reports', icon: <BarChart3 size={20} />, path: '/admin/reports' },
+    { id: 'admin-monitoring', label: 'Monitoring', icon: <Server size={20} />, path: '/admin/monitoring' },
     { id: 'admin-users', label: 'User Management', icon: <ClipboardList size={20} />, path: '/admin/users' },
-    { id: 'admin-logs', label: 'System Logs', icon: <ShieldAlert size={20} />, path: '/admin/logs' }
+    { id: 'admin-logs', label: 'System Logs', icon: <ShieldAlert size={20} />, path: '/admin/logs' },
+    { id: 'admin-settings', label: 'Settings', icon: <SettingsIcon size={20} />, path: '/admin/settings' }
   ]
 };
 
@@ -84,14 +105,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ onWidthChange, collapsed, onCo
   return (
     <aside 
       className={cn(
-        "fixed left-0 top-0 h-full bg-[#0b0f19] text-slate-400 transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] z-50 flex flex-col border-r border-white/5 shadow-[20px_0_50px_-20px_rgba(0,0,0,0.5)]",
+        "fixed left-0 top-0 h-full glass-surface-strong text-slate-300 transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] z-50 flex flex-col border-r border-white/10 shadow-[40px_0_100px_-20px_rgba(0,0,0,0.6)]",
         activeCollapsed ? "w-16" : "w-60"
       )}
       onMouseEnter={() => isCollapsed && setIsHovered(true)}
       onMouseLeave={() => isCollapsed && setIsHovered(false)}
     >
       {/* Brand - Clinical Intelligence Hub */}
-      <div className="h-24 flex items-center px-6 border-b border-white/5 bg-white/[0.02]">
+      <div className="h-24 flex items-center px-6 border-b border-white/5 bg-white/[0.03]">
         <div className="flex items-center gap-4">
           <div className="w-12 h-12 bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 rounded-2xl flex items-center justify-center shadow-[0_0_20px_rgba(99,102,241,0.3)] group-hover:scale-105 transition-transform duration-300">
             <Activity className="text-white" size={28} />
@@ -103,7 +124,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onWidthChange, collapsed, onCo
             <span className="font-black text-xl tracking-tighter text-white leading-none">
               ENTITY<span className="text-indigo-400">EASE</span>
             </span>
-            <span className="text-[9px] font-black tracking-[0.3em] text-slate-500 uppercase mt-1">
+            <span className="text-[9px] font-black tracking-[0.3em] text-slate-400 uppercase mt-1">
               Clinical Intelligence
             </span>
           </div>
@@ -113,13 +134,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ onWidthChange, collapsed, onCo
       {/* Toggle Button - Minimalist Design */}
       <button 
         onClick={() => { if (onCollapseChange) onCollapseChange(!isCollapsed); }}
-        className="absolute -right-3 top-24 w-6 h-6 bg-[#0b0f19] border border-white/10 rounded-full flex items-center justify-center text-slate-400 hover:text-white hover:border-indigo-500/50 transition-all duration-300 shadow-xl z-10"
+        className="absolute -right-3 top-24 w-6 h-6 glass-surface border border-white/20 rounded-full flex items-center justify-center text-slate-400 hover:text-white hover:border-indigo-500/50 transition-all duration-300 shadow-xl z-10"
       >
         {isCollapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
       </button>
 
       {/* Navigation - High-end List */}
-      <nav className="flex-1 py-10 px-4 space-y-2 overflow-y-auto custom-scrollbar">
+      <nav className="flex-1 py-6 px-3 space-y-1 overflow-y-auto custom-scrollbar">
         {filteredItems.map((item) => {
           const isActive = location.pathname === item.path;
           return (
@@ -127,7 +148,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onWidthChange, collapsed, onCo
               key={item.id}
               onClick={() => navigate(item.path)}
               className={cn(
-                "w-full flex items-center gap-4 px-4 py-4 rounded-2xl transition-all duration-300 group relative overflow-hidden",
+                "w-full flex items-center gap-3 px-3 py-3 rounded-xl transition-all duration-300 group relative overflow-hidden",
                 isActive 
                   ? "bg-indigo-500/10 text-indigo-400" 
                   : "hover:bg-white/[0.03] hover:text-slate-200"
@@ -156,7 +177,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onWidthChange, collapsed, onCo
               
               {/* Tooltip for collapsed state */}
               {activeCollapsed && (
-                <div className="absolute left-full ml-6 px-4 py-2 bg-[#1a1f2e] text-white text-[10px] font-black uppercase tracking-widest rounded-xl opacity-0 group-hover:opacity-100 pointer-events-none transition-all duration-300 shadow-2xl border border-white/5 translate-x-2 group-hover:translate-x-0">
+                <div className="absolute left-full ml-6 px-4 py-2 glass-surface-strong text-white text-[10px] font-black uppercase tracking-widest rounded-xl opacity-0 group-hover:opacity-100 pointer-events-none transition-all duration-300 shadow-2xl border border-white/10 translate-x-2 group-hover:translate-x-0">
                   {item.label}
                 </div>
               )}
@@ -166,23 +187,23 @@ export const Sidebar: React.FC<SidebarProps> = ({ onWidthChange, collapsed, onCo
       </nav>
 
       {/* Footer - Profile Section */}
-      <div className="p-6 border-t border-white/5 bg-black/20">
+      <div className="p-4 border-t border-white/5 bg-white/[0.02]">
         <button 
           onClick={() => navigate('/profile')}
-          className="w-full flex items-center gap-4 px-2 py-2 rounded-2xl hover:bg-white/[0.03] transition-all duration-300 group"
+          className="w-full flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-white/[0.05] transition-all duration-300 group"
         >
           <div className="relative">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-slate-800 to-slate-700 flex items-center justify-center text-sm font-black text-white shadow-inner group-hover:scale-105 transition-transform duration-300">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-slate-700 to-slate-600 flex items-center justify-center text-xs font-black text-white shadow-inner group-hover:scale-105 transition-transform duration-300">
               {user?.name?.[0]?.toUpperCase() || 'U'}
             </div>
-            <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-emerald-500 border-2 border-[#0b0f19] rounded-full" />
+            <div className="absolute -bottom-1 -right-1 w-3.5 h-3.5 bg-emerald-500 border-2 border-[#1e293b] rounded-full" />
           </div>
           <div className={cn(
             "flex flex-col items-start transition-all duration-300",
             activeCollapsed ? "opacity-0 w-0 overflow-hidden" : "opacity-100"
           )}>
             <span className="text-sm font-black text-white truncate w-32 tracking-tight">{user?.name}</span>
-            <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest leading-none mt-1">{user?.role}</span>
+            <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none mt-0.5">{user?.role}</span>
           </div>
         </button>
       </div>

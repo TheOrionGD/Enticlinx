@@ -30,8 +30,8 @@ class ErrorClassifier:
         # Network/connectivity
         "timeout", "connection refused", "connection reset", "socket timeout",
         "no route to host", "temporarily unavailable", "connection timed out",
-        # Celery/Redis
-        "broker connection failed", "broker unavailable", "redis unavailable",
+        # Task Queue (Legacy/Background)
+        "task execution failed", "queue full",
         # Temporary DB issues
         "temporarily unavailable", "wait queue timeout",
         # Generic transient

@@ -82,9 +82,9 @@ class ICDSemanticEngine:
         self.keyword_mappings: Dict[str, Any] = {}
         
         # Initialize attributes to None to prevent AttributeError when init is skipped (e.g. in tests)
-        self.index = None
-        self.model = None
-        self.embeddings = None
+        self.index: Any = None
+        self.model: Any = None
+        self.embeddings: Optional[np.ndarray] = None
         
         base_dir = os.path.dirname(os.path.dirname(__file__))
         self.index_path = os.path.join(base_dir, "icd_index.faiss")
@@ -108,8 +108,9 @@ class ICDSemanticEngine:
             logger.warning(f"Unable to load ICD codes from MongoDB: {exc}")
             self.icd_data = []
 
-        if not self.icd_data:
-            logger.warning("No ICD codes found in MongoDB. Falling back to local CSV.")
+        if len(self.icd_data) < 1000:
+            logger.warning(f"Only {len(self.icd_data)} ICD codes found in MongoDB. Falling back to local CSV for full dataset.")
+            self.icd_data = [] # Clear incomplete data
             self._load_icd_codes_from_csv()
 
         # Normalize search_text for semantic search and fallbacks
@@ -221,14 +222,18 @@ class ICDSemanticEngine:
                 
                 # Generate embeddings in batches to avoid memory issues
                 search_texts = [entry["search_text"] for entry in self.icd_data]
-                self.embeddings = self.model.encode(search_texts, convert_to_numpy=True, show_progress_bar=False)
+                raw_embeddings = self.model.encode(search_texts, convert_to_numpy=True, show_progress_bar=False)
                 
-                dimension = self.embeddings.shape[1]
+                # Assert types to satisfy type checker
+                emb = np.asarray(raw_embeddings, dtype=np.float32)
+                self.embeddings = emb
+                
+                dimension = emb.shape[1]
                 self.index = faiss.IndexFlatIP(dimension)
                 
                 # Normalize for cosine similarity
-                faiss.normalize_L2(self.embeddings)
-                self.index.add(self.embeddings)
+                faiss.normalize_L2(emb)
+                self.index.add(emb)
                 
                 # Save to disk
                 faiss.write_index(self.index, self.index_path)
@@ -247,12 +252,13 @@ class ICDSemanticEngine:
             self.model = self._get_embedding_model()
 
             search_texts = [entry["search_text"] for entry in self.icd_data]
-            self.embeddings = self.model.encode(search_texts, convert_to_numpy=True)
+            raw_emb = self.model.encode(search_texts, convert_to_numpy=True)
+            emb = np.asarray(raw_emb, dtype=np.float32)
 
             # Normalize for cosine similarity
-            norms = np.linalg.norm(self.embeddings, axis=1, keepdims=True)
+            norms = np.linalg.norm(emb, axis=1, keepdims=True)
             norms[norms == 0] = 1  # Avoid division by zero
-            self.embeddings = self.embeddings / norms
+            self.embeddings = emb / norms
 
             self.index = "sklearn"  # Marker for sklearn mode
 
@@ -263,10 +269,11 @@ class ICDSemanticEngine:
             self.model = DummyEmbeddingModel(dim=64)
             if self.icd_data:
                 search_texts = [entry["search_text"] for entry in self.icd_data]
-                self.embeddings = self.model.encode(search_texts, convert_to_numpy=True)
-                norms = np.linalg.norm(self.embeddings, axis=1, keepdims=True)
+                raw_emb = self.model.encode(search_texts, convert_to_numpy=True)
+                emb = np.asarray(raw_emb, dtype=np.float32)
+                norms = np.linalg.norm(emb, axis=1, keepdims=True)
                 norms[norms == 0] = 1
-                self.embeddings = self.embeddings / norms
+                self.embeddings = emb / norms
                 self.index = "sklearn"
             else:
                 self.index = None
@@ -287,10 +294,13 @@ class ICDSemanticEngine:
         """Perform search using cosine similarity (sklearn or numpy fallback)."""
         if self.embeddings is None:
             return [], []
+            
+        # Ensure self.embeddings is treated as an array for the type checker
+        emb_matrix = np.asarray(self.embeddings)
         
         # Ensure query_embedding is 2D
         q_emb = query_embedding.reshape(1, -1)
-        similarities = cosine_similarity(q_emb, self.embeddings)[0]
+        similarities = cosine_similarity(q_emb, emb_matrix)[0]  # type: ignore
         
         # Get top-k indices
         top_indices = np.argsort(similarities)[::-1][:top_k]
@@ -345,12 +355,16 @@ class ICDSemanticEngine:
             "term": term,
             "icd_code": "UNKNOWN",
             "confidence": 0.0,
-            "note": "No matching ICD code found"
+            "note": "No matching ICD code found",
+            "status": "failed"
         }
     
     def _semantic_search_multi(self, term: str, top_k: int = 5) -> List[Dict[str, Any]]:
         """Perform semantic search and return multiple results."""
         try:
+            if self.model is None:
+                return []
+                
             # Encode query
             query_embedding = self.model.encode([term], convert_to_numpy=True)
             query_embedding = np.asarray(query_embedding)
@@ -452,8 +466,9 @@ class ICDSemanticEngine:
         
         return {
             "term": term,
-            "icd_code": "MAPPING_FAILED",
-            "confidence": 0.0
+            "icd_code": "UNKNOWN",
+            "confidence": 0.0,
+            "status": "not_found"
         }
 
     def _search_icd_data(self, term: str) -> Dict[str, Any]:

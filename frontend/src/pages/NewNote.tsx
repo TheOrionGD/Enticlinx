@@ -135,7 +135,7 @@ export const NewNote = () => {
         </div>
 
         {/* Predictive Insights Panel next to the form */}
-        <InsightPanel noteContent={content} />
+        <InsightPanel noteContent={content} patientName={patientName} />
       </div>
     </div>
   );

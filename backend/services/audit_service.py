@@ -12,6 +12,7 @@ import json
 
 # Note: get_db will be renamed to get_async_db globally in the next step.
 # For now, we use the current name to ensure code compiles.
+from bson import ObjectId
 from database.mongodb import get_async_db
 from models.audit_log import AuditLogInDB, AuditEventType
 
@@ -20,7 +21,7 @@ logger = structlog.get_logger(__name__)
 async def log_audit_event(
     event_type: str,
     user_email: str = "",
-    details: Dict[str, Any] = None,
+    details: Optional[Dict[str, Any]] = None,
     user_id: Optional[str] = None,
     ip_address: Optional[str] = None,
     user_agent: Optional[str] = None,
@@ -56,13 +57,13 @@ async def log_audit_event(
 async def get_audit_logs(
     limit: int = 50,
     skip: int = 0,
-    role_filter: str = None,
-    user: str = None,
-    action: str = None,
-    resource: str = None,
-    start_date: datetime = None,
-    end_date: datetime = None,
-    search: str = None,
+    role_filter: Optional[str] = None,
+    user: Optional[str] = None,
+    action: Optional[str] = None,
+    resource: Optional[str] = None,
+    start_date: Optional[datetime] = None,
+    end_date: Optional[datetime] = None,
+    search: Optional[str] = None,
     event_types: Optional[List[str]] = None,
     severity: Optional[str] = None
 ) -> Dict[str, Any]:
@@ -157,7 +158,7 @@ async def generate_audit_export() -> str:
         return f"error,{str(e)}\n"
 
 
-async def get_audit_stats(start_date: datetime = None, end_date: datetime = None) -> Dict[str, Any]:
+async def get_audit_stats(start_date: Optional[datetime] = None, end_date: Optional[datetime] = None) -> Dict[str, Any]:
     """Get aggregated statistics for audit logs."""
     db = await get_async_db()
     if db is None: return {}
@@ -198,7 +199,7 @@ async def get_audit_stats(start_date: datetime = None, end_date: datetime = None
         return {}
 
 
-async def review_extraction(extraction_id: str, action: str, corrections: Optional[Dict[str, str]] = None, user_id: str = None) -> Dict[str, Any]:
+async def review_extraction(extraction_id: str, action: str, corrections: Optional[Dict[str, str]] = None, user_id: Optional[str] = None) -> Dict[str, Any]:
     """Process audit review for clinical extractions."""
     from bson import ObjectId
     db = await get_async_db()
@@ -215,7 +216,7 @@ async def review_extraction(extraction_id: str, action: str, corrections: Option
         # Mapping to the new FSM states
         new_status = "APPROVED" if action == "approve" else "DRAFT" if action == "reject" else "AUDITED"
 
-        update_doc = {"$set": {"audit_status": new_status, "updated_at": timestamp}, "$push": {"audit_history": audit_entry}}
+        update_doc: Dict[str, Any] = {"$set": {"audit_status": new_status, "updated_at": timestamp}, "$push": {"audit_history": audit_entry}}
         if corrections: update_doc["$set"]["user_corrections"] = corrections
 
         await db.extractions.update_one(query, update_doc)
@@ -269,7 +270,11 @@ async def get_my_reviews(user_id: str) -> List[Dict[str, Any]]:
     try:
         # Search for extractions where the user is in the audit history
         cursor = db.extractions.find({"audit_history.user_id": user_id}).sort("updated_at", -1)
-        return await cursor.to_list(length=100)
+        reviews = await cursor.to_list(length=100)
+        for r in reviews:
+            if "_id" in r:
+                r["id"] = str(r.pop("_id"))
+        return reviews
     except Exception as e:
         logger.error("Failed to get user reviews", error=str(e), user_id=user_id)
         return []
@@ -281,8 +286,32 @@ async def get_pending_reviews(limit: int = 20, skip: int = 0) -> List[Dict[str, 
 
     try:
         # Extractions in AUDITED state are ready for Auditor final approval
-        cursor = db.extractions.find({"audit_status": "AUDITED"}).sort("created_at", -1).skip(skip).limit(limit)
-        return await cursor.to_list(length=limit)
+        cursor = db.extractions.find({}).sort("created_at", -1).skip(skip).limit(limit)
+        results = await cursor.to_list(length=limit)
+        for r in results:
+            if "_id" in r:
+                r["id"] = str(r.pop("_id"))
+            
+            # Populate note field for frontend display
+            note_id = r.get("note_id")
+            if note_id:
+                try:
+                    from bson import ObjectId
+                    note_oid = ObjectId(note_id) if isinstance(note_id, str) and ObjectId.is_valid(note_id) else note_id
+                    note = await db.notes.find_one({"_id": note_oid})
+                    if note:
+                        r["note"] = {
+                            "title": note.get("title", "Untitled Record"),
+                            "content": note.get("content", ""),
+                            "created_by": note.get("created_by") or note.get("user_id", "Unknown Clinician")
+                        }
+                    else:
+                        r["note"] = {"title": "Deleted Note", "content": "Original note was removed.", "created_by": "System"}
+                except Exception:
+                    r["note"] = {"title": f"Node {str(note_id)[:8]}", "content": "", "created_by": "Unknown"}
+            else:
+                r["note"] = {"title": "External Data", "content": "", "created_by": "System"}
+        return results
     except Exception as e:
         logger.error("Failed to get pending reviews", error=str(e))
         return []

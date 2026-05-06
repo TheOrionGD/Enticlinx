@@ -29,14 +29,9 @@ class Settings(BaseSettings):
     GROQ_API_KEY: str = ""
     GROQ_MODEL: str = "llama-3.3-70b-versatile"
 
-    # ── Redis ──────────────────────────────────────────────────────────────────
-    REDIS_HOST: str = "localhost"
-    REDIS_PORT: int = 6379
-    REDIS_PASSWORD: str = ""
-    REDIS_URI: str = ""
 
     # ── Backend Config ─────────────────────────────────────────────────────────
-    PORT: int = 6789
+    PORT: int = 8888
     NODE_ENV: str = "development"
     ALLOWED_ORIGINS: str = "http://localhost:4567,http://127.0.0.1:4567"
 
@@ -115,12 +110,6 @@ class Settings(BaseSettings):
         if not self.MONGODB_URI:
             raise ValueError("MONGODB_URI is required")
 
-        # Build Redis URI with password
-        if not self.REDIS_URI:
-            if self.REDIS_PASSWORD:
-                self.REDIS_URI = f"redis://:{self.REDIS_PASSWORD}@{self.REDIS_HOST}:{self.REDIS_PORT}/0"
-            else:
-                self.REDIS_URI = f"redis://{self.REDIS_HOST}:{self.REDIS_PORT}/0"
 
         # Validate environment - HARD FAILURES in production
         if self.NODE_ENV == "production":
@@ -128,8 +117,6 @@ class Settings(BaseSettings):
                 raise RuntimeError("Missing required environment variable: GEMINI_API_KEY")
             if not self.GROQ_API_KEY:
                 raise RuntimeError("Missing required environment variable: GROQ_API_KEY")
-            if not self.REDIS_PASSWORD:
-                raise RuntimeError("Missing required environment variable: REDIS_PASSWORD")
             # Grafana password validation for consistency with other secrets
             if not getattr(self, 'GRAFANA_PASSWORD', None):
                 raise RuntimeError("Missing required environment variable: GRAFANA_PASSWORD")

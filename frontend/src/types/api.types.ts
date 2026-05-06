@@ -16,6 +16,7 @@ export interface ClinicalNote {
     [key: string]: any;
   } | null;
   status: 'CREATED' | 'PROCESSING' | 'AI_PROCESSED' | 'DOCTOR_REVIEW' | 'AUDIT' | 'FINALIZED' | 'ERROR';
+  review_priority?: string;
   entities: Entity[];
   clinicalIntelligence?: any;
   confidence: number | null;

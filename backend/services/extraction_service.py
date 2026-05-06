@@ -4,12 +4,13 @@ Clinical entity extraction with job tracking and result linking.
 """
 
 import hashlib
+import json
 import structlog  # type: ignore
 import uuid
 import time
 import asyncio
+from typing import Dict, Any, List, Optional
 from datetime import datetime, timezone
-from typing import Optional
 from bson import ObjectId  # type: ignore
 from database.mongodb import get_async_db, get_database, get_client  # type: ignore
 from models.extraction import ExtractionInDB  # type: ignore
@@ -80,18 +81,32 @@ async def synthesize_remedies(note_text: str, entities: list) -> dict:
     
     try:
         response = await client.chat.completions.create(
-            model="llama3-70b-8192",
+            model=settings.GROQ_MODEL,
             messages=[{"role": "user", "content": prompt}],
             temperature=0.3,
             max_tokens=200
         )
         content = (response.choices[0].message.content or "").strip()
-        import json
-        result = json.loads(content)
-        return result
+        if not content:
+            logger.warning("Groq returned empty response for remedies")
+            return {"remedies": [], "confidence": 0.0}
+
+        # Isolate JSON
+        json_start = content.find("{")
+        json_end = content.rfind("}") + 1
+        if json_start == -1 or json_end == 0:
+            logger.error("No JSON found in remedies response", response=content[:200])
+            return {"remedies": [], "confidence": 0.0}
+
+        try:
+            result = json.loads(content[json_start:json_end])
+            return result
+        except json.JSONDecodeError as je:
+            logger.error("JSON decode error in remedies", error=str(je))
+            return {"remedies": [], "confidence": 0.0}
     except Exception as e:
-        logger.exception("Remedy synthesis failed - critical AI failure")
-        raise
+        logger.warning("Remedy synthesis failed - non-critical fallback used", error=str(e))
+        return {"remedies": [], "confidence": 0.0}
 
 
 async def query_biohert_protocols(note_text: str, entities: list) -> dict:
@@ -116,18 +131,32 @@ async def query_biohert_protocols(note_text: str, entities: list) -> dict:
     
     try:
         response = await client.chat.completions.create(
-            model="llama3-70b-8192",
+            model=settings.GROQ_MODEL,
             messages=[{"role": "user", "content": prompt}],
             temperature=0.3,
             max_tokens=200
         )
         content = (response.choices[0].message.content or "").strip()
-        import json
-        result = json.loads(content)
-        return result
+        if not content:
+            logger.warning("Groq returned empty response for protocols")
+            return {"protocols": [], "confidence": 0.0}
+
+        # Isolate JSON
+        json_start = content.find("{")
+        json_end = content.rfind("}") + 1
+        if json_start == -1 or json_end == 0:
+            logger.error("No JSON found in protocols response", response=content[:200])
+            return {"protocols": [], "confidence": 0.0}
+
+        try:
+            result = json.loads(content[json_start:json_end])
+            return result
+        except json.JSONDecodeError as je:
+            logger.error("JSON decode error in protocols", error=str(je))
+            return {"protocols": [], "confidence": 0.0}
     except Exception as e:
-        logger.exception("Protocol query failed - critical AI failure")
-        raise
+        logger.warning("Protocol query failed - non-critical fallback used", error=str(e))
+        return {"protocols": [], "confidence": 0.0}
 
 
 async def risk_stratification(entities: list) -> dict:
@@ -169,18 +198,32 @@ async def evaluate_clinical_markers(note_text: str) -> dict:
     
     try:
         response = await client.chat.completions.create(
-            model="llama3-70b-8192",
+            model=settings.GROQ_MODEL,
             messages=[{"role": "user", "content": prompt}],
             temperature=0.3,
             max_tokens=200
         )
         content = (response.choices[0].message.content or "").strip()
-        import json
-        result = json.loads(content)
-        return result
+        if not content:
+            logger.warning("Groq returned empty response for markers")
+            return {"markers": [], "confidence": 0.0}
+
+        # Isolate JSON
+        json_start = content.find("{")
+        json_end = content.rfind("}") + 1
+        if json_start == -1 or json_end == 0:
+            logger.error("No JSON found in markers response", response=content[:200])
+            return {"markers": [], "confidence": 0.0}
+
+        try:
+            result = json.loads(content[json_start:json_end])
+            return result
+        except json.JSONDecodeError as je:
+            logger.error("JSON decode error in markers", error=str(je))
+            return {"markers": [], "confidence": 0.0}
     except Exception as e:
-        logger.exception("Marker evaluation failed - critical AI failure")
-        raise
+        logger.warning("Marker evaluation failed - non-critical fallback used", error=str(e))
+        return {"markers": [], "confidence": 0.0}
 
 
 async def process_extraction(
@@ -222,6 +265,22 @@ async def process_extraction(
             status_code=400,
             detail=f"Invalid pipeline input: {str(e)}"
         )
+
+    # ── Job Status Management ──────────────────────────────────────────
+    # If this is an async job, transition from QUEUED to PROCESSING
+    if job_id:
+        from services.job_service import atomic_transition
+        try:
+            # We transition from QUEUED (set by JobService.create_job) to PROCESSING
+            await atomic_transition(
+                job_id=job_id,
+                from_status=JobStatus.QUEUED,
+                to_status=JobStatus.PROCESSING
+            )
+            logger.info("Job transitioned to PROCESSING", job_id=job_id)
+        except Exception as e:
+            # If transition fails, it might be already processing or finished
+            logger.warning("Optional job transition failed", job_id=job_id, error=str(e))
 
     # ── Idempotency Check (Content-Aware) ──────────────────────────────
     content_hash = compute_content_hash(note_text, model_version)
@@ -348,8 +407,10 @@ async def process_extraction(
         latency = time.time() - start_time
 
         # --- Extract entities from pipeline result ---
-        if "data" in pipeline_result and "entities" in pipeline_result["data"]:
-            entities_raw = pipeline_result["data"]["entities"]
+        if "data" in pipeline_result and "extracted_entities" in pipeline_result["data"]:
+            entities_raw = pipeline_result["data"]["extracted_entities"]
+        elif "extracted_entities" in pipeline_result:
+            entities_raw = pipeline_result["extracted_entities"]
         elif "entities" in pipeline_result:
             entities_raw = pipeline_result["entities"]
         else:
@@ -406,14 +467,51 @@ async def process_extraction(
             "icd11_mapping": {
                 "primary_code": risk_result.get("primary_code", "UNKNOWN"),
                 "confidence": avg_confidence,
-                "all_mappings": [e["icd_code"] for e in entities_data if e.get("icd_code") and e.get("icd_code") not in ["UNKNOWN", "MAPPING_FAILED"]]
+                "all_mappings": [e["icd_code"] for e in entities_data if e.get("icd_code") and e.get("icd_code") not in ["UNKNOWN", "MAPPING_FAILED", "ERROR_MAPPING_FAILED"]]
             }
         }
         
-        if clinical_intelligence_data:
-            clinical_intelligence_data.update(biohert_data)
-        else:
+        if not clinical_intelligence_data:
             clinical_intelligence_data = biohert_data
+        else:
+            clinical_intelligence_data.update(biohert_data)
+            
+        # --- Mandatory Fallback Layer ---
+        # Ensure clinical_intelligence_data has the expected structure for frontend consumption
+        if not clinical_intelligence_data:
+             clinical_intelligence_data = {}
+             
+        if not clinical_intelligence_data.get("clinical_summary") and not clinical_intelligence_data.get("summary"):
+            fallback_msg = clinical_intelligence_data.get("analysis") or pipeline_result.get("clinical_summary") or "No AI insight available (fallback applied)"
+            clinical_intelligence_data["clinical_summary"] = fallback_msg
+            clinical_intelligence_data["clinical_insight"] = fallback_msg
+            clinical_intelligence_data["summary"] = fallback_msg
+            
+        # Ensure 'entities' key exists and is a dict with expected keys
+        if "entities" not in clinical_intelligence_data or not isinstance(clinical_intelligence_data["entities"], dict):
+            # Try to build from flat entities_data if it's missing or invalid
+            categorized = {
+                "diagnoses": [], "symptoms": [], "medications": [], "procedures": [], "findings": []
+            }
+            for e in entities_data:
+                etype = (e.get("type") or "PROBLEM").upper()
+                text = e.get("text", "")
+                if etype in ["PROBLEM", "DIAGNOSIS"]: categorized["diagnoses"].append(text)
+                elif etype == "SYMPTOM": categorized["symptoms"].append(text)
+                elif etype == "MEDICATION": categorized["medications"].append(text)
+                elif etype == "PROCEDURE": categorized["procedures"].append(text)
+                else: categorized["findings"].append(text)
+            
+            clinical_intelligence_data["entities"] = categorized
+
+        if not clinical_intelligence_data.get("icd11_codes") and not clinical_intelligence_data.get("icd_mapping"):
+            # Map from biohert icd11_mapping if possible
+            bio_icd_raw = biohert_data.get("icd11_mapping", {}).get("all_mappings", [])
+            bio_icd = bio_icd_raw if isinstance(bio_icd_raw, list) else []
+            formatted_codes = [{"code": c, "confidence": 0.7} for c in bio_icd]
+            clinical_intelligence_data["icd11_codes"] = formatted_codes
+            clinical_intelligence_data["suggested_codes"] = formatted_codes
+            clinical_intelligence_data["icd_mapping"] = formatted_codes
 
         extraction = ExtractionInDB(
             note_id=note_id,
@@ -433,11 +531,8 @@ async def process_extraction(
         extraction_data = extraction.model_dump(by_alias=True)
         extraction_data["content_hash"] = content_hash  # Link to truth
         
-        # Attach structured clinical intelligence output if extraction succeeded
-        if clinical_intel_result.get("success") and not clinical_intel_result.get("fallback"):
-            extraction_data["clinical_intelligence"] = clinical_intel_result.get("data")
-        else:
-            extraction_data["clinical_intelligence"] = clinical_intelligence_data
+        # Use the merged intelligence data (BioHert + LLM)
+        extraction_data["clinical_intelligence"] = clinical_intelligence_data
         
         client = get_client()
         if not client:
@@ -485,7 +580,7 @@ async def process_extraction(
                         "$set": {
                             "status": "AI_PROCESSED", 
                             "review_priority": review_priority,
-                            "clinical_intelligence": clinical_intel_result.get("data") if clinical_intel_result.get("success") else None,
+                            "clinical_intelligence": clinical_intelligence_data,
                             "updated_at": datetime.now(timezone.utc)
                         }
                     }
@@ -575,6 +670,7 @@ async def process_extraction(
                                 "$set": {
                                     "status": "AI_PROCESSED", 
                                     "review_priority": review_priority,
+                                    "clinical_intelligence": clinical_intelligence_data,
                                     "updated_at": datetime.now(timezone.utc)
                                 }
                             },
@@ -752,17 +848,7 @@ async def trigger_extraction_async(
     user_email: str
 ) -> dict:
     """
-    Trigger extraction as an async job with strict ordering guarantee.
-    
-    Ordering Guarantee: DB INSERT → TASK ENQUEUE → MARK QUEUED
-    
-    Step 1: PERSIST Job to MongoDB (PENDING state) - Atomic write
-    Step 2: DISPATCH to Celery queue - Task is enqueued
-    Step 3: MARK QUEUED and update Note status - Async notification
-    
-    If Step 1 fails: Return error (no job persisted)
-    If Step 2 fails: Mark job as FAILED (already persisted)
-    If Step 3 fails: Still succeeds (async broadcast is non-critical)
+    Trigger extraction as an async job using in-process background tasks.
     
     Returns:
         {"success": true, "job_id": "..."} on success
@@ -770,99 +856,14 @@ async def trigger_extraction_async(
     """
     from services.job_service import JobService
     
-    # Step 1: PERSIST Job to MongoDB (PENDING)
-    # Truth store write BEFORE any async activity.
     try:
+        # Step 1: PERSIST Job to MongoDB (PENDING)
         job = await JobService.create_job(note_id=note_id, user_id=user_email)
         job_id = job.job_id
         
-        logger.info(f"[CREATE] job_id={job_id} Step 1 complete: Job persisted and queued", 
-                   job_id=job_id, note_id=note_id, status="QUEUED")
+        logger.info("Extraction job created", job_id=job_id, note_id=note_id)
         
-    except Exception as e:
-        error_msg = str(e)[:100]
-        logger.error(
-            "Step 1 FAILED: DB Persistence Error - job creation failed",
-            error=error_msg,
-            note_id=note_id,
-            error_category="DB_PERSISTENCE"
-        )
-        return {
-            "success": False,
-            "error": f"Internal state error: failed to persist job - {str(e)}"
-        }
-
-    # Step 1.5: OPTIONAL VERIFICATION (Non-blocking)
-    try:
-        from pymongo import ReadPreference
-        db = await get_async_db()
-        primary_coll = db.jobs.with_options(read_preference=ReadPreference.PRIMARY) # type: ignore
-        
-        existing = None
-        if ObjectId.is_valid(job_id):
-            existing = await primary_coll.find_one({"_id": ObjectId(job_id)})
-        if not existing:
-            existing = await primary_coll.find_one({"job_id": job_id})
-
-        if not existing:
-            # Wait briefly for primary visibility before dispatching
-            for attempt in range(6):
-                await asyncio.sleep(0.5)
-                if ObjectId.is_valid(job_id):
-                    existing = await primary_coll.find_one({"_id": ObjectId(job_id)})
-                if not existing:
-                    existing = await primary_coll.find_one({"job_id": job_id})
-                if existing:
-                    logger.info(
-                        "DISPATCH_GUARD_RECOVERY: Job became visible on primary",
-                        job_id=job_id,
-                        attempt=attempt + 1
-                    )
-                    break
-
-        if not existing:
-            logger.warning("DISPATCH_GUARD_MISS: Job not immediately visible on primary, proceeding anyway", job_id=job_id)
-        else:
-            logger.info(f"[DISPATCH_GUARD] job_id={job_id} confirmed and visible on primary", job_id=job_id)
-    except Exception as e:
-        logger.warning("Verification step skipped or failed", job_id=job_id, error=str(e))
-
-    # Step 2: DISPATCH to Celery queue
-    try:
-        from worker.tasks import extract_entities_task  # type: ignore
-        logger.info(f"[DISPATCH] Enqueueing extraction task for job_id={job_id}", job_id=job_id)
-        
-        try:
-            extract_entities_task.delay(job_id)
-        except TypeError:
-            logger.warning("Task delay signature not supported, falling back to apply_async", job_id=job_id)
-            extract_entities_task.apply_async(args=[job_id], countdown=3)
-        
-        logger.info(f"[DISPATCH_SUCCESS] job_id={job_id} task queued for worker", job_id=job_id)
-    except Exception as e:
-        error_msg = str(e)[:100]
-        logger.error("Step 2 FAILED: Celery Dispatch Error", error=error_msg, job_id=job_id)
-        
-        # Attempt recovery: mark job as FAILED
-        try:
-            from services.job_service import JobStatus
-            db = await get_async_db()
-            await db.jobs.update_one(
-                {"_id": ObjectId(job_id)}, 
-                {"$set": {
-                    "status": JobStatus.FAILED, 
-                    "error_message": f"Dispatch failure: {error_msg}",
-                    "updated_at": datetime.now(timezone.utc)
-                }}
-            )
-        except Exception as e:
-            logger.exception("Step 2 recovery failed - critical state mismatch")
-            raise
-        
-        return {"success": False, "error": f"Task dispatch failed: {error_msg}"}
-
-    # Step 3: Transition Note status and notify (Non-blocking success)
-    try:
+        # Step 2: Transition Note status to PROCESSING
         db = await get_async_db()
         await db.notes.update_one(
             {"_id": ObjectId(note_id)},
@@ -872,7 +873,16 @@ async def trigger_extraction_async(
             }}
         )
         
-        # Broadcast WebSocket update (non-blocking)
+        # Step 3: Launch background task within the same process
+        # This replaces the Celery dispatch logic.
+        asyncio.create_task(process_extraction(
+            note_id=note_id,
+            note_text=note_text,
+            job_id=job_id,
+            user_id=user_email
+        ))
+        
+        # Step 4: Broadcast WebSocket update (non-blocking)
         try:
             from routes.ws import manager
             await manager.broadcast({
@@ -882,20 +892,23 @@ async def trigger_extraction_async(
                 "job_id": job_id,
                 "timestamp": datetime.now(timezone.utc).isoformat()
             })
-        except Exception as e:
-            logger.exception("Step 3 broadcast failed")
-            raise
-        
+        except Exception:
+            pass # Non-critical
+            
         await log_audit_event("EXTRACTION_TRIGGERED", user_email, {"note_id": note_id, "job_id": job_id})
         
+        return {
+            "success": True,
+            "job_id": job_id,
+            "message": "Extraction started successfully"
+        }
+        
     except Exception as e:
-        logger.warning("Step 3 (Post-dispatch) had minor issues", error=str(e))
-
-    return {
-        "success": True,
-        "job_id": job_id,
-        "message": "Extraction queued successfully"
-    }
+        logger.error("Failed to trigger extraction", error=str(e), note_id=note_id)
+        return {
+            "success": False,
+            "error": f"Failed to start extraction: {str(e)}"
+        }
 
 
 async def review_entity(extraction_id: str, entity_index: int, action: str, user: dict, payload: Optional[dict] = None) -> dict:

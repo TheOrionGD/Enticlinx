@@ -56,6 +56,8 @@ class PaginatedResponse(BaseModel):
 def success_response(
     data: Any = None, 
     message: Optional[str] = None,
+    state: str = "HEALTHY",
+    error_code: Optional[str] = None,
     system_mode: str = "normal",
     source_of_truth: str = "primary",
     warnings: list[str] | None = None
@@ -65,6 +67,8 @@ def success_response(
     """
     response = {
         "success": True,
+        "state": state,
+        "error_code": error_code,
         "data": data,
         "system_mode": system_mode,
         "source_of_truth": source_of_truth,

@@ -48,7 +48,9 @@ PERMISSIONS = {
         "audit.view_all",
         "audit.review",
         "notes.view_all",
-        "notes.finalize"
+        "notes.finalize",
+        "chat.use",
+        "analytics.view"
     },
     Role.CODER: {
         "notes.view_all",
@@ -68,13 +70,13 @@ PERMISSIONS = {
 # ── FINITE STATE MACHINE (FSM) ───────────────────────────────────────────────
 # Nurse → AI Processing → Doctor Review → Auditor → Finalization
 VALID_TRANSITIONS = {
-    "CREATED": ["PROCESSING", "AI_PROCESSED"],
-    "PROCESSING": ["AI_PROCESSED", "ERROR"],
-    "AI_PROCESSED": ["DOCTOR_REVIEW"],
-    "DOCTOR_REVIEW": ["AUDIT", "CREATED", "ERROR"], # AUDIT = Approved, CREATED = Rejected
-    "AUDIT": ["FINALIZED", "DOCTOR_REVIEW"], # Can be sent back for revision
-    "ERROR": ["CREATED", "PROCESSING"],
-    "FINALIZED": []
+    "CREATED": ["CREATED", "PROCESSING", "AI_PROCESSED"],
+    "PROCESSING": ["PROCESSING", "AI_PROCESSED", "ERROR"],
+    "AI_PROCESSED": ["AI_PROCESSED", "DOCTOR_REVIEW", "AUDIT"],
+    "DOCTOR_REVIEW": ["DOCTOR_REVIEW", "AUDIT", "CREATED", "ERROR"], # AUDIT = Approved, CREATED = Rejected
+    "AUDIT": ["AUDIT", "FINALIZED", "DOCTOR_REVIEW"], # Can be sent back for revision
+    "ERROR": ["ERROR", "CREATED", "PROCESSING"],
+    "FINALIZED": ["FINALIZED"]
 }
 
 # Role-based status ownership (who can transition TO this state)

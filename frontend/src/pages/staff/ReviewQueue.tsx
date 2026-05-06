@@ -31,9 +31,9 @@ export const ReviewQueue = () => {
   }, [fetchQueue]);
 
   const filteredQueue = queue.filter(item => {
-    const matchesSearch = item.note.title.toLowerCase().includes(search.toLowerCase()) || 
+    const matchesSearch = (item.note?.title || '').toLowerCase().includes(search.toLowerCase()) || 
                          item.note_id.toLowerCase().includes(search.toLowerCase()) ||
-                         item.note.created_by.toLowerCase().includes(search.toLowerCase());
+                         (item.note?.created_by || '').toLowerCase().includes(search.toLowerCase());
     const matchesSpecialty = selectedSpecialty === 'ALL' || (item.note?.title || '').toUpperCase().includes(selectedSpecialty);
     return matchesSearch && matchesSpecialty;
   });
@@ -147,7 +147,7 @@ export const ReviewQueue = () => {
                         {(item.note?.title || 'Untitled Record').toUpperCase()}
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-sm text-slate-900">{item.note.created_by}</td>
+                    <td className="px-6 py-4 text-sm text-slate-900">{item.note?.created_by || 'Unknown'}</td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-2">
                         <div className="w-full bg-slate-100 h-1.5 overflow-hidden rounded">

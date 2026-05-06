@@ -1,4 +1,5 @@
 import asyncio
+from typing import Any
 from datetime import datetime, timezone, timedelta
 
 import inspect
@@ -29,9 +30,21 @@ def _normalize_job_status(status: str | None) -> str:
 
 
 async def _hydrate_note_extraction_fields(note: dict) -> dict:
-    note_id = str(note.get("id") or note.get("_id") or "")
+    # 1. ID handling (Mandatory for NoteResponse)
+    if "_id" in note:
+        note["id"] = str(note.pop("_id"))
+    elif "id" in note:
+        note["id"] = str(note["id"])
+    
+    note_id = note.get("id", "")
     note["created_by"] = note.get("created_by") or note.get("user_id") or ""
+    
+    # 2. Status hydration
     note["extraction_status"] = _normalize_job_status(await derive_note_extraction_status(note_id))
+
+    # 3. Timestamp sanity check
+    if "created_at" in note and "updated_at" not in note:
+        note["updated_at"] = note["created_at"]
 
     note["entities"] = []
     note["confidence"] = None
@@ -51,9 +64,26 @@ async def _hydrate_note_extraction_fields(note: dict) -> dict:
             note["processed_at"] = extraction.get("created_at")
             note["latency_ms"] = extraction.get("latency_ms")
             note["ai_analysis"] = extraction.get("ai_analysis")
-            note["clinical_intelligence"] = extraction.get("clinical_intelligence")
+            
+            # Ensure clinical_intelligence has mandatory keys for frontend
+            intel = extraction.get("clinical_intelligence") or {}
+            if not intel.get("clinical_summary") and not intel.get("summary"):
+                intel["clinical_summary"] = "Processing intelligence..."
+            if not intel.get("icd11_codes") and not intel.get("icd_mapping"):
+                intel["icd11_codes"] = []
+            
+            note["clinical_intelligence"] = intel
             # Routing optimization: if confidence is very high, we could potentially 
             # flag it here, but actual status transition happens in trigger_extraction_async
+
+    # Final safety check for UI stability
+    if note.get("clinical_intelligence") is None:
+        note["clinical_intelligence"] = {
+            "clinical_summary": "No intelligence data available.",
+            "icd11_codes": [],
+            "risk_level": "LOW",
+            "entities": {"diagnoses": [], "symptoms": [], "medications": [], "procedures": []}
+        }
 
     # Ensure patient_metadata is present
     if "patient_metadata" not in note:
@@ -131,13 +161,13 @@ async def create_note(request: NoteCreateRequest, user_id: str) -> dict:
     out["latency_ms"] = None
 
     try:
-        await log_audit_event("NOTE_CREATED", str(user_id), {"note_id": out["id"]})
+        await log_audit_event("NOTE_CREATED", user_id, {"note_id": out["id"]})
     except Exception as e: logger.warning("Silent error suppressed", error=str(e))
 
     return out
 
 
-async def get_notes(user_id: str = None, user_role: str = None, skip: int = 0, limit: int = 50, status: str = None) -> list:
+async def get_notes(user_id: str | None = None, user_role: str | None = None, skip: int = 0, limit: int = 50, status: str | None = None) -> list:
     db = await get_async_db()
 
     query = {}
@@ -180,13 +210,6 @@ async def get_notes(user_id: str = None, user_role: str = None, skip: int = 0, l
     hydrated_notes = []
     for n in notes:
         if isinstance(n, dict):
-            if "_id" in n:
-                n["id"] = str(n.pop("_id"))
-            elif "id" not in n:
-                n["id"] = n.get("id")
-            # Ensure required fields for response models
-            if "created_at" in n and "updated_at" not in n:
-                n["updated_at"] = n["created_at"]
             hydrated_notes.append(await _hydrate_note_extraction_fields(n))
         else:
             hydrated_notes.append(n)
@@ -200,26 +223,17 @@ async def get_note_by_id(note_id: str) -> dict | None:
         return None
     note = await db.notes.find_one({"_id": ObjectId(note_id)})
     if note and isinstance(note, dict):
-        if "_id" in note:
-            note["id"] = str(note.pop("_id"))
-        elif "id" not in note:
-            note["id"] = note_id
-
-        # Ensure required response fields are always present.
-        if "created_at" in note and "updated_at" not in note:
-            note["updated_at"] = note["created_at"]
-
         note = await _hydrate_note_extraction_fields(note)
 
     return note
 
 
-async def delete_note(note_id: str, user_id: str = None) -> bool:
+async def delete_note(note_id: str, user_id: str | None = None) -> bool:
     db = await get_async_db()
     if not ObjectId.is_valid(note_id):
         return False
 
-    query = {"_id": ObjectId(note_id)}
+    query: dict[str, Any] = {"_id": ObjectId(note_id)}
     if user_id:
         query["user_id"] = user_id
 
@@ -230,27 +244,28 @@ async def delete_note(note_id: str, user_id: str = None) -> bool:
 # ── CONCURRENCY & WORKFLOW SERVICE METHODS ────────────────────────────────────
 
 async def lock_note(note_id: str, user_id: str) -> dict | None:
-    """Acquire a lock on a note with rate limiting."""
+    """Acquire a lock on a note with idempotency and timeout handling."""
     db = await get_async_db()
     if not ObjectId.is_valid(note_id): return None
     
-    # Check for rapid repeated attempts (simple rate limiting)
-    # Get current lock state to check cooldown
+    # 1. Idempotency Check: Get current state
     note = await db.notes.find_one({"_id": ObjectId(note_id)})
-    if note and note.get("locked_by") == user_id:
-        # User already holds the lock, but let's check if they are spamming re-locks
-        last_lock = note.get("locked_at")
-        if last_lock:
-            if last_lock.tzinfo is None:
-                last_lock = last_lock.replace(tzinfo=timezone.utc)
-            if (datetime.now(timezone.utc) - last_lock).total_seconds() < 2:
+    if not note: return None
 
-                return None # Rate limited
+    # 2. Check if user already holds a valid lock
+    if note.get("locked_by") == user_id:
+        locked_at = note.get("locked_at")
+        if locked_at:
+            if locked_at.tzinfo is None:
+                locked_at = locked_at.replace(tzinfo=timezone.utc)
+            # If lock is still fresh (e.g., less than 14 minutes old), just return the note
+            if (datetime.now(timezone.utc) - locked_at).total_seconds() < 840: # 14 mins
+                return await _hydrate_note_extraction_fields(note)
 
-    # Auto-release locks older than 15 minutes
+    # 3. Auto-release locks older than 15 minutes
     lock_timeout = datetime.now(timezone.utc) - timedelta(minutes=15)
     
-    # Try to acquire lock if unlocked OR if previous lock expired OR if already locked by me
+    # 4. Attempt to acquire/refresh lock
     result = await db.notes.find_one_and_update(
         {
             "_id": ObjectId(note_id),
@@ -270,8 +285,10 @@ async def lock_note(note_id: str, user_id: str) -> dict | None:
     )
     
     if result:
+        # Only log audit if it was a "new" lock acquisition or a significant refresh
         await log_audit_event("NOTE_LOCKED", user_id, {"note_id": note_id})
-        return await get_note_by_id(note_id)
+        return await _hydrate_note_extraction_fields(result)
+    
     return None
 
 async def unlock_note(note_id: str, user_id: str, force: bool = False) -> bool:
@@ -279,19 +296,36 @@ async def unlock_note(note_id: str, user_id: str, force: bool = False) -> bool:
     db = await get_async_db()
     if not ObjectId.is_valid(note_id): return False
     
-    query = {"_id": ObjectId(note_id)}
-    if not force:
-        query["locked_by"] = user_id
+    # 1. Check current state
+    note = await db.notes.find_one({"_id": ObjectId(note_id)})
+    if not note: return False
+    
+    # 2. If already unlocked, we are done
+    if note.get("locked_by") is None:
+        return True
         
+    # 3. If locked by someone else, we need force=True to unlock
+    if not force and note.get("locked_by") != user_id:
+        # Check if lock expired (15 mins)
+        locked_at = note.get("locked_at")
+        if locked_at:
+            if locked_at.tzinfo is None:
+                locked_at = locked_at.replace(tzinfo=timezone.utc)
+            if (datetime.now(timezone.utc) - locked_at).total_seconds() > 900:
+                pass # Allow release of expired lock
+            else:
+                return False # Still locked by someone else
+    
+    # 4. Perform the unlock
     result = await db.notes.update_one(
-        query,
+        {"_id": ObjectId(note_id)},
         {"$set": {"locked_by": None, "locked_at": None}}
     )
     
     if result.modified_count > 0:
         await log_audit_event("NOTE_UNLOCKED", user_id, {"note_id": note_id, "forced": force})
-        return True
-    return False
+        
+    return True
 
 async def update_note_with_validation(note_id: str, request: NoteCreateRequest, user: dict) -> dict:
     """Update note with strict FSM, Role, and Lock validation."""
@@ -305,7 +339,7 @@ async def update_note_with_validation(note_id: str, request: NoteCreateRequest, 
     current_status = note.get("status", "CREATED")
     
     # 1. State-Based Edit Restriction
-    if not can_edit_in_status(user_role, current_status):
+    if not user_role or not can_edit_in_status(user_role, current_status):
         raise ValueError(f"Edits not allowed in status {current_status} for role {user_role}")
         
     # 2. Concurrency Control (Lock Check)
@@ -328,4 +362,7 @@ async def update_note_with_validation(note_id: str, request: NoteCreateRequest, 
     )
     
     await log_audit_event("NOTE_EDITED", user_id, {"note_id": note_id})
-    return await get_note_by_id(note_id)
+    note = await get_note_by_id(note_id)
+    if not note:
+        raise ValueError("Failed to retrieve updated note")
+    return note

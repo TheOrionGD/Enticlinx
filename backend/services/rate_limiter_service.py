@@ -1,44 +1,28 @@
 """
 Rate limiting service for API endpoints
-Implements per-user rate limiting using Redis
+Simplified in-memory rate limiting without Redis.
 """
-import redis.asyncio as redis
+import asyncio
+import time
 from datetime import datetime, timedelta
 import structlog
-from core.config import settings
+from typing import Dict, Tuple, Optional
 
 logger = structlog.get_logger()
 
-from typing import Any
-redis_client: Any = None
-
-
-async def init_redis():
-    """Initialize Redis connection"""
-    global redis_client
-    try:
-        redis_client = redis.from_url(settings.REDIS_URI, decode_responses=True)
-        logger.info("Rate limiter Redis connection initialized")
-    except Exception as e:
-        logger.error("Failed to initialize rate limiter Redis", error=str(e))
-
-
-async def get_redis_client():
-    """Get Redis client instance"""
-    global redis_client
-    if redis_client is None:
-        await init_redis()
-    return redis_client
-
+# ── In-Memory Store ─────────────────────────────────────────────────────────
+# { "rate_limit:endpoint:user_email": [timestamp1, timestamp2, ...] }
+_store: Dict[str, list] = {}
+_lock = asyncio.Lock()
 
 async def check_rate_limit(
     user_email: str,
     endpoint: str,
     max_requests: int = 10,
     time_window_seconds: int = 60
-) -> tuple:
+) -> Tuple[bool, int, int]:
     """
-    Check if user has exceeded rate limit
+    Check if user has exceeded rate limit using in-memory store.
     
     Args:
         user_email: User identifier
@@ -49,67 +33,77 @@ async def check_rate_limit(
     Returns:
         (is_allowed: bool, current_count: int, reset_timestamp: int)
     """
-    try:
-        redis = await get_redis_client()
-        key = f"rate_limit:{endpoint}:{user_email}"
+    key = f"rate_limit:{endpoint}:{user_email}"
+    now = time.time()
+    window_start = now - time_window_seconds
+    
+    async with _lock:
+        # Initialize or clean stale entries
+        timestamps = _store.get(key, [])
+        timestamps = [t for t in timestamps if t > window_start]
         
-        current_count = await redis.incr(key)
-        
-        if current_count == 1:
-            # First request in window, set expiration
-            await redis.expire(key, time_window_seconds)
-            ttl = time_window_seconds
-        else:
-            # Get remaining TTL
-            ttl = await redis.ttl(key)
-            if ttl == -1:
-                ttl = time_window_seconds
-        
-        reset_timestamp = int((datetime.now() + timedelta(seconds=ttl)).timestamp())
+        current_count = len(timestamps) + 1
         is_allowed = current_count <= max_requests
         
+        if is_allowed:
+            timestamps.append(now)
+        
+        _store[key] = timestamps
+        
+        # Calculate reset timestamp (time when the oldest request in the window expires)
+        if timestamps:
+            oldest = min(timestamps)
+            reset_in = max(0, int(oldest + time_window_seconds - now))
+        else:
+            reset_in = time_window_seconds
+            
+        reset_timestamp = int(now + reset_in)
+        
         logger.info(
-            "Rate limit check",
+            "Rate limit check (In-Memory)",
             user=user_email,
             endpoint=endpoint,
-            current=current_count,
+            current=len(timestamps),
             limit=max_requests,
             allowed=is_allowed
         )
         
-        return is_allowed, current_count, reset_timestamp
-        
-    except Exception as e:
-        logger.error("Rate limit check failed (FAIL_OPEN)", error=str(e))
-        # Fail open - allow request if Redis is down/loop closed
-        return True, 0, int((datetime.now() + timedelta(seconds=60)).timestamp())
+        return is_allowed, len(timestamps), reset_timestamp
 
 
 async def reset_rate_limit(user_email: str, endpoint: str) -> bool:
     """Reset rate limit for a user on an endpoint"""
-    try:
-        redis = await get_redis_client()
-        key = f"rate_limit:{endpoint}:{user_email}"
-        await redis.delete(key)
+    key = f"rate_limit:{endpoint}:{user_email}"
+    async with _lock:
+        if key in _store:
+            del _store[key]
         logger.info("Rate limit reset", user=user_email, endpoint=endpoint)
         return True
-    except Exception as e:
-        logger.error("Failed to reset rate limit", error=str(e))
-        return False
 
 
 async def get_rate_limit_status(user_email: str, endpoint: str) -> dict:
     """Get current rate limit status for a user"""
-    try:
-        redis = await get_redis_client()
-        key = f"rate_limit:{endpoint}:{user_email}"
-        current_count = await redis.get(key)
-        ttl = await redis.ttl(key)
+    key = f"rate_limit:{endpoint}:{user_email}"
+    now = time.time()
+    
+    async with _lock:
+        timestamps = _store.get(key, [])
+        # We don't clean here to keep it simple, just filter
+        valid_timestamps = [t for t in timestamps if t > (now - 60)] # Default window
         
+        ttl = 0
+        if valid_timestamps:
+            oldest = min(valid_timestamps)
+            ttl = max(0, int(oldest + 60 - now))
         return {
-            "current_requests": int(current_count) if current_count else 0,
-            "reset_in_seconds": ttl if ttl > 0 else 0
+            "current_requests": len(valid_timestamps),
+            "reset_in_seconds": ttl
         }
-    except Exception as e:
-        logger.error("Failed to get rate limit status", error=str(e))
-        return {"current_requests": 0, "reset_in_seconds": 0}
+
+
+async def _reset_all_rate_limits() -> bool:
+    """Internal use only: Reset all rate limits (for testing)"""
+    async with _lock:
+        _store.clear()
+        logger.info("All rate limits reset (Testing)")
+        return True

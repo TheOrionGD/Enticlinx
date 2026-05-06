@@ -38,6 +38,7 @@ const normalizeClinicalNote = (raw: any): ClinicalNote => {
     patient_name: raw.patient_name ?? raw.patientName ?? undefined,
     patient_metadata: raw.patient_metadata ?? raw.patientMetadata ?? null,
     status: status as ClinicalNote['status'],
+    review_priority: raw.review_priority ?? 'NORMAL',
 
     entities,
     clinicalIntelligence: raw.clinical_intelligence ?? null,
@@ -101,6 +102,8 @@ interface NoteState {
   uploadNoteFile: (file: File) => Promise<void>;
   processNote: (id: string) => Promise<void>;
   updateStatus: (id: string, status: string) => Promise<void>;
+  lockNote: (id: string) => Promise<void>;
+  unlockNote: (id: string) => Promise<void>;
   reviewEntity: (extractionId: string, entityIndex: number, action: 'approve' | 'reject') => Promise<void>;
   clearError: () => void;
 }
@@ -265,6 +268,33 @@ export const useNoteStore = create<NoteState>((set, get) => ({
         message: (err as ApiError).message,
       });
       throw err;
+    }
+  },
+
+  lockNote: async (id: string) => {
+    try {
+      const lockedNote = await notesApi.lockNote(id);
+      const normalized = normalizeClinicalNote(lockedNote);
+      set({
+        currentNote: normalized,
+        notes: get().notes.map(n => n.id === id ? normalized : n)
+      });
+    } catch (err) {
+      console.error('Failed to lock note', err);
+      throw err;
+    }
+  },
+
+  unlockNote: async (id: string) => {
+    try {
+      await notesApi.unlockNote(id);
+      // Refresh current note state to clear locked_by locally
+      if (get().currentNote?.id === id) {
+        const note = await notesApi.getNote(id);
+        set({ currentNote: normalizeClinicalNote(note) });
+      }
+    } catch (err) {
+      console.error('Failed to unlock note', err);
     }
   },
 

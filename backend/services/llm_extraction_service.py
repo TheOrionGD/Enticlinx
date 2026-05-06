@@ -14,6 +14,7 @@ import json
 import structlog
 from typing import List, Dict, Any
 from enum import Enum
+from utils.ai_utils import safe_json_parse, normalize_entities
 
 import httpx
 from tenacity import (
@@ -82,63 +83,25 @@ class LLMExtractionService:
     #   recommendations -> List of actionable strings
     # ------------------------------------------------------------------
     CLINICAL_INTELLIGENCE_PROMPT = """\
-You are an advanced clinical intelligence engine integrated into a healthcare system.
+You are an advanced clinical intelligence engine.
+Analyze the following clinical narrative and transform it into structured medical intelligence.
 
-Your task is NOT to summarize or repeat the input.
+Return ONLY valid JSON.
+Do not include explanations, markdown, or text.
 
-You MUST transform unstructured clinical narrative into structured medical intelligence \
-using biomedical reasoning.
+Expected format:
+{{
+  "entities": {{
+    "symptoms": ["string"],
+    "medications": ["string"],
+    "procedures": ["string"],
+    "diagnoses": ["string"]
+  }},
+  "analysis": "string"
+}}
 
 --- INPUT CLINICAL NOTE ---
 {clinical_text}
-
---- STRICT INSTRUCTIONS ---
-
-1. DO NOT repeat or paraphrase the input text.
-2. Extract structured clinical entities:
-   - Symptoms
-   - Diagnoses
-   - Medications
-   - Procedures
-   - Clinical Findings
-
-3. Map extracted entities to relevant ICD-11 codes using semantic understanding \
-(not keyword matching only).
-
-4. Generate a structured JSON output with:
-
-{{
-  "entities": {{
-    "symptoms": [],
-    "diagnoses": [],
-    "medications": [],
-    "procedures": [],
-    "findings": []
-  }},
-  "icd11_codes": [
-    {{
-      "code": "",
-      "title": "",
-      "confidence": 0.0
-    }}
-  ],
-  "clinical_summary": "",
-  "risk_level": "LOW | MODERATE | HIGH",
-  "recommendations": []
-}}
-
---- RULES ---
-
-- ICD codes must be medically valid ICD-11 codes \
-(e.g. BA00 for Essential hypertension, 5A11 for Type 2 diabetes mellitus, \
-BA41 for Acute myocardial infarction)
-- Include top 3-5 ICD-11 codes ranked by confidence (highest first)
-- Confidence must be a decimal between 0 and 1
-- clinical_summary must be concise (max 2 lines)
-- risk_level must be exactly one of: LOW, MODERATE, HIGH
-- recommendations must be a JSON array of concise actionable strings
-- Do NOT include unnecessary explanation outside the JSON
-- Output ONLY valid JSON
 
 --- OUTPUT FORMAT STRICTLY JSON ---
 """
@@ -150,8 +113,8 @@ BA41 for Acute myocardial infarction)
 
     async def _call_groq(self, prompt: str) -> List[Dict[str, Any]]:
         """Call Groq API using VITE_GROQ_API_KEY."""
-        from services.groq_service import get_groq_client_async
-        client = await get_groq_client_async()
+        from services.groq_service import get_groq_client
+        client = await get_groq_client()
         if not client:
             raise ValueError("Groq client not initialized")
         
@@ -243,37 +206,18 @@ BA41 for Acute myocardial infarction)
     def _parse_json_entities(text: str) -> List[Dict[str, Any]]:
         """
         Extract a JSON object from an LLM text response and return a flat entity list.
-
-        Handles two schemas:
-        1. Clinical Intelligence schema (new):
-           { entities: { symptoms[], diagnoses[], medications[], procedures[], findings[] },
-             icd11_codes: [{code, title, confidence}], clinical_summary, risk_level,
-             recommendations }
-        2. Legacy flat-entities schema:
-           { entities: [{text, category, confidence}] }
-
-        Both schemas are normalised to a flat list of entity dicts so callers remain
-        backward-compatible.
+        Uses safe_json_parse and normalize_entities.
         """
-        # Strip markdown fences
-        cleaned = text.strip()
-        if cleaned.startswith("```json"):
-            cleaned = cleaned[7:]
-        elif cleaned.startswith("```"):
-            cleaned = cleaned[3:]
-        if cleaned.endswith("```"):
-            cleaned = cleaned[:-3]
-        cleaned = cleaned.strip()
-
-        json_start = cleaned.find("{")
-        json_end = cleaned.rfind("}") + 1
-        if json_start == -1 or json_end == 0:
-            raise ValueError("No JSON object found in LLM response")
-
-        data = json.loads(cleaned[json_start:json_end])
+        fallback_data = {
+            "entities": {"diagnoses": [], "symptoms": [], "medications": [], "procedures": []},
+            "analysis": ""
+        }
+        data = safe_json_parse(text, fallback_structure=fallback_data)
+        data = normalize_entities(data)
+        
         entities_raw = data.get("entities", [])
 
-        # --- NEW schema: entities is a dict of buckets ---
+        # --- NEW simplified schema: entities is a dict of buckets ---
         if isinstance(entities_raw, dict):
             flat: List[Dict[str, Any]] = []
             bucket_map = {
@@ -285,11 +229,8 @@ BA41 for Acute myocardial infarction)
             }
             for bucket, entity_type in bucket_map.items():
                 for item in entities_raw.get(bucket, []):
-                    if isinstance(item, str):
-                        flat.append({"text": item, "category": entity_type, "confidence": 0.85})
-                    elif isinstance(item, dict):
-                        item.setdefault("category", entity_type)
-                        flat.append(item)
+                    # Item is guaranteed to be string due to normalize_entities
+                    flat.append({"text": item, "category": entity_type, "confidence": 0.85})
             return flat
 
         # --- LEGACY schema: entities is a flat list ---

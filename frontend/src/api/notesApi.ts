@@ -41,4 +41,22 @@ export const notesApi = {
     });
     return response.data.data;
   },
+
+  async analyzeInsights(content: string, patientName?: string): Promise<any[]> {
+    const response = await apiClient.post('/notes/analyze-insights', {
+      content,
+      patient_name: patientName
+    });
+    return response.data.data;
+  },
+
+  async lockNote(id: string): Promise<ClinicalNote> {
+    const response = await apiClient.post(`/notes/${id}/lock`);
+    return response.data.data;
+  },
+
+  async unlockNote(id: string): Promise<boolean> {
+    const response = await apiClient.post(`/notes/${id}/unlock`);
+    return response.data.data;
+  },
 };

@@ -12,9 +12,12 @@ from typing import List, Optional, Dict, Any
 from pydantic import BaseModel, ValidationError
 
 from groq import AsyncGroq
+from groq.types.chat import ChatCompletionMessageParam
+
 from core.config import settings
 from models.extraction import EntityItem, ClinicalIntelligenceOutput, ClinicalEntities
 from utils.metrics import GEMINI_LATENCY  # Keep the metric name for consistency or rename if needed
+from utils.ai_utils import safe_json_parse, normalize_entities
 
 logger = structlog.get_logger()
 
@@ -62,68 +65,25 @@ Clinical Note:
 """
 
 CLINICAL_INTELLIGENCE_PROMPT = """\
-You are an advanced clinical intelligence engine integrated into a healthcare system.
+You are an advanced clinical intelligence engine.
+Analyze the following clinical narrative and transform it into structured medical intelligence.
 
-Your task is NOT to summarize or repeat the input.
+Return ONLY valid JSON.
+Do not include explanations, markdown, or text.
 
-You MUST transform unstructured clinical narrative into structured medical intelligence \
-using biomedical reasoning.
+Expected format:
+{{
+  "entities": {{
+    "symptoms": ["string"],
+    "medications": ["string"],
+    "procedures": ["string"],
+    "diagnoses": ["string"]
+  }},
+  "analysis": "string"
+}}
 
 --- INPUT CLINICAL NOTE ---
 {clinical_text}
-
---- STRICT INSTRUCTIONS ---
-
-1. DO NOT repeat or paraphrase the input text.
-2. Extract structured clinical entities:
-   - Symptoms
-   - Diagnoses
-   - Medications
-   - Procedures
-   - Clinical Findings
-
-3. Map extracted entities to relevant ICD-11 codes using semantic understanding \
-(not keyword matching only).
-
-4. Generate a structured JSON output with:
-
-{{
-  "entities": {{
-    "diagnoses": [],
-    "symptoms": [],
-    "medications": [],
-    "procedures": [],
-    "findings": [],
-    "confidence_scores": {{
-      "diagnoses": 0.0,
-      "symptoms": 0.0,
-      "medications": 0.0,
-      "procedures": 0.0
-    }}
-  }},
-  "icd11_codes": [
-    {{
-      "code": "",
-      "title": "",
-      "confidence": 0.0
-    }}
-  ],
-  "clinical_summary": "",
-  "risk_level": "LOW | MODERATE | HIGH",
-  "recommendations": []
-}}
-
---- RULES ---
-
-- ICD codes must be medically valid ICD-11 codes (e.g. BA00 for Essential hypertension, \
-5A11 for Type 2 diabetes mellitus, BA41 for Acute myocardial infarction)
-- Include top 3–5 ICD-11 codes ranked by confidence (highest first)
-- Confidence must be a decimal between 0 and 1
-- clinical_summary must be concise (max 2 lines)
-- risk_level must be exactly one of: LOW, MODERATE, HIGH
-- recommendations must be a JSON array of concise actionable strings
-- Do NOT include unnecessary explanation outside the JSON
-- Output ONLY valid JSON
 
 --- OUTPUT FORMAT STRICTLY JSON ---
 """
@@ -184,33 +144,50 @@ class GroqClient:
         prompt: str,
         system_prompt: str = "You are a clinical assistant.",
         temperature: float = 0.0,
-        max_tokens: int = 2048
+        max_tokens: int = 2048,
+        max_retries: int = 3
     ) -> Dict[str, Any]:
         """
-        Generic content generation with Groq.
+        Generic content generation with Groq with automatic retry on rate limits.
         """
         if not self.is_available:
             raise Exception("Groq API key not configured")
 
-        messages = [
+        messages: List[ChatCompletionMessageParam] = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": prompt}
         ]
 
-        try:
-            response = await asyncio.wait_for(
-                self.client.chat.completions.create(
-                    model=self.model,
-                    messages=messages,
-                    temperature=temperature,
-                    max_tokens=max_tokens
-                ),
-                timeout=30.0
-            )
-            return {"text": response.choices[0].message.content}
-        except Exception as e:
-            logger.error("Groq generation failed", error=str(e))
-            raise
+        for attempt in range(max_retries):
+            try:
+                response = await asyncio.wait_for(
+                    self.client.chat.completions.create(
+                        messages=messages,
+                        model=self.model,
+                        temperature=temperature,
+                        max_completion_tokens=max_tokens,
+                        stream=False
+                    ),
+                    timeout=30.0
+                )
+
+                return {"text": response.choices[0].message.content}
+            except Exception as e:
+                err_msg = str(e).lower()
+                is_rate_limit = "429" in err_msg or "rate limit" in err_msg
+                
+                if attempt == max_retries - 1:
+                    logger.error("Groq generation failed after all retries", error=str(e), is_rate_limit=is_rate_limit)
+                    raise
+
+                # Exponential backoff: 2, 4, 8... seconds
+                wait_time = (2 ** (attempt + 1)) + random.uniform(0, 1)
+                if is_rate_limit:
+                    wait_time += 5  # Extra buffer for rate limits
+                
+                logger.warning(f"Groq retry {attempt + 1}/{max_retries}", wait=wait_time, error=str(e)[:100])
+                await asyncio.sleep(wait_time)
+        return {"text": ""}
 
     async def generate_chat_response(
         self, 
@@ -281,25 +258,63 @@ async def extract_clinical_intelligence(note_text: str) -> dict:
 
     try:
         prompt = CLINICAL_INTELLIGENCE_PROMPT.format(clinical_text=note_text)
-        res = await client.generate_content(prompt)
+        res = await client.generate_content(prompt, temperature=0.1)
         text_resp = res.get("text", "").strip()
 
-        # Isolate JSON
-        json_start = text_resp.find("{")
-        json_end = text_resp.rfind("}") + 1
-        if json_start == -1 or json_end == 0:
-            raise ExtractionStructureError("No JSON object in Groq response")
+        if not text_resp:
+            logger.warning("Groq returned empty response for clinical intelligence")
+            return await _call_rule_based_extraction(note_text)
 
-        parsed = json.loads(text_resp[json_start:json_end])
-        validated = ClinicalIntelligenceOutput(**parsed)
-
-        latency = time.time() - start_time
-        return {
-            "data": validated.model_dump(),
-            "latency": latency,
-            "success": True,
-            "fallback": False,
+        # Safe JSON parsing with fallback structure
+        fallback_data = {
+            "entities": {"diagnoses": [], "symptoms": [], "medications": [], "procedures": []},
+            "analysis": ""
         }
+        parsed = safe_json_parse(text_resp, fallback_structure=fallback_data)
+        
+        # Normalize LLM output (e.g. dict to string)
+        parsed = normalize_entities(parsed)
+
+        try:
+            # Map simplified LLM output to backend schema
+            # ClinicalIntelligenceOutput expects summary, entities (ClinicalEntities), etc.
+            entities_raw = parsed.get("entities", {})
+            clinical_entities = ClinicalEntities(
+                symptoms=entities_raw.get("symptoms", []),
+                conditions=entities_raw.get("diagnoses", []), # Map diagnoses to conditions
+                medications=entities_raw.get("medications", []),
+                procedures=entities_raw.get("procedures", [])
+            )
+            
+            validated = ClinicalIntelligenceOutput(
+                summary=parsed.get("analysis", ""),
+                entities=clinical_entities
+            )
+            
+            data = validated.model_dump()
+            # Compatibility layer: Map fields for frontend expectations
+            data["clinical_summary"] = data.get("summary", "")
+            data["clinical_insight"] = data.get("summary", "")
+            data["icd11_codes"] = data.get("icd_mapping", [])
+            data["suggested_codes"] = data.get("icd_mapping", [])
+            
+            # Ensure frontend-compatible keys in entities
+            if "entities" in data:
+                data["entities"]["diagnoses"] = data["entities"].get("conditions", [])
+                if "findings" not in data["entities"]:
+                    data["entities"]["findings"] = []
+            
+            latency = time.time() - start_time
+            return {
+                "data": data,
+                "latency": latency,
+                "success": True,
+                "fallback": False,
+            }
+        except ValidationError as ve:
+            logger.error("SCHEMA_MISMATCH", error=str(ve), data=parsed)
+            return await _call_rule_based_extraction(note_text)
+
     except Exception as e:
         logger.warning("Groq clinical intelligence failed, falling back", error=str(e)[:200])
         return await _call_rule_based_extraction(note_text)
@@ -313,20 +328,29 @@ async def extract_entities(note_text: str) -> dict:
 
     try:
         prompt = ENTITY_EXTRACTION_PROMPT.format(text=note_text)
-        res = await client.generate_content(prompt)
+        res = await client.generate_content(prompt, temperature=0.1)
         text_resp = res.get("text", "").strip()
 
-        json_start = text_resp.find("{")
-        json_end = text_resp.rfind("}") + 1
-        parsed = json.loads(text_resp[json_start:json_end])
-        validated = GroqExtractionOutput(**parsed)
+        if not text_resp:
+            logger.warning("Groq returned empty response for entity extraction")
+            return await _call_rule_based_extraction(note_text)
 
-        latency = time.time() - start_time
-        return {
-            "data": validated.model_dump(),
-            "latency": latency,
-            "success": True
-        }
+        parsed = safe_json_parse(text_resp, fallback_structure={"entities": []})
+        parsed = normalize_entities(parsed)
+
+        try:
+            validated = GroqExtractionOutput(**parsed)
+
+            latency = time.time() - start_time
+            return {
+                "data": validated.model_dump(),
+                "latency": latency,
+                "success": True
+            }
+        except ValidationError as ve:
+            logger.error("SCHEMA_MISMATCH", error=str(ve), data=parsed)
+            return await _call_rule_based_extraction(note_text)
+
     except Exception as e:
         logger.warning("Groq extraction failed, falling back", error=str(e)[:200])
         return await _call_rule_based_extraction(note_text)
@@ -369,12 +393,48 @@ async def _call_rule_based_extraction(note_text: str) -> dict:
         from services.ai_pipeline import get_pipeline_async
         pipeline = await get_pipeline_async()
         result = await pipeline.process_note(note_text)
+        entities = result.get("data", {}).get("entities", [])
+        
+        # Categorize entities for structured intelligence panel
+        categorized = {
+            "diagnoses": [],
+            "symptoms": [],
+            "medications": [],
+            "procedures": [],
+            "findings": []
+        }
+        
+        for e in entities:
+            etype = (e.get("type") or "PROBLEM").upper()
+            text = e.get("text", "")
+            if etype in ["PROBLEM", "DIAGNOSIS"]:
+                categorized["diagnoses"].append(text)
+            elif etype == "SYMPTOM":
+                categorized["symptoms"].append(text)
+            elif etype == "MEDICATION":
+                categorized["medications"].append(text)
+            elif etype == "PROCEDURE":
+                categorized["procedures"].append(text)
+
         return {
-            "data": {"entities": result.get("data", {}).get("entities", [])},
+            "data": {
+                "entities": categorized,
+                "analysis": "LLM extraction failed. Falling back to rule-based entity categorization.",
+                "clinical_summary": "LLM analysis unavailable. Falling back to rule-based entity extraction and categorization.",
+                "clinical_insight": "LLM analysis unavailable. Falling back to rule-based entity extraction and categorization."
+            },
             "latency": result.get("latency", 0.0),
             "success": True,
             "fallback": True
         }
     except Exception as e:
         logger.error("Fallback FAILED", error=str(e))
-        return {"data": {"entities": []}, "latency": 0.0, "success": True, "fallback": True}
+        return {
+            "data": {
+                "entities": {"diagnoses": [], "symptoms": [], "medications": [], "procedures": []},
+                "analysis": "Extraction failed completely."
+            }, 
+            "latency": 0.0, 
+            "success": True, 
+            "fallback": True
+        }

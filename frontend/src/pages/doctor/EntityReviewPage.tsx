@@ -18,12 +18,36 @@ import Chat from '../Chat';
 export const EntityReviewPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { currentNote, fetchNote, reviewEntity, updateStatus, isLoading } = useNoteStore();
+  const { currentNote, fetchNote, lockNote, unlockNote, reviewEntity, updateStatus, isLoading } = useNoteStore();
   const [showChat, setShowChat] = useState(false);
 
+  const lockAcquired = React.useRef(false);
+  const currentId = React.useRef<string | null>(null);
+
   useEffect(() => {
-    if (id) fetchNote(id);
-  }, [id, fetchNote]);
+    if (id) {
+      if (currentId.current === id && lockAcquired.current) return;
+      
+      const initReview = async () => {
+        try {
+          await fetchNote(id);
+          await lockNote(id);
+          lockAcquired.current = true;
+          currentId.current = id;
+        } catch (err) {
+          console.error("Review initialization failed:", err);
+          // If locking fails, the note is likely already locked
+          navigate('/doctor');
+        }
+      };
+      
+      initReview();
+    }
+
+    return () => {
+      // Optional: unlock on unmount if needed, but usually we want to keep it locked until transition
+    };
+  }, [id, fetchNote, lockNote, navigate]);
 
   const handleApprove = async () => {
     if (id) {
@@ -98,14 +122,16 @@ export const EntityReviewPage: React.FC = () => {
           <div className="h-8 w-[1px] bg-slate-200 mx-2" />
           <button 
             onClick={handleReject}
-            className="flex items-center space-x-2 px-5 py-2.5 bg-rose-50 text-rose-600 border border-rose-100 rounded-xl font-black text-sm uppercase tracking-widest hover:bg-rose-600 hover:text-white transition-all active:scale-95"
+            disabled={isLoading}
+            className={`flex items-center space-x-2 px-5 py-2.5 bg-rose-50 text-rose-600 border border-rose-100 rounded-xl font-black text-sm uppercase tracking-widest hover:bg-rose-600 hover:text-white transition-all active:scale-95 ${isLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
           >
             <X className="w-5 h-5" />
             <span>Reject</span>
           </button>
           <button 
             onClick={handleApprove}
-            className="flex items-center space-x-2 px-6 py-2.5 bg-slate-900 text-white rounded-xl font-black text-sm uppercase tracking-widest hover:bg-emerald-600 transition-all shadow-md transform active:scale-95"
+            disabled={isLoading}
+            className={`flex items-center space-x-2 px-6 py-2.5 bg-slate-900 text-white rounded-xl font-black text-sm uppercase tracking-widest hover:bg-emerald-600 transition-all shadow-md transform active:scale-95 ${isLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
           >
             <Check className="w-5 h-5" />
             <span>Approve Validation</span>
@@ -151,9 +177,13 @@ export const EntityReviewPage: React.FC = () => {
                   <div className="bg-white/10 p-4 rounded-2xl border border-white/10">
                     <p className="text-[10px] font-black text-indigo-300 uppercase tracking-widest mb-1">Suggested Codes</p>
                     <div className="flex gap-2">
-                      {intel.icd11_codes?.slice(0, 2).map((c: any, i: number) => (
-                        <span key={i} className="text-xs font-mono font-bold text-white">{c.code}</span>
-                      ))}
+                      {intel.icd11_codes && intel.icd11_codes.length > 0 ? (
+                        intel.icd11_codes.slice(0, 2).map((c: any, i: number) => (
+                          <span key={i} className="text-xs font-mono font-bold text-white">{c.code}</span>
+                        ))
+                      ) : (
+                        <span className="text-[10px] font-bold text-indigo-400/50 uppercase tracking-tight italic">None identified</span>
+                      )}
                     </div>
                   </div>
                 </div>

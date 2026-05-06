@@ -22,7 +22,6 @@ _CRITICAL: dict[str, str] = {
 # Application works in degraded mode without these; warnings are logged.
 _RECOMMENDED: dict[str, str] = {
     "VITE_GEMINI_API_KEY": settings.GEMINI_API_KEY,
-    "VITE_REDIS_URI": settings.REDIS_URI,
 }
 
 # Values for these variables are NEVER written to logs.

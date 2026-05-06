@@ -6,6 +6,7 @@ Real ML-powered clinical entity extraction pipeline.
 import time
 import asyncio
 import structlog
+import json
 from typing import Dict, Any, List, Optional
 
 logger = structlog.get_logger()
@@ -201,13 +202,17 @@ class AIPipeline:
                 return SentenceTransformer('all-MiniLM-L6-v2')
         except Exception as e:
             logger.warning(f"Failed to load sentence transformer: {e}")
+            class DummyEmbeddingModel:
+                def __init__(self, dim=64): self.dim = dim
+                def encode(self, texts): return [[0.0]*self.dim for _ in texts]
             return DummyEmbeddingModel(dim=64)
 
     def _ensure_icd_data_loaded(self):
         if self.icd_data:
             return
         self._load_icd_codes()
-        if not self.icd_data:
+        if len(self.icd_data) < 1000:
+            self.icd_data = [] # Clear incomplete data
             self._load_icd_data_from_csv()
 
     async def process_note(self, note_text: str) -> Dict[str, Any]:
@@ -215,33 +220,57 @@ class AIPipeline:
         self._ensure_icd_data_loaded()
         start_time = time.time()
         
+        entities = []
+        analysis_result = {
+            "clinical_summary": "Analysis unavailable",
+            "reasoning": "Extraction process encountered partial failures"
+        }
+        model_used = "Fallback"
+        
         try:
             # Step 1: Entity Extraction using HAN (local)
-            entities = await self._extract_entities_han(note_text)
+            try:
+                entities = await self._extract_entities_han(note_text)
+                logger.info("Step 1: HAN Extraction complete", count=len(entities))
+            except Exception as e:
+                logger.error("Step 1: HAN Extraction FAILED", error=str(e))
+                entities = self._rule_based_extraction(note_text)
             
             # Step 2: Entity Refinement using BioBERT (local)
-            entities = await self._refine_entities_biobert(note_text, entities)
+            try:
+                entities = await self._refine_entities_biobert(note_text, entities)
+                logger.info("Step 2: BioBERT Refinement complete")
+            except Exception as e:
+                logger.warning("Step 2: BioBERT Refinement FAILED, continuing with original entities", error=str(e))
             
             # Step 3: Semantic Representation and Retrieval
-            for entity in entities:
-                if self.icd_mapper:
-                    res = self.icd_mapper.map_term(entity["text"])
-                    entity["icd_code"] = res.get("icd_code", "MAPPING_FAILED")
-                    entity["icd11_code"] = entity["icd_code"]
-                    entity["icd_confidence"] = res.get("confidence", 0.0)
-                else:
-                    entity["icd_code"] = "MAPPING_FAILED"
-                    entity["icd11_code"] = "MAPPING_FAILED"
-                    entity["icd_confidence"] = 0.0
+            try:
+                for entity in entities:
+                    if self.icd_mapper:
+                        res = self.icd_mapper.map_term(entity["text"])
+                        entity["icd_code"] = res.get("icd_code", "MAPPING_FAILED")
+                        entity["icd11_code"] = entity["icd_code"]
+                        entity["icd_confidence"] = res.get("confidence", 0.0)
+                    else:
+                        entity["icd_code"] = "MAPPING_FAILED"
+                        entity["icd11_code"] = "MAPPING_FAILED"
+                        entity["icd_confidence"] = 0.0
 
-                if entity.get("confidence") is None or entity.get("confidence") == 0:
-                    entity["confidence"] = entity.get("icd_confidence", 0.0) or 0.1
-                if not entity.get("type"):
-                    entity["type"] = "Unknown"
-                entity["text"] = entity.get("text", "")
+                    if entity.get("confidence") is None or entity.get("confidence") == 0:
+                        entity["confidence"] = entity.get("icd_confidence", 0.0) or 0.1
+                    if not entity.get("type"):
+                        entity["type"] = "Unknown"
+                    entity["text"] = entity.get("text", "")
+                logger.info("Step 3: ICD Mapping complete")
+            except Exception as e:
+                logger.error("Step 3: ICD Mapping CRITICAL failure", error=str(e))
             
             # Step 4: Analysis using LLM with fallbacks (Groq primary)
-            analysis_result, model_used = await self._perform_llm_analysis(note_text, entities)
+            try:
+                analysis_result, model_used = await self._perform_llm_analysis(note_text, entities)
+                logger.info("Step 4: LLM Analysis complete", model=model_used)
+            except Exception as e:
+                logger.warning("Step 4: LLM Analysis FAILED", error=str(e))
             
             # Step 5: Generate structured response
             average_confidence = sum(e["confidence"] for e in entities) / len(entities) if entities else 0.0
@@ -259,13 +288,19 @@ class AIPipeline:
                     "confidence": confidence_value,
                     "all_mappings": [e["icd_code"] for e in entities if e.get("icd_code") != "MAPPING_FAILED"]
                 },
-                "ai_reasoning": analysis_result.get("reasoning", "LLM analysis failed"),
+                "ai_reasoning": analysis_result.get("reasoning", "LLM analysis failed or partially succeeded"),
                 "confidence_score": confidence_value,
                 "model_used": model_used
             }
         except Exception as e:
-            logger.error("AI_PIPELINE_CRITICAL_FAILURE", error=str(e))
-            raise Exception(f"AI pipeline failed: {str(e)}")
+            # This block should only be reached if something truly catastrophic happens
+            logger.critical("AI_PIPELINE_TOTAL_COLLAPSE", error=str(e), exc_info=True)
+            return {
+                "success": False,
+                "error": f"AI pipeline collapsed: {str(e)}",
+                "extracted_entities": entities or [],
+                "latency": round(time.time() - start_time, 3)
+            }
     
     async def _extract_entities_han(self, text: str) -> List[Dict[str, Any]]:
         """Step 1: Entity extraction using HAN model (local)."""
@@ -295,18 +330,36 @@ class AIPipeline:
         return self._rule_based_extraction(text)
     
     async def _refine_entities_biobert(self, text: str, entities: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-        """Step 2: Entity refinement using BioBERT (local)."""
+        """Step 2: Entity refinement and augmentation using BioBERT (local)."""
         try:
-            from services.biobert_service import BioBERTService
-            biobert = BioBERTService()
+            from services.biobert_service import biobert_service
             
-            refined_entities = []
-            for entity in entities:
-                # Use BioBERT for context validation (placeholder)
-                # TODO: Implement proper entity refinement
-                refined_entities.append(entity)
+            # Extract additional entities using BioBERT
+            biobert_entities = await biobert_service.extract_entities(text)
             
-            return refined_entities
+            if not biobert_entities:
+                return entities
+                
+            # Merge logic: Add BioBERT entities if they don't overlap significantly with existing ones
+            # or if they provide better categorization
+            merged_entities = list(entities)
+            existing_texts = {e["text"].lower() for e in entities}
+            
+            for b_ent in biobert_entities:
+                if b_ent["text"].lower() not in existing_texts:
+                    # Map BioBERT types to our canonical types if needed
+                    # (BioBERT types are usually B-DS, B-CH etc., but service already maps them or returns raw)
+                    merged_entities.append({
+                        "text": b_ent["text"],
+                        "type": b_ent.get("type", "Unknown"),
+                        "confidence": b_ent.get("confidence", 0.7),
+                        "span": b_ent.get("span", [0, 0]),
+                        "source": "biobert_refinement"
+                    })
+                    existing_texts.add(b_ent["text"].lower())
+            
+            logger.info(f"BioBERT refinement added {len(merged_entities) - len(entities)} new entities")
+            return merged_entities
         except Exception as e:
             logger.warning(f"BioBERT refinement failed: {e}")
             return entities

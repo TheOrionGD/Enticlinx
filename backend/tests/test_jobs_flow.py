@@ -29,7 +29,7 @@ async def test_job_creation_and_status_tracking(test_mongodb, mock_auth):
 @pytest.mark.asyncio
 async def test_job_completion_flow(test_mongodb):
     """Test complete job execution flow"""
-    from worker.tasks import execute_extraction_task
+    from services.extraction_service import process_extraction
     from models.job import JobStatus
     
     job_id = "test_job_123"
@@ -53,7 +53,7 @@ async def test_job_completion_flow(test_mongodb):
     })
     
     # Execute task
-    await execute_extraction_task(job_id)
+    await process_extraction(note_id, note_text, job_id=job_id)
     
     # Verify job completed
     updated_job = await test_mongodb.jobs.find_one({"job_id": job_id})
@@ -64,7 +64,7 @@ async def test_job_completion_flow(test_mongodb):
 @pytest.mark.asyncio
 async def test_job_failure_handling(test_mongodb):
     """Test job failure scenarios"""
-    from worker.tasks import execute_extraction_task
+    from services.extraction_service import process_extraction
     from models.job import JobStatus
     
     job_id = "test_job_fail"
@@ -87,17 +87,12 @@ async def test_job_failure_handling(test_mongodb):
     })
     
     # Execute task (should handle gracefully)
-    await execute_extraction_task(job_id)
+    await process_extraction(note_id, invalid_note_text, job_id=job_id)
     
     # Verify job status
     updated_job = await test_mongodb.jobs.find_one({"job_id": job_id})
     assert updated_job["status"] in [JobStatus.COMPLETED, JobStatus.FAILED]
 
-@pytest.mark.asyncio
-async def test_celery_task_retry_logic():
-    """Test Celery task retry configuration"""
-    from worker.tasks import extract_entities_task
-    assert extract_entities_task.max_retries == 3
 
 @pytest.mark.asyncio
 async def test_job_timeout_protection():

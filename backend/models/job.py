@@ -37,8 +37,8 @@ class JobStatusValue(str):
 
 class JobStatus:
     PENDING = JobStatusValue("pending")       # Created in DB
-    QUEUED = JobStatusValue("queued")         # Enqueued in Celery
-    PROCESSING = JobStatusValue("processing") # Picked up by worker
+    QUEUED = JobStatusValue("queued")         # Scheduled for processing
+    PROCESSING = JobStatusValue("processing") # Currently being processed
     COMPLETED = JobStatusValue("completed")   # Finished successfully
     FAILED = JobStatusValue("failed")         # Finished with error
     CANCELLED = JobStatusValue("cancelled")   # Stopped by user/system

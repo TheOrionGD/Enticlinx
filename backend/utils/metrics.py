@@ -19,9 +19,8 @@ PIPELINE_FAILURES_TOTAL = Counter("entityease_pipeline_failures_total", "Total p
 # Backwards-compatible alias used by older code paths
 PIPELINE_FAILURES = PIPELINE_FAILURES_TOTAL
 
-# Worker/Celery Metrics
-CELERY_TASK_COUNT = Counter("entityease_celery_tasks_total", "Total Celery tasks", ["task_name", "status"])
-CELERY_QUEUE_DEPTH = Gauge("entityease_celery_queue_depth", "Current Celery queue depth")
+# Background Task Metrics
+BACKGROUND_TASK_COUNT = Counter("entityease_background_tasks_total", "Total background tasks", ["task_name", "status"])
 
 # LLM API Metrics
 GEMINI_LATENCY = Histogram("entityease_gemini_latency_seconds", "Latency of Gemini API calls")

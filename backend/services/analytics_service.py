@@ -5,7 +5,7 @@ import structlog
 
 logger = structlog.get_logger()
 
-async def get_analytics_data(role: str, days: int = 30, user_id: str = None) -> Dict[str, Any]:
+async def get_analytics_data(role: str, days: int = 30, user_id: str | None = None) -> Dict[str, Any]:
     """
     Role-specific analytics data for charts/graphs.
     Returns trends, KPIs, timelines.
@@ -112,13 +112,17 @@ async def _get_admin_analytics(db, start_date, end_date, days: int) -> Dict[str,
         "avg_daily_notes": sum(d["count"] for d in notes_per_day) / len(notes_per_day) if notes_per_day else 0,
         "top_clinicians": top_clinicians
     }
+async def _get_auditor_analytics(db, base_match: Dict, user_id: str | None) -> Dict[str, Any]:
     pipeline = [
         {"$match": {**base_match, "audit_status": {"$ne": "pending"}}},
+        {"$addFields": {
+            "first_audit_timestamp": {"$ifNull": [{"$arrayElemAt": ["$audit_history.timestamp", 0]}, "$created_at"]}
+        }},
         {"$group": {
-            "_id": {"$dateToString": {"format": "%Y-%m-%d", "date": "$audit_history.0.timestamp"}},
-            "approved": {"$sum": {"$cond": [{"$eq": ["$audit_status", "approved"]}, 1, 0]}},
-            "rejected": {"$sum": {"$cond": [{"$eq": ["$audit_status", "rejected"]}, 1, 0]}},
-            "edited": {"$sum": {"$cond": [{"$eq": ["$audit_status", "edited"]}, 1, 0]}}
+            "_id": {"$dateToString": {"format": "%Y-%m-%d", "date": "$first_audit_timestamp"}},
+            "approved": {"$sum": {"$cond": [{"$eq": ["$audit_status", "FINALIZED"]}, 1, 0]}},
+            "rejected": {"$sum": {"$cond": [{"$eq": ["$audit_status", "DOCTOR_REVIEW"]}, 1, 0]}},
+            "edited": {"$sum": {"$cond": [{"$eq": ["$audit_status", "AUDIT"]}, 1, 0]}}
         }},
         {"$sort": {"_id": 1}}
     ]
@@ -127,13 +131,16 @@ async def _get_admin_analytics(db, start_date, end_date, days: int) -> Dict[str,
     
     pending = await db.extractions.count_documents({**base_match, "audit_status": "pending"})
     
+    total_reviewed = sum(sum(t.get(k, 0) for k in ["approved", "rejected", "edited"]) for t in trends)
+    total_rejected = sum(t.get("rejected", 0) for t in trends)
+    
     return {
         "review_trends": trends,
         "pending_reviews": pending,
-        "rejection_rate": sum(t.get("rejected", 0) for t in trends) / sum(sum(t.values()) for t in trends) if trends else 0
+        "rejection_rate": total_rejected / total_reviewed if total_reviewed > 0 else 0
     }
 
-async def _get_clinician_analytics(db, base_match: Dict, user_id: str) -> Dict[str, Any]:
+async def _get_clinician_analytics(db, base_match: Dict, user_id: str | None) -> Dict[str, Any]:
     # Clinician: notes created, pending reviews, avg latency
     own_notes = await db.notes.count_documents({**base_match, "created_by": user_id})
     pending = await db.extractions.count_documents({

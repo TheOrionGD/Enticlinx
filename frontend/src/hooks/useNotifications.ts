@@ -1,25 +1,38 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useToastStore } from '../store/toastStore';
 import { useNoteStore } from '../store/noteStore';
 import { useAuthStore } from '../store/authStore';
+import { env } from '../config/env';
 
 export const useNotifications = () => {
   const { addToast } = useToastStore();
   const { fetchNotes, fetchNote, currentNote } = useNoteStore();
   const { user } = useAuthStore();
+  const socketRef = useRef<WebSocket | null>(null);
 
   useEffect(() => {
     if (!user) return;
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const host = window.location.host;
-    const wsUrl = `${protocol}//${host}/ws/${user.role}`;
+    const role = (user.role || '').toLowerCase();
+    
+    // Construct robust WebSocket URL
+    const apiUrl = env.apiUrl;
+    let wsUrl = apiUrl.startsWith('http') 
+      ? apiUrl.replace(/^http/, 'ws') 
+      : `${protocol}//${host}${apiUrl}`;
+    
+    // Ensure we point to the correct WebSocket router path
+    wsUrl = wsUrl.replace(/\/api\/v1$/, '') + `/api/v1/ws/${role}`;
 
-    let socket: WebSocket | null = null;
     let reconnectTimeout: number;
 
     const connect = () => {
-      socket = new WebSocket(wsUrl);
+      if (socketRef.current) return;
+
+      const socket = new WebSocket(wsUrl);
+      socketRef.current = socket;
 
       socket.onmessage = (event) => {
         try {
@@ -65,9 +78,21 @@ export const useNotifications = () => {
             case 'ai_response':
               // Handle AI chat response if needed globally
               break;
+
+            case 'connected':
+              console.log('[Notifications] Real-time session established');
+              break;
+
+            case 'user_online':
+            case 'user_offline':
+            case 'online_users':
+            case 'pong':
+            case 'user_activity':
+              // Silent - these are for presence tracking or heartbeats
+              break;
               
             default:
-              console.log('Unhandled WS message:', data);
+              console.warn('Unhandled WS message:', data.type, data);
           }
         } catch (err) {
           console.error('Failed to parse WS message', err);
@@ -76,23 +101,26 @@ export const useNotifications = () => {
 
       socket.onclose = () => {
         console.log('WS connection closed, reconnecting...');
+        socketRef.current = null;
         reconnectTimeout = window.setTimeout(connect, 3000);
       };
 
       socket.onerror = (err) => {
         console.error('WS error', err);
-        socket?.close();
+        socket.close();
       };
     };
 
     connect();
 
     return () => {
-      if (socket) {
-        socket.onclose = null;
-        socket.close();
-      }
       clearTimeout(reconnectTimeout);
+      if (socketRef.current) {
+        socketRef.current.onclose = null;
+        socketRef.current.onerror = null;
+        socketRef.current.close();
+        socketRef.current = null;
+      }
     };
   }, [user, addToast, fetchNotes, fetchNote, currentNote]);
 };

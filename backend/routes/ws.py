@@ -120,7 +120,7 @@ async def broadcast_audit_update(extraction_id: str, action: str):
     # Also broadcast to admins
     await manager.broadcast(message, role_filter="admin")
 
-router = APIRouter(prefix="/ws", tags=["WebSocket"])
+router = APIRouter(tags=["WebSocket"])
 
 # ── Generic Multi-Role WebSocket Endpoint ─────────────────────────────────────
 
@@ -155,7 +155,7 @@ async def websocket_endpoint(websocket: WebSocket, role: str):
         
         # Register user as online in presence service
         email = user.get("email", "unknown")
-        display_name = user.get("name", email.split("@")[0])
+        display_name = user.get("name") or email.split("@")[0] or "unknown"
         presence_info = presence_service.user_joined(
             user_id=mongodb_id,
             email=email,

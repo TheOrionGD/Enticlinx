@@ -4,7 +4,6 @@ import structlog
 from database.mongodb import get_async_db
 from core.config import settings
 from core.response import success_response
-import redis.asyncio as redis
 import time
 
 logger = structlog.get_logger()
@@ -50,16 +49,8 @@ async def health_check() -> Dict[str, Any]:
         subsystems["database"] = f"error: {str(e)[:80]}"
         overall_status = "unhealthy"
 
-    # 2. Verify Redis (Rate Limiter / Cache)
-    try:
-        r = redis.from_url(settings.REDIS_URI, socket_connect_timeout=2.0)
-        await r.ping()
-        subsystems["cache_layer"] = "functional"
-        await r.close()
-    except Exception as e:
-        logger.error("Health check failure: Redis", error=str(e))
-        subsystems["cache_layer"] = f"error: {str(e)[:80]}"
-        overall_status = "unhealthy"
+    # 2. Verify Cache Layer (In-Memory)
+    subsystems["cache_layer"] = "in_memory"
 
     # 3. Verify ML Pipeline (Model Load)
     try:

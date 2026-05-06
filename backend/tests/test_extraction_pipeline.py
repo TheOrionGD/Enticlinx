@@ -2,7 +2,7 @@ import pytest
 from bson import ObjectId
 
 @pytest.mark.asyncio
-async def test_extraction_pipeline_integration(test_mongodb, redis_conn, async_client, mock_auth):
+async def test_extraction_pipeline_integration(test_mongodb, async_client, mock_auth):
     """Integration test for the complete extraction pipeline"""
     # User is already seeded in conftest.py with this ID
     user_email = "clinician@example.com"
@@ -26,9 +26,13 @@ async def test_extraction_pipeline_integration(test_mongodb, redis_conn, async_c
     assert job_data["success"] is True
     job_id = job_data["data"]["job_id"]
 
-    # Wait for Celery job completion (mock the task execution)
-    from worker.tasks import execute_extraction_task
-    await execute_extraction_task(job_id)
+    # Wait for in-process job completion
+    import asyncio
+    for _ in range(50):
+        job = await test_mongodb.jobs.find_one({"job_id": job_id})
+        if job and job["status"] == "completed":
+            break
+        await asyncio.sleep(0.1)
 
     # Verify job completion
     job = await test_mongodb.jobs.find_one({"job_id": job_id})
@@ -67,7 +71,7 @@ async def test_extraction_with_caching(test_mongodb, mock_auth):
     assert result1["data"]["entities"] == result2["data"]["entities"]
 
 @pytest.mark.asyncio
-async def test_rate_limiting(redis_conn, test_mongodb, async_client, mock_auth):
+async def test_rate_limiting(test_mongodb, async_client, mock_auth):
     """Test rate limiting for extraction endpoint"""
     user_email = "clinician@example.com"
     note_id_val = ObjectId("507f1f77bcf86cd799439014")

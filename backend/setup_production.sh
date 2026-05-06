@@ -47,7 +47,6 @@ if [ ! -f ".env" ]; then
 
 # ──── CRITICAL - MUST BE SET ────
 VITE_MONGODB_URI=mongodb+srv://user:password@cluster.mongodb.net/entityease?retryWrites=true&w=majority
-VITE_REDIS_URI=redis://:password@redis-host:6379/0
 VITE_GEMINI_API_KEY=your_gemini_api_key_here
 
 # Authentication

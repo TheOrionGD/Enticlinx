@@ -26,6 +26,22 @@ class ClinicalEntities(BaseModel):
     vitals: Dict[str, Any] = Field(default_factory=dict)
     lab_results: Dict[str, Any] = Field(default_factory=dict)
 
+    @field_validator("symptoms", "conditions", "medications", "procedures", mode="before")
+    @classmethod
+    def normalize_list_items(cls, v: Any) -> List[str]:
+        if not isinstance(v, list):
+            return []
+        normalized = []
+        for item in v:
+            if isinstance(item, dict):
+                # If LLM returned {"name": "...", ...}
+                normalized.append(item.get("name") or item.get("text") or str(item))
+            elif isinstance(item, str):
+                normalized.append(item)
+            else:
+                normalized.append(str(item))
+        return normalized
+
 class ICDMapping(BaseModel):
     term: str = Field(default="")
     icd_code: str = Field(default="")

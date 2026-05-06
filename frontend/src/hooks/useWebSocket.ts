@@ -16,10 +16,18 @@ export function useWebSocket({ role, onMessage, enabled = true }: UseWebSocketOp
   const connect = useCallback(() => {
     if (!enabled || !role) return;
 
-    const wsUrl = env.apiUrl
-      .replace(/^http/, 'ws')
-      .replace(/\/api\/v1$/, '')
-      + `/api/v1/ws/${role.toLowerCase()}`;
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const host = window.location.host;
+    
+    let wsUrl = env.apiUrl;
+    if (!wsUrl.startsWith('http')) {
+      // Handle relative URL (e.g., /api/v1)
+      wsUrl = `${protocol}//${host}${wsUrl}`;
+    } else {
+      wsUrl = wsUrl.replace(/^http/, 'ws');
+    }
+
+    wsUrl = wsUrl.replace(/\/api\/v1$/, '') + `/api/v1/ws/${role.toLowerCase()}`;
 
     try {
       const ws = new WebSocket(wsUrl);
@@ -58,7 +66,12 @@ export function useWebSocket({ role, onMessage, enabled = true }: UseWebSocketOp
     connect();
     return () => {
       clearTimeout(reconnectTimer.current);
-      wsRef.current?.close();
+      if (wsRef.current) {
+        // Prevent reconnect on cleanup
+        wsRef.current.onclose = null;
+        wsRef.current.close();
+        wsRef.current = null;
+      }
     };
   }, [connect]);
 
