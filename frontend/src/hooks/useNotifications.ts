@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useToastStore } from '../store/toastStore';
 import { useNoteStore } from '../store/noteStore';
 import { useAuthStore } from '../store/authStore';
-import { env } from '../config/env';
+import { getWebSocketUrl } from '../utils/websocket';
 
 export const useNotifications = () => {
   const { addToast } = useToastStore();
@@ -13,18 +13,8 @@ export const useNotifications = () => {
   useEffect(() => {
     if (!user) return;
 
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const host = window.location.host;
     const role = (user.role || '').toLowerCase();
-    
-    // Construct robust WebSocket URL
-    const apiUrl = env.apiUrl;
-    let wsUrl = apiUrl.startsWith('http') 
-      ? apiUrl.replace(/^http/, 'ws') 
-      : `${protocol}//${host}${apiUrl}`;
-    
-    // Ensure we point to the correct WebSocket router path
-    wsUrl = wsUrl.replace(/\/api\/v1$/, '') + `/api/v1/ws/${role}`;
+    const wsUrl = getWebSocketUrl(role);
 
     let reconnectTimeout: number;
 

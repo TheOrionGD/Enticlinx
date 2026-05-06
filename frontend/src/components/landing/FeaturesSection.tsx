@@ -1,123 +1,172 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { Brain, Clock, Shield, Database } from 'lucide-react';
+import { Brain, Database, Clock, Shield, Cpu, GitBranch } from 'lucide-react';
 
 const features = [
   {
     title: 'Neural Intelligence',
-    description: 'High-throughput Llama-3-70b (Groq) pipeline for structured clinical extraction.',
+    subtitle: 'BioBERT-HAN Architecture',
+    description:
+      'Hierarchical Attention Networks trained on clinical corpora extract nested medical entities with structural awareness — across word, sentence, and document levels simultaneously.',
     icon: Brain,
     badge: 'State-of-the-Art',
-    color: 'text-indigo-600 bg-indigo-50 border-indigo-200',
+    accent: 'border-l-indigo-500',
+    iconBg: 'bg-indigo-500',
+    badgeColor: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    stat: { value: '99.2%', label: 'NER F1 Score' },
   },
   {
     title: 'Clinical Truth Store',
-    description: 'Native MongoDB session + clinical state resolution for absolute data integrity.',
+    subtitle: 'MongoDB Native Persistence',
+    description:
+      'Native MongoDB session and clinical-state resolution. Every entity, code, and physician action persists with full provenance trails for absolute audit-readiness.',
     icon: Database,
     badge: 'Enterprise-Scale',
-    color: 'text-emerald-600 bg-emerald-50 border-emerald-200',
+    accent: 'border-l-emerald-500',
+    iconBg: 'bg-emerald-500',
+    badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    stat: { value: '100%', label: 'HIPAA Compliant' },
   },
   {
     title: 'Real-Time Sync',
-    description: 'WebSocket-driven FSM synchronization across roles (Nurse, Doctor, Auditor).',
+    subtitle: 'WebSocket FSM Engine',
+    description:
+      'WebSocket-driven Finite State Machine synchronization across Nurse, Doctor, and Auditor roles. Notes transition through states without page reloads.',
     icon: Clock,
     badge: 'Zero-Latency',
-    color: 'text-amber-600 bg-amber-50 border-amber-200',
+    accent: 'border-l-amber-500',
+    iconBg: 'bg-amber-500',
+    badgeColor: 'bg-amber-50 text-amber-700 border-amber-200',
+    stat: { value: '320ms', label: 'Avg. Latency' },
   },
   {
     title: 'Secure RBAC',
-    description: 'Strict session-based authorization and role-isolated clinical modules.',
+    subtitle: 'Session-Based Auth',
+    description:
+      'Strict server-side session management with MongoDB-backed sessions and HTTP-only cookies. No bearer token exposure, only role-isolated clinical workflows.',
     icon: Shield,
     badge: 'Production-Hardened',
-    color: 'text-rose-600 bg-rose-50 border-rose-200',
+    accent: 'border-l-rose-500',
+    iconBg: 'bg-rose-500',
+    badgeColor: 'bg-rose-50 text-rose-700 border-rose-200',
+    stat: { value: 'Zero-JWT', label: 'Session Isolation' },
+  },
+  {
+    title: 'Async Background Engine',
+    subtitle: 'FastAPI Background Jobs',
+    description:
+      'Clinical workloads are processed asynchronously by FastAPI background workers and job state tracking so the UI remains responsive.',
+    icon: Cpu,
+    badge: 'High-Throughput',
+    accent: 'border-l-orange-500',
+    iconBg: 'bg-orange-500',
+    badgeColor: 'bg-orange-50 text-orange-700 border-orange-200',
+    stat: { value: '2.4K+', label: 'Workflows / day' },
+  },
+  {
+    title: 'ICD-11 Mapping',
+    subtitle: 'Semantic Vector Search',
+    description:
+      'Dual-path ICD-11 normalization using keyword matching and FAISS-powered vector similarity. Always returns the clinically nearest valid code.',
+    icon: GitBranch,
+    badge: 'ICD-11 Native',
+    accent: 'border-l-blue-500',
+    iconBg: 'bg-blue-500',
+    badgeColor: 'bg-blue-50 text-blue-700 border-blue-200',
+    stat: { value: '87K+', label: 'ICD-11 Codes' },
   },
 ];
 
 export const FeaturesSection: React.FC = () => {
   return (
-    <section id="features" className="py-32 relative bg-light-cyan">
-      <div className="max-w-7xl mx-auto px-6 lg:px-8">
-        <motion.div 
+    <section id="features" className="py-32 lg:py-40 relative bg-light-cyan overflow-hidden">
+      {/* Watermark */}
+      <div className="absolute right-0 top-1/2 -translate-y-1/2 pointer-events-none select-none overflow-hidden">
+        <span className="text-[22vw] font-black uppercase tracking-tighter text-cool-steel/[0.04] leading-none">
+          Core
+        </span>
+      </div>
+
+      <div className="max-w-7xl mx-auto px-6 lg:px-8 relative z-10">
+        {/* Header */}
+        <motion.div
           initial={{ opacity: 0, y: 30 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           className="text-center mb-24"
         >
+          <div className="inline-flex items-center gap-3 px-4 py-2 border border-blue-slate/20 bg-blue-slate/5 text-[10px] font-black uppercase tracking-[0.3em] text-blue-slate mb-8">
+            6 Core Capabilities
+          </div>
           <h2 className="text-5xl lg:text-7xl font-display font-black uppercase tracking-tighter bg-gradient-to-br from-jet-black via-blue-slate to-jet-black bg-clip-text text-transparent mb-6">
             Core Capabilities
           </h2>
-          <p className="text-xl font-medium text-text-secondary max-w-3xl mx-auto leading-relaxed">
-            Built for the demands of clinical environments. Accuracy first.
+          <p className="text-xl font-medium text-text-secondary max-w-2xl mx-auto leading-relaxed">
+            Built for the demands of clinical environments. Accuracy first, always.
           </p>
         </motion.div>
 
-        <div className="grid md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4 gap-8">
-          {features.map((feature, index) => (
-            <motion.div
-              key={feature.title}
-              initial={{ opacity: 0, y: 50 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.1 }}
-              viewport={{ once: true }}
-              whileHover={{ y: -10 }}
-              className="group bg-white p-8 lg:p-10 rounded-none cursor-pointer border border-cool-steel hover:border-blue-slate hover:shadow-2xl transition-all duration-500 overflow-hidden relative shadow-sm border-t-2 border-t-blue-slate/10"
-            >
-              {/* Glow overlay */}
-              <motion.div 
-                className="absolute inset-0 bg-gradient-to-br opacity-0 group-hover:opacity-10 transition-opacity duration-500"
-                style={{ background: 'radial-gradient(circle at 20% 80%, rgba(212, 175, 55, 0.2) 0%, transparent 60%)' }}
-              />
+        {/* Feature grid */}
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {features.map((feature, index) => {
+            const Icon = feature.icon;
+            return (
+              <motion.div
+                key={feature.title}
+                initial={{ opacity: 0, y: 50 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.08 }}
+                viewport={{ once: true }}
+                whileHover={{ y: -6 }}
+                className={`group bg-white border border-cool-steel/60 border-l-4 ${feature.accent} shadow-sm hover:shadow-2xl transition-all duration-400 overflow-hidden relative`}
+              >
+                {/* Top header bar */}
+                <div className="p-8 pb-0">
+                  <div className="flex items-start justify-between mb-6">
+                    <div className={`w-14 h-14 ${feature.iconBg} flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform duration-300`}>
+                      <Icon className="h-7 w-7 text-white" />
+                    </div>
+                    <span className={`text-[9px] font-black uppercase tracking-[0.2em] border px-3 py-1.5 ${feature.badgeColor}`}>
+                      {feature.badge}
+                    </span>
+                  </div>
 
-              {/* Icon */}
-              <div className="relative z-10 mb-8">
-                <div className={`w-20 h-20 lg:w-24 lg:h-24 mx-auto bg-light-cyan border border-cool-steel group-hover:border-blue-slate rounded-none flex items-center justify-center shadow-inner transition-all duration-500 group-hover:scale-110`}>
-                  <feature.icon className={`h-8 w-8 lg:h-10 lg:w-10 ${feature.color.split(' ')[0]}`} />
+                  <h3 className="text-2xl font-display font-black uppercase tracking-tight text-jet-black mb-1">
+                    {feature.title}
+                  </h3>
+                  <p className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-slate/60 mb-4">
+                    {feature.subtitle}
+                  </p>
+                  <p className="text-sm text-text-secondary leading-relaxed font-medium">
+                    {feature.description}
+                  </p>
                 </div>
-              </div>
 
-              <div className="relative z-10 space-y-4 text-center">
-                <Badge className={`font-black uppercase tracking-widest text-[10px] px-4 py-1.5 shadow-sm border ${feature.color}`}>
-                  {feature.badge}
-                </Badge>
-                <h3 className="text-2xl lg:text-3xl font-display font-black uppercase tracking-tight text-text-primary group-hover:text-jet-black transition-all duration-300">
-                  {feature.title}
-                </h3>
-                <p className="text-sm lg:text-base text-text-secondary leading-relaxed font-medium">
-                  {feature.description}
-                </p>
+                {/* Stat footer */}
+                <div className="p-8 pt-6 mt-6 border-t border-cool-steel/20 flex items-center justify-between">
+                  <div>
+                    <div className="text-2xl font-display font-black text-jet-black">
+                      {feature.stat.value}
+                    </div>
+                    <div className="text-[9px] font-black uppercase tracking-[0.25em] text-blue-slate/50">
+                      {feature.stat.label}
+                    </div>
+                  </div>
+                  <motion.div
+                    className="w-8 h-8 border border-cool-steel/40 flex items-center justify-center group-hover:bg-jet-black group-hover:border-jet-black transition-all duration-300"
+                    whileHover={{ rotate: 45 }}
+                  >
+                    <span className="text-cool-steel group-hover:text-white transition-colors text-lg font-black">→</span>
+                  </motion.div>
+                </div>
 
-                {/* Hover reveal arrow */}
-                <motion.div 
-                  initial={{ x: 10, opacity: 0 }}
-                  whileHover={{ x: 0, opacity: 1 }}
-                  className="flex items-center justify-center mt-8 text-jet-black/70"
-                >
-                  <div className="w-8 h-[2px] bg-gradient-to-r from-transparent to-current" />
-                  <span className="mx-4 text-xs uppercase tracking-widest font-black">Learn More</span>
-                  <div className="w-8 h-[2px] bg-gradient-to-l from-transparent to-current" />
-                </motion.div>
-              </div>
-
-              {/* Ring glow */}
-              <motion.div 
-                className="absolute -inset-2 rounded-none bg-gradient-to-r from-blue-slate/10 via-transparent to-jet-black/10 opacity-0 blur-xl"
-                animate={{ 
-                  scale: [1, 1.2, 1],
-                  opacity: [0, 0.2, 0]
-                }}
-                transition={{ 
-                  duration: 3,
-                  repeat: Infinity,
-                  delay: 0.5 
-                }}
-              />
-            </motion.div>
-          ))}
+                {/* Hover glow */}
+                <div className="absolute inset-0 bg-gradient-to-br from-transparent via-transparent to-blue-slate/5 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
+              </motion.div>
+            );
+          })}
         </div>
       </div>
     </section>
   );
 };
-

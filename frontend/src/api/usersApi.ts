@@ -54,8 +54,12 @@ export const usersApi = {
   },
 
   async getLogs(limit = 50, skip = 0, roleFilter = 'all') {
+    const params: Record<string, any> = { limit, skip };
+    if (roleFilter && roleFilter !== 'all') {
+      params.role = roleFilter;
+    }
     const response = await apiClient.get('/admin/logs', {
-      params: { limit, skip, role_filter: roleFilter }
+      params
     });
     return response.data.data;
   },

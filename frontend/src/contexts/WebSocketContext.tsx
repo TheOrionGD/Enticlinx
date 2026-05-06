@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useRef, useState, useCallb
 import { useAuthStore } from '../store/authStore';
 import { WSMessage } from '../types/api.types';
 import { useAuditStore } from '../store/auditStore';
+import { getWebSocketUrl } from '../utils/websocket';
 
 interface WSContextType {
   isConnected: boolean;
@@ -19,24 +20,9 @@ export const WebSocketProvider = ({ children }: { children: ReactNode }) => {
   const connectWebSocket = useCallback(() => {
     if (!user?.role) return;
 
-    const token = localStorage.getItem('auth_token');
-    if (!token) {
-      console.warn('No auth_token found in localStorage');
-      return;
-    }
-
-    // Build WebSocket URL from the API URL
-    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:6789/api/v1';
-    const wsProtocol = apiUrl.startsWith('https') ? 'wss' : 'ws';
-    
-    // Extract host and base path from API URL
-    const urlMatch = apiUrl.match(/https?:\/\/([^\/]+)(\/[^\/]*)?/);
-    const host = urlMatch ? urlMatch[1] : 'localhost:8000';
-    
-    const url = `${wsProtocol}://${host}/api/v1/ws/${user.role}?token=${encodeURIComponent(token)}`;
-    
-    console.log('Connecting to WebSocket:', url.replace(token, '[TOKEN_REDACTED]'));
-    ws.current = new WebSocket(url);
+    const wsUrl = getWebSocketUrl(user.role);
+    console.log('Connecting to WebSocket:', wsUrl);
+    ws.current = new WebSocket(wsUrl);
 
     ws.current.onopen = () => {
       setIsConnected(true);

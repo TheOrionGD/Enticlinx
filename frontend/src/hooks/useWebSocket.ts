@@ -1,5 +1,5 @@
 import { useEffect, useRef, useCallback, useState } from 'react';
-import { env } from '../config/env';
+import { getWebSocketUrl } from '../utils/websocket';
 import type { WSMessage } from '../types/api.types';
 
 interface UseWebSocketOptions {
@@ -16,18 +16,7 @@ export function useWebSocket({ role, onMessage, enabled = true }: UseWebSocketOp
   const connect = useCallback(() => {
     if (!enabled || !role) return;
 
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const host = window.location.host;
-    
-    let wsUrl = env.apiUrl;
-    if (!wsUrl.startsWith('http')) {
-      // Handle relative URL (e.g., /api/v1)
-      wsUrl = `${protocol}//${host}${wsUrl}`;
-    } else {
-      wsUrl = wsUrl.replace(/^http/, 'ws');
-    }
-
-    wsUrl = wsUrl.replace(/\/api\/v1$/, '') + `/api/v1/ws/${role.toLowerCase()}`;
+    const wsUrl = getWebSocketUrl(role);
 
     try {
       const ws = new WebSocket(wsUrl);

@@ -86,7 +86,7 @@ export const extractionApi = {
   },
 
   async analyzeNote(noteId: string): Promise<ExtractionResponse> {
-    const response = await apiClient.post<ApiResponse<ExtractionResponse>>('/ai/analyze-note', {
+    const response = await apiClient.post<ApiResponse<ExtractionResponse>>('/extraction/ai/analyze-note', {
       note_id: noteId
     });
 

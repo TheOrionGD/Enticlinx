@@ -3,21 +3,21 @@ import { motion } from 'motion/react';
 
 const testimonials = [
   {
-    quote: "The HAN-based extraction is significantly more accurate than our previous LLM-based solutions for clinical coding.",
-    author: "Dr. Gangash",
-    title: "Senior Clinical Physician",
-    company: "Lead Doctor"
+    quote: "We built the Doctor workspace so clinicians can validate HAN extractions and keep the workflow tightly aligned with care pathways.",
+    author: "Gangash",
+    title: "Lead Doctor Module Engineer",
+    company: "EntityEase Core"
   },
   {
-    quote: "ICD-11 semantic mapping has cut our audit review time in half. The precision engine is a game changer for compliance.",
+    quote: "The Auditor module was designed to surface audit-ready ICD-11 recommendations with full provenance and review history.",
     author: "Devicharan",
-    title: "Clinical Data Auditor",
-    company: "Audit Lead"
+    title: "Audit Workflow Lead",
+    company: "EntityEase Core"
   },
   {
-    quote: "Native MongoDB session isolation and RBAC provide the enterprise-grade security we require for patient data.",
-    author: "Godfrey T R",
-    title: "System Administrator",
+    quote: "Admin and RBAC services were shipped with secure session isolation first, so every role stays in the right clinical lane.",
+    author: "Godfrey",
+    title: "Core Platform Architect",
     company: "EntityEase Core"
   },
 ];
@@ -33,10 +33,10 @@ export const TestimonialSection: React.FC = () => {
           className="text-center mb-24"
         >
           <h2 className="text-5xl lg:text-7xl font-display font-black uppercase tracking-tighter bg-gradient-to-br from-jet-black via-blue-slate to-jet-black bg-clip-text text-transparent mb-6">
-            What Clinicians Say
+            What the Team Built
           </h2>
           <p className="text-xl font-medium text-text-secondary max-w-2xl mx-auto leading-relaxed">
-            Deployed in production hospital systems nationwide.
+            Delivered by the engineers who authored the Doctor, Auditor, and Admin role modules.
           </p>
         </motion.div>
 

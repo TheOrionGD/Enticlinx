@@ -1,3 +1,5 @@
+import { getWebSocketUrl } from './websocket';
+
 /**
  * WebSocket Connection Manager
  * Handles real-time presence, notifications, and messaging
@@ -47,7 +49,6 @@ type EventListener = (data: any) => void;
 
 export class WebSocketManager {
   private ws: WebSocket | null = null;
-  private url: string;
   private reconnectAttempts = 0;
   private maxReconnectAttempts = 5;
   private reconnectDelay = 1000;
@@ -58,8 +59,8 @@ export class WebSocketManager {
   private isHeartbeating = false;
   private heartbeatInterval: NodeJS.Timeout | null = null;
 
-  constructor(baseUrl: string = import.meta.env.VITE_API_URL || 'http://localhost:6789') {
-    this.url = baseUrl.replace(/^http/, 'ws');
+  constructor() {
+    // No-op constructor; URL is resolved dynamically via getWebSocketUrl
   }
 
   /**
@@ -72,8 +73,8 @@ export class WebSocketManager {
 
     return new Promise((resolve, reject) => {
       try {
-        // Note: Tokens are no longer used in URL; browser sends session cookies automatically
-        const wsUrl = `${this.url}/api/v1/ws/${role.toLowerCase()}`;
+        // Note: Tokens are not required for session-based websocket auth; session cookies flow automatically.
+        const wsUrl = getWebSocketUrl(role);
         
         this.ws = new WebSocket(wsUrl);
 

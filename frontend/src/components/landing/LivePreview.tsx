@@ -1,153 +1,335 @@
-import React from 'react';
-import { motion } from 'motion/react';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { Play, ChevronRight, CheckCircle } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { CheckCircle, Loader2, Play, Download } from 'lucide-react';
+
+const CLINICAL_TEXT =
+  "Patient presents with acute bronchitis. Prescribed azithromycin 500mg for 5 days. History of type 2 diabetes managed with metformin. BP: 145/90 mmHg. Temperature: 38.2°C.";
+
+type EntitySpan = {
+  start: number;
+  end: number;
+  label: string;
+  code: string;
+  color: string;
+  bg: string;
+  border: string;
+};
+
+const ENTITIES: EntitySpan[] = [
+  { start: 22, end: 37, label: 'Diagnosis', code: 'J20.9', color: 'text-red-700', bg: 'bg-red-50', border: 'border-red-200' },
+  { start: 51, end: 67, label: 'Medication', code: 'RxNorm:18631', color: 'text-jet-black', bg: 'bg-light-blue/50', border: 'border-blue-slate/20' },
+  { start: 88, end: 102, label: 'Condition', code: 'E11.9', color: 'text-cool-steel', bg: 'bg-cool-steel/10', border: 'border-cool-steel/30' },
+  { start: 118, end: 127, label: 'Medication', code: 'RxNorm:6809', color: 'text-jet-black', bg: 'bg-light-blue/50', border: 'border-blue-slate/20' },
+];
+
+const PIPELINE_STAGES = [
+  { label: 'Transformer Tokenization', done: true },
+  { label: 'HAN Sentence Encoding', done: true },
+  { label: 'NER Tag Prediction', active: true },
+  { label: 'Semantic ICD-11 Mapping', active: false },
+  { label: 'Entity Graph Commit', active: false },
+];
+
+const OUTPUT_ENTITIES = [
+  { type: 'Diagnosis', entity: 'Acute Bronchitis', code: 'J20.9', conf: '0.97', dot: 'bg-red-500' },
+  { type: 'Medication', entity: 'Azithromycin 500mg', code: 'RxNorm:18631', conf: '0.99', dot: 'bg-jet-black' },
+  { type: 'Condition', entity: 'Type 2 Diabetes', code: 'E11.9', conf: '0.95', dot: 'bg-cool-steel' },
+  { type: 'Medication', entity: 'Metformin', code: 'RxNorm:6809', conf: '0.98', dot: 'bg-jet-black' },
+  { type: 'Finding', entity: 'BP 145/90 mmHg', code: 'R03.0', conf: '0.91', dot: 'bg-warning-amber' },
+];
 
 export const LivePreview: React.FC = () => {
+  const [charCount, setCharCount] = useState(0);
+  const [running, setRunning] = useState(false);
+  const [done, setDone] = useState(false);
+  const [stage, setStage] = useState(0);
+
+  // Auto-start typing on mount
+  useEffect(() => {
+    const t = setTimeout(() => startDemo(), 1200);
+    return () => clearTimeout(t);
+  }, []);
+
+  const startDemo = () => {
+    setCharCount(0);
+    setRunning(true);
+    setDone(false);
+    setStage(0);
+  };
+
+  useEffect(() => {
+    if (!running) return;
+    if (charCount < CLINICAL_TEXT.length) {
+      const t = setTimeout(() => setCharCount((c) => c + 1), 28);
+      return () => clearTimeout(t);
+    } else {
+      // Simulate pipeline stages
+      let s = 0;
+      const advance = () => {
+        s++;
+        setStage(s);
+        if (s < PIPELINE_STAGES.length) {
+          setTimeout(advance, 500);
+        } else {
+          setRunning(false);
+          setDone(true);
+        }
+      };
+      setTimeout(advance, 300);
+    }
+  }, [running, charCount]);
+
+  const displayText = CLINICAL_TEXT.slice(0, charCount);
+
+  // Render text with entity highlights
+  const renderHighlighted = () => {
+    if (!done) {
+      return (
+        <span className="font-mono text-sm text-text-secondary leading-8 whitespace-pre-wrap">
+          {displayText}
+          <span className="inline-block w-0.5 h-4 bg-blue-slate animate-pulse ml-0.5 align-middle" />
+        </span>
+      );
+    }
+
+    const parts: React.ReactNode[] = [];
+    let cursor = 0;
+    const sorted = [...ENTITIES].sort((a, b) => a.start - b.start);
+    for (const ent of sorted) {
+      if (cursor < ent.start) {
+        parts.push(
+          <span key={cursor} className="font-mono text-sm text-text-secondary">
+            {CLINICAL_TEXT.slice(cursor, ent.start)}
+          </span>
+        );
+      }
+      parts.push(
+        <mark
+          key={ent.start}
+          className={`font-mono text-[11px] font-black uppercase tracking-wide px-1.5 py-0.5 not-italic border ${ent.color} ${ent.bg} ${ent.border}`}
+        >
+          {CLINICAL_TEXT.slice(ent.start, ent.end)}
+          <sup className="ml-1 text-[8px] font-black opacity-60">{ent.code}</sup>
+        </mark>
+      );
+      cursor = ent.end;
+    }
+    if (cursor < CLINICAL_TEXT.length) {
+      parts.push(
+        <span key={cursor} className="font-mono text-sm text-text-secondary">
+          {CLINICAL_TEXT.slice(cursor)}
+        </span>
+      );
+    }
+    return <span className="leading-8 whitespace-pre-wrap">{parts}</span>;
+  };
+
   return (
-    <section id="live-preview" className="py-32 bg-white relative overflow-hidden border-b border-cool-steel">
+    <section id="live-preview" className="py-32 lg:py-40 bg-white border-b border-cool-steel overflow-hidden">
       <div className="max-w-7xl mx-auto px-6 lg:px-8">
-        <motion.div 
+        {/* Header */}
+        <motion.div
           initial={{ opacity: 0, y: 30 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          className="text-center mb-24"
+          className="text-center mb-20"
         >
+          <div className="inline-flex items-center gap-3 px-4 py-2 border border-blue-slate/20 bg-blue-slate/5 text-[10px] font-black uppercase tracking-[0.3em] text-blue-slate mb-8">
+            Interactive Demo
+          </div>
           <h2 className="text-5xl lg:text-7xl font-display font-black uppercase tracking-tighter bg-gradient-to-br from-jet-black via-blue-slate to-jet-black bg-clip-text text-transparent mb-6">
             Live System Preview
           </h2>
-          <p className="text-xl font-medium text-text-secondary max-w-3xl mx-auto leading-relaxed">
-            See EntityEase extract structured data from real clinical text in real-time.
+          <p className="text-xl font-medium text-text-secondary max-w-2xl mx-auto leading-relaxed">
+            Watch EntityEase extract structured entities from real clinical text in real time.
           </p>
         </motion.div>
 
-        {/* Live demo mockup */}
-        <motion.div 
-          initial={{ opacity: 0, scale: 0.95 }}
-          whileInView={{ opacity: 1, scale: 1 }}
-          viewport={{ once: true }}
-          className="grid lg:grid-cols-2 gap-12 items-start max-w-6xl mx-auto relative"
-        >
-          {/* Left: Processing UI */}
-          <div className="space-y-6 lg:sticky lg:top-32 lg:self-start">
-            {/* Header */}
-            <div className="bg-white border border-cool-steel p-8 rounded-none shadow-xl border-t-2 border-t-blue-slate/20">
-              <div className="flex items-center gap-4 mb-8">
-                <div className="flex -space-x-1.5">
-                  <div className="w-3 h-3 bg-red-400 rounded-none animate-bounce [animation-delay:-0.2s]" />
-                  <div className="w-3 h-3 bg-blue-slate rounded-none animate-bounce" />
-                  <div className="w-3 h-3 bg-cool-steel rounded-none animate-bounce [animation-delay:0.2s]" />
+        <div className="grid lg:grid-cols-2 gap-8 items-start">
+          {/* Left: Input + Pipeline */}
+          <div className="space-y-6 lg:sticky lg:top-28 lg:self-start">
+            {/* Clinical input */}
+            <div className="bg-white border border-cool-steel shadow-xl border-t-4 border-t-blue-slate">
+              <div className="px-6 py-4 border-b border-cool-steel/30 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="flex gap-1.5">
+                    <div className="w-2.5 h-2.5 bg-red-400 rounded-full" />
+                    <div className="w-2.5 h-2.5 bg-warning-amber rounded-full" />
+                    <div className="w-2.5 h-2.5 bg-success-green rounded-full" />
+                  </div>
+                  <span className="text-[10px] font-black uppercase tracking-widest text-blue-slate/50">
+                    Clinical Note Input
+                  </span>
                 </div>
-                <div>
-                  <div className="flex items-center gap-3 mb-1">
-                    <Badge variant="outline" className="uppercase tracking-widest font-black text-[10px] border-blue-slate text-jet-black">Processing</Badge>
-                    <span className="text-[10px] font-black uppercase tracking-widest text-text-secondary">Job ID: ASYNC-DOC-942</span>
-                  </div>
-                  <div className="flex items-center gap-4 text-xs text-text-secondary font-medium">
-                    <span>Started 12s ago</span>
-                    <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse shadow-[0_0_8px_rgba(34,197,94,0.6)]" />
-                    <span>Worker Node 01</span>
-                  </div>
+                <div className="flex items-center gap-2 text-[9px] font-black uppercase tracking-widest text-text-secondary">
+                  {running ? (
+                    <><Loader2 className="h-3 w-3 animate-spin text-blue-slate" /> Processing</>
+                  ) : done ? (
+                    <><CheckCircle className="h-3 w-3 text-success-green" /> Complete</>
+                  ) : (
+                    <span>Ready</span>
+                  )}
                 </div>
               </div>
-
-              {/* Progress */}
-              <div className="space-y-5">
-                <div className="flex items-center justify-between text-[11px] font-black uppercase tracking-widest text-text-secondary">
-                  <span>Transformer Tokenization</span>
-                  <CheckCircle className="h-4 w-4 text-green-600" />
-                </div>
-                <div className="flex items-center justify-between text-[11px] font-black uppercase tracking-widest text-jet-black">
-                  <span>HAN Sentence Analysis</span>
-                  <div className="w-24 h-1 bg-blue-slate/10 rounded-none overflow-hidden border border-blue-slate/20">
-                    <div className="w-full h-full bg-blue-slate shadow-[0_0_8px_rgba(255,215,0,0.5)]" />
-                  </div>
-                </div>
-                <div className="flex items-center justify-between text-[11px] font-black uppercase tracking-widest text-text-secondary">
-                  <span>Semantic ICD-11 Mapping</span>
-                  <div className="w-24 h-1 bg-blue-slate/10 rounded-none overflow-hidden border border-blue-slate/20">
-                    <div className="w-1/2 h-full bg-blue-slate/40" />
-                  </div>
-                </div>
+              <div className="p-6 min-h-[160px] bg-light-cyan/30 font-mono text-sm leading-8 text-text-secondary">
+                {renderHighlighted()}
               </div>
             </div>
 
-            {/* Action buttons */}
-            <div className="bg-white border border-cool-steel p-6 rounded-none flex gap-4 shadow-lg">
-              <Button size="sm" className="flex-1 uppercase tracking-widest font-black bg-blue-slate text-cool-steel hover:bg-jet-black hover:text-white transition-all shadow-md">
-                <Play className="h-4 w-4 mr-2" />
-                Process Note
-              </Button>
-              <Button variant="outline" size="sm" className="flex-1 uppercase tracking-widest font-black border-2 border-cool-steel text-cool-steel hover:border-blue-slate transition-all">
-                Export JSON
-              </Button>
+            {/* Pipeline progress */}
+            <div className="bg-white border border-cool-steel shadow-lg p-6">
+              <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-blue-slate/60 mb-5">
+                Pipeline Status
+              </h4>
+              <div className="space-y-3">
+                {PIPELINE_STAGES.map((s, i) => {
+                  const isComplete = i < stage;
+                  const isActive = i === stage && running;
+                  return (
+                    <div key={s.label} className="flex items-center gap-3">
+                      <div className={`w-4 h-4 flex items-center justify-center flex-shrink-0 ${
+                        isComplete ? 'bg-success-green' : isActive ? 'bg-blue-slate' : 'bg-cool-steel/20 border border-cool-steel/40'
+                      }`}>
+                        {isComplete && <CheckCircle className="h-3 w-3 text-white" />}
+                        {isActive && <Loader2 className="h-3 w-3 text-white animate-spin" />}
+                      </div>
+                      <div className="flex-1 h-1 bg-cool-steel/10 rounded-none overflow-hidden">
+                        <motion.div
+                          className="h-full bg-blue-slate"
+                          animate={{ width: isComplete ? '100%' : isActive ? '60%' : '0%' }}
+                          transition={{ duration: 0.4 }}
+                        />
+                      </div>
+                      <span className={`text-[10px] font-black uppercase tracking-wider w-48 text-right ${
+                        isComplete ? 'text-success-green' : isActive ? 'text-jet-black' : 'text-text-secondary'
+                      }`}>
+                        {s.label}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Replay button */}
+            <div className="flex gap-4">
+              <button
+                onClick={startDemo}
+                disabled={running}
+                className="flex-1 flex items-center justify-center gap-2 py-4 bg-jet-black text-light-cyan text-[11px] font-black uppercase tracking-widest hover:bg-blue-slate transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <Play className="h-4 w-4" />
+                {running ? 'Processing...' : 'Run Again'}
+              </button>
+              <button
+                disabled={!done}
+                className="flex items-center gap-2 px-6 py-4 border-2 border-cool-steel text-cool-steel text-[11px] font-black uppercase tracking-widest hover:border-blue-slate hover:text-jet-black transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+              >
+                <Download className="h-4 w-4" />
+                Export
+              </button>
             </div>
           </div>
 
-          {/* Right: Entity highlighted text */}
+          {/* Right: Entity output */}
           <div>
-            <div className="bg-white border border-cool-steel p-8 lg:p-12 rounded-none mb-8 shadow-xl border-t-2 border-t-blue-slate/20">
-              <h3 className="text-sm font-black uppercase tracking-[0.25em] text-jet-black mb-8 flex items-center gap-3">
-                <div className="w-4 h-[2px] bg-blue-slate" />
-                Clinical Intelligence Output
-              </h3>
-              <div className="bg-light-cyan/40 border border-cool-steel/30 p-8 rounded-none min-h-[400px] max-h-[500px] overflow-auto font-mono text-sm leading-relaxed text-text-primary">
-                <div className="space-y-3">
-                  <p>
-                    <span className="text-text-secondary">Patient presents with </span>
-                    <mark className="bg-red-50 text-red-700 border border-red-200 px-1 rounded-none font-black uppercase text-[10px] tracking-wider">
-                      acute bronchitis
-                    </mark>
-                    <span className="text-text-secondary">. Chest X-ray performed.</span>
-                  </p>
-                  <p>
-                    <span className="text-text-secondary">Prescribed </span>
-                    <mark className="bg-light-blue/40 text-jet-black border border-blue-slate/20 px-1 rounded-none font-black uppercase text-[10px] tracking-wider">
-                      azithromycin 500mg
-                    </mark>
-                    <span className="text-text-secondary"> for 5 days. </span>
-                  </p>
-                  <p>
-                    <span className="text-text-secondary">History of </span>
-                    <mark className="bg-cool-steel/20 text-cool-steel border border-cool-steel/30 px-1 rounded-none font-black uppercase text-[10px] tracking-wider">
-                      type 2 diabetes
-                    </mark>
-                    <span className="text-text-secondary"> managed with metformin.</span>
-                  </p>
-                  <p className="text-text-secondary text-[10px] mt-10 pt-6 border-t border-cool-steel/30 flex justify-between items-center font-black uppercase tracking-widest">
-                    <span>DYNAMIC ENTITY GRAPH GENERATED</span>
-                    <span className="text-jet-black bg-blue-slate/10 px-2 py-0.5">ICD-11 COMPLIANT</span>
-                  </p>
-                </div>
+            <div className="bg-white border border-cool-steel shadow-xl border-t-4 border-t-success-green mb-6">
+              <div className="px-6 py-4 border-b border-cool-steel/30 flex items-center justify-between">
+                <span className="text-[10px] font-black uppercase tracking-widest text-blue-slate/50">
+                  Clinical Intelligence Output
+                </span>
+                {done && (
+                  <motion.span
+                    initial={{ scale: 0 }}
+                    animate={{ scale: 1 }}
+                    className="text-[9px] font-black uppercase tracking-widest bg-success-green/10 text-success-green px-2 py-1 border border-success-green/20"
+                  >
+                    ICD-11 Verified ✓
+                  </motion.span>
+                )}
+              </div>
+              <div className="p-6 space-y-3 min-h-[280px]">
+                <AnimatePresence>
+                  {done &&
+                    OUTPUT_ENTITIES.map((ent, i) => (
+                      <motion.div
+                        key={ent.entity}
+                        initial={{ opacity: 0, x: 20 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: i * 0.1 }}
+                        className="flex items-center gap-3 p-4 bg-light-cyan/50 border border-cool-steel/20 hover:border-blue-slate/30 transition-colors group"
+                      >
+                        <div className={`w-2 h-2 ${ent.dot} rounded-full flex-shrink-0`} />
+                        <span className="text-[9px] font-black uppercase tracking-[0.2em] text-blue-slate/60 w-16 flex-shrink-0">
+                          {ent.type}
+                        </span>
+                        <span className="font-mono text-xs font-black text-jet-black flex-1 uppercase tracking-tight">
+                          {ent.entity}
+                        </span>
+                        <span className="font-mono text-[9px] text-blue-slate/60 bg-blue-slate/5 px-2 py-0.5 border border-blue-slate/10">
+                          {ent.code}
+                        </span>
+                        <span className="text-[9px] font-black text-success-green tabular-nums">
+                          {ent.conf}
+                        </span>
+                      </motion.div>
+                    ))}
+                  {!done && (
+                    <div className="flex items-center justify-center h-[200px]">
+                      <div className="text-center">
+                        <Loader2 className="h-8 w-8 animate-spin text-cool-steel/40 mx-auto mb-3" />
+                        <p className="text-[10px] font-black uppercase tracking-widest text-cool-steel/40">
+                          {running ? 'Extracting entities...' : 'Awaiting input'}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </AnimatePresence>
               </div>
             </div>
 
-            {/* Structured output preview */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="bg-white border border-cool-steel p-6 rounded-none shadow-lg border-t-2 border-t-red-600/20">
-                <h4 className="font-black text-[10px] uppercase tracking-[0.2em] text-red-700 mb-6">Diagnoses (ICD-11)</h4>
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between p-4 bg-light-cyan/50 border border-light-cyan rounded-none">
-                    <span className="font-mono text-xs font-black uppercase truncate mr-2">Bronchitis (J20.9)</span>
-                    <CheckCircle className="h-3 w-3 text-red-700" />
+            {/* JSON preview */}
+            {done && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="bg-jet-black border border-jet-black shadow-2xl"
+              >
+                <div className="px-6 py-3 border-b border-white/10 flex items-center gap-3">
+                  <div className="flex gap-1.5">
+                    <div className="w-2 h-2 bg-red-500/60 rounded-full" />
+                    <div className="w-2 h-2 bg-yellow-500/60 rounded-full" />
+                    <div className="w-2 h-2 bg-green-500/60 rounded-full" />
                   </div>
+                  <span className="text-[9px] font-black uppercase tracking-widest text-white/30">
+                    entity_graph.json
+                  </span>
                 </div>
-              </div>
-              <div className="bg-white border border-cool-steel p-6 rounded-none shadow-lg border-t-2 border-t-blue-slate/20">
-                <h4 className="font-black text-[10px] uppercase tracking-[0.2em] text-jet-black mb-6">Medications</h4>
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between p-4 bg-light-cyan/50 border border-light-cyan rounded-none">
-                    <span className="font-mono text-xs font-black uppercase truncate mr-2">Azithromycin 500mg</span>
-                    <CheckCircle className="h-3 w-3 text-jet-black" />
-                  </div>
-                </div>
-              </div>
-            </div>
+                <pre className="p-6 text-[10px] font-mono text-success-green/90 overflow-auto max-h-48 leading-6">
+{`{
+  "note_id": "ASYNC-DOC-942",
+  "entities": [
+    { "type": "Diagnosis",
+      "text": "acute bronchitis",
+      "icd11": "J20.9",
+      "confidence": 0.97 },
+    { "type": "Medication",
+      "text": "azithromycin 500mg",
+      "rxnorm": "18631",
+      "confidence": 0.99 },
+    { "type": "Condition",
+      "text": "type 2 diabetes",
+      "icd11": "E11.9",
+      "confidence": 0.95 }
+  ],
+  "status": "ICD11_VERIFIED"
+}`}
+                </pre>
+              </motion.div>
+            )}
           </div>
-        </motion.div>
+        </div>
       </div>
     </section>
   );
 };
-
