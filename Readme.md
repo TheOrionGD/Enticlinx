@@ -1,11 +1,13 @@
-#   ______       _   _ _         ______                 
-#  |  ____|     | | (_) |       |  ____|                
-#  | |__   _ __ | |_ _| |_ _   _| |__   __ _ ___  ___   
-#  |  __| | '_ \| __| | __| | | |  __| / _` / __|/ _ \  
-#  | |____| | | | |_| | |_| |_| | |___| (_| \__ \  __/  
-#  |______|_| |_|\__|_|\__|\__, |______\__,_|___/\___|  
-#                           __/ |                       
-#                          |___/                        
+```
+   ______       _   _ _         ______                 
+  |  ____|     | | (_) |       |  ____|                
+  | |__   _ __ | |_ _| |_ _   _| |__   __ _ ___  ___   
+  |  __| | '_ \| __| | __| | | |  __| / _` / __|/ _ \  
+  | |____| | | | |_| | |_| |_| | |___| (_| \__ \  __/  
+  |______|_| |_|\__|_|\__|\__, |______\__,_|___/\___|  
+                           __/ |                       
+                          |___/                        
+```                        
 
 EntityEase: A Hierarchical Attention-Based Clinical Entity Extraction and ICD-11 Classification Platform.
 
@@ -25,9 +27,9 @@ In the modern healthcare environment, the administrative overhead placed on heal
 
 ### Meet the Team
 EntityEase was designed and built as a collaborative semester project by the following team:
-*   **devicharan** — Machine Learning Lead and Full-Stack Architect. Led the design and deployment of the hybrid Hierarchical Attention Network (HAN) and the integration of PyTorch/Transformers inside uvicorn's event loop.
+*   **Devicharan** — Machine Learning Lead and Full-Stack Architect. Led the design and deployment of the hybrid Hierarchical Attention Network (HAN) and the integration of PyTorch/Transformers inside uvicorn's event loop.
 *   **Gangash** — Frontend Lead and User Experience Designer. Engineered the React/Vite client dashboard, implemented the real-time WebSocket state management layer, and created the interactive audit layouts.
-*   **godfrey** — Core Infrastructure, Database, and Security Engineer. Architected the server-side stateful session manager, implemented the RBAC middleware, configured the FAISS vector search engine, and set up the telemetry instrumentation.
+*   **Godfrey** — Core Infrastructure, Database, and Security Engineer. Architected the server-side stateful session manager, implemented the RBAC middleware, configured the FAISS vector search engine, and set up the telemetry instrumentation.
 
 ### The Challenge
 Building a high-throughput clinical processing system presents unique design and engineering challenges:
