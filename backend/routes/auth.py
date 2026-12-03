@@ -1,5 +1,5 @@
 """
-Authentication Routes for EntityEase
+Authentication Routes for Enticlinx
 MongoDB-based authentication endpoints.
 """
 

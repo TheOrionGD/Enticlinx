@@ -1,5 +1,5 @@
 """
-Audit Service for EntityEase
+Audit Service for Enticlinx
 Comprehensive audit logging for all system events.
 """
 

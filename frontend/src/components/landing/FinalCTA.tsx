@@ -44,7 +44,7 @@ export const FinalCTA: React.FC = () => {
           transition={{ delay: 0.2 }}
           className="text-xl lg:text-3xl font-medium text-text-secondary max-w-3xl mx-auto mb-16 leading-relaxed"
         >
-          Join leading healthcare organizations using EntityEase for structured clinical intelligence.
+          Join leading healthcare organizations using Enticlinx for structured clinical intelligence.
         </motion.p>
 
         <motion.div 

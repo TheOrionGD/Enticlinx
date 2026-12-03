@@ -70,7 +70,7 @@ async def connect_to_mongo():
         current_loop = None
 
     # --- PRODUCTION SAFETY GUARD ---
-    if settings.NODE_ENV == "test" and "entityease" in settings.DATABASE_NAME and settings.DATABASE_NAME != "entityease_test":
+    if settings.NODE_ENV == "test" and "enticlinx" in settings.DATABASE_NAME and settings.DATABASE_NAME != "enticlinx_test":
         logger.critical("SAFETY_VIOLATION: Connecting to production-like database in test environment", 
                         db_name=settings.DATABASE_NAME)
         raise RuntimeError(f"Safety violation: Test environment attempted to connect to {settings.DATABASE_NAME}")
@@ -102,7 +102,7 @@ async def connect_to_mongo():
     
     # ── Atlas-Compatible Configuration ────────────────────────────────────────
     connection_params = {
-        "appName": "entityease",
+        "appName": "enticlinx",
         "retryWrites": True,                # Allow retries for transient failures
         "retryReads": True,                 # Allow retries for transient failures
         "w": "majority",                  # Force write consistency
@@ -195,7 +195,7 @@ def get_sync_db() -> Database:
         from core.config import settings
         
         connection_params = {
-            "appName": "entityease_sync",
+            "appName": "enticlinx_sync",
             "w": "majority",
             "readPreference": "primary",
         }

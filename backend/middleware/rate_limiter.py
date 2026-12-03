@@ -1,5 +1,5 @@
 """
-Rate Limiter Middleware for EntityEase
+Rate Limiter Middleware for Enticlinx
 Simplified in-memory rate limiting without Redis.
 """
 

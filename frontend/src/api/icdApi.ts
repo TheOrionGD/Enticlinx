@@ -1,5 +1,5 @@
 /**
- * ICD Code API Client for EntityEase Frontend
+ * ICD Code API Client for Enticlinx Frontend
  * Handles ICD code search and generation with standardized response parsing.
  */
 

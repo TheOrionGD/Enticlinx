@@ -1,5 +1,5 @@
 """
-Session Model for EntityEase
+Session Model for Enticlinx
 """
 
 from datetime import datetime, timezone

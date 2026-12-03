@@ -123,7 +123,7 @@ async def test_note_fsm_transitions(async_client, mock_auth, test_mongodb, note_
         "_id": ObjectId("507f1f77bcf86cd799439012"),
         "role": Role.DOCTOR,
         "username": SYSTEM_ACTOR_AI,
-        "email": "system@entityease.com"
+        "email": "system@enticlinx.com"
     }
     
     try:

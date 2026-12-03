@@ -1,7 +1,7 @@
 import { env } from './env';
 
 export const APP_CONFIG = {
-  NAME: 'EntityEase',
+  NAME: 'Enticlinx',
   VERSION: '1.0.0-PRO',
   /** Backend API base URL — sourced from VITE_API_URL */
   API_BASE_URL: env.apiUrl,

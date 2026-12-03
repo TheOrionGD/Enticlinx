@@ -131,7 +131,7 @@ export const HeroSection: React.FC = () => {
           className="text-center mb-8"
         >
           <h1 className="text-6xl lg:text-8xl xl:text-9xl font-display font-black uppercase tracking-tighter leading-[0.88] text-jet-black drop-shadow-sm">
-            EntityEase
+            Enticlinx
             <br />
             <span className="bg-gradient-to-br from-blue-slate via-jet-black to-blue-slate bg-clip-text text-transparent">
               Clinical Intelligence

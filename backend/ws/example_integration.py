@@ -45,7 +45,7 @@ structlog.configure(
 
 # Create FastAPI application
 app = FastAPI(
-    title="EntityEase WebSocket API",
+    title="Enticlinx WebSocket API",
     description="Role-specific WebSocket endpoints with MongoDB ID authentication",
     version="1.0.0",
 )
@@ -63,7 +63,7 @@ async def root():
     <!DOCTYPE html>
     <html>
         <head>
-            <title>EntityEase WebSocket Test</title>
+            <title>Enticlinx WebSocket Test</title>
             <style>
                 body {
                     font-family: Arial, sans-serif;
@@ -148,7 +148,7 @@ async def root():
         </head>
         <body>
             <div class="container">
-                <h1>EntityEase WebSocket Test Interface</h1>
+                <h1>Enticlinx WebSocket Test Interface</h1>
                 <p>Test the role-specific WebSocket endpoints with MongoDB ID authentication.</p>
 
                 <div class="endpoint">

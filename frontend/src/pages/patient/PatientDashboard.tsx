@@ -108,7 +108,7 @@ export const PatientDashboard: React.FC = () => {
                 AI Health Guide
               </h3>
               <p className="text-slate-400 mb-8 leading-relaxed font-medium">
-                Confused about a diagnosis? Ask the EntityEase Assistant to explain medical terms in plain English.
+                Confused about a diagnosis? Ask the Enticlinx Assistant to explain medical terms in plain English.
               </p>
               <Link to="/chat" className="block w-full py-4 bg-white text-slate-900 rounded-2xl font-black uppercase tracking-widest text-center hover:bg-primary-600 hover:text-white transition-all transform active:scale-95 shadow-lg">
                 Explain My Records

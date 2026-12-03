@@ -1,6 +1,6 @@
 
 """
-HAN (Hierarchical Attention Network) Service for EntityEase
+HAN (Hierarchical Attention Network) Service for Enticlinx
 Clinical entity extraction using HAN model with local inference.
 """
 

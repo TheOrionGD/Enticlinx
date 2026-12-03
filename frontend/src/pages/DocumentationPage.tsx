@@ -117,7 +117,7 @@ const DocumentationPage: React.FC = () => {
                 <div>
                   <h3 className="text-lg font-bold text-text-primary mb-3 uppercase tracking-wide">Overview</h3>
                   <p>
-                    EntityEase is a next-generation Clinical Intelligence Platform designed to bridge the gap between 
+                    Enticlinx is a next-generation Clinical Intelligence Platform designed to bridge the gap between 
                     raw medical data and actionable clinical insights. Founded by a team of medical practitioners 
                     and AI researchers, we focus on the complex nuances of healthcare documentation.
                   </p>
@@ -144,7 +144,7 @@ const DocumentationPage: React.FC = () => {
             <Section id="about" title="About" icon={<Info size={24} />}>
               <div className="space-y-6">
                 <p>
-                  EntityEase leverages state-of-the-art Large Language Models (LLMs) specifically fine-tuned for 
+                  Enticlinx leverages state-of-the-art Large Language Models (LLMs) specifically fine-tuned for 
                   clinical terminology. Our platform automates the extraction of entities like diagnoses, 
                   medications, procedures, and social determinants from unstructured clinical notes.
                 </p>
@@ -179,7 +179,7 @@ const DocumentationPage: React.FC = () => {
             <Section id="security" title="Security" icon={<Shield size={24} />}>
               <div className="space-y-8">
                 <p>
-                  Security is not a feature at EntityEase; it is our foundation. We implement multi-layered 
+                  Security is not a feature at Enticlinx; it is our foundation. We implement multi-layered 
                   defense mechanisms to ensure patient data remains confidential and integrity is never compromised.
                 </p>
                 <div className="grid md:grid-cols-2 gap-6">
@@ -223,12 +223,12 @@ const DocumentationPage: React.FC = () => {
               <div className="space-y-6">
                 <h3 className="text-lg font-bold text-text-primary uppercase tracking-wide">Regulatory Framework</h3>
                 <p>
-                  EntityEase operates under a strict legal framework designed for global healthcare standards. 
+                  Enticlinx operates under a strict legal framework designed for global healthcare standards. 
                   We maintain compliance with major data protection regulations and local healthcare laws.
                 </p>
                 <div className="p-6 bg-blue-slate/5 border-l-4 border-blue-slate italic">
                   <p className="text-sm">
-                    <strong>Disclaimer:</strong> While EntityEase provides medical-grade entity extraction, 
+                    <strong>Disclaimer:</strong> While Enticlinx provides medical-grade entity extraction, 
                     the final clinical responsibility rests with the licensed medical professional reviewing 
                     the extraction results. The platform is a Decision Support System (DSS).
                   </p>
@@ -261,7 +261,7 @@ const DocumentationPage: React.FC = () => {
             <Section id="terms" title="Terms" icon={<FileText size={24} />}>
               <div className="space-y-4">
                 <p>
-                  By accessing the EntityEase platform, users agree to the Terms of Service. These terms 
+                  By accessing the Enticlinx platform, users agree to the Terms of Service. These terms 
                   govern professional conduct, access restrictions, and the scope of platform usage.
                 </p>
                 <div className="bg-white border border-cool-steel p-6 space-y-4">
@@ -287,7 +287,7 @@ const DocumentationPage: React.FC = () => {
             <Section id="compliance" title="Compliance" icon={<ShieldCheck size={24} />}>
               <div className="space-y-6">
                 <p>
-                  EntityEase is built with healthcare workflow compliance readiness at its core. 
+                  Enticlinx is built with healthcare workflow compliance readiness at its core. 
                   Our systems are designed to exceed typical data governance standards.
                 </p>
                 <div className="flex flex-wrap gap-3">

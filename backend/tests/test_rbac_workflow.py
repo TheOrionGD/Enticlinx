@@ -9,7 +9,7 @@ BASE_URL = "http://testserver/api/v1"
 # Test credentials - These should exist in your DB for local testing
 # Or we will attempt to register them if register endpoint is open (usually admin-only)
 ADMIN_USER = {
-    "email": "admin@entityease.com",
+    "email": "admin@enticlinx.com",
     "password": "AdminPassword123!"
 }
 

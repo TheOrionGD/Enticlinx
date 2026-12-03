@@ -11,12 +11,12 @@ from database.validate_collections import REQUIRED_COLLECTIONS, DEFAULT_DEPARTME
 logger = structlog.get_logger(__name__)
 
 USERS_TO_SEED = [
-    {"username": "godfrey_admin", "email": "godfrey.admin@entityease.dev", "password": "Godfrey@123", "role": "admin"},
-    {"username": "gangash_doctor", "email": "gangash.doctor@entityease.dev", "password": "Gangash@123", "role": "doctor"},
-    {"username": "serena_nurse", "email": "serena.nurse@entityease.dev", "password": "Serena@123", "role": "nurse"},
-    {"username": "luffy_patient", "email": "luffy.patient@entityease.dev", "password": "Luffy@123", "role": "patient"},
-    {"username": "staff_user", "email": "staff@entityease.dev", "password": "Staff@123", "role": "staff"},
-    {"username": "charan_auditor", "email": "charan.auditor@entityease.dev", "password": "Charan@123", "role": "auditor"}
+    {"username": "godfrey_admin", "email": "godfrey.admin@enticlinx.dev", "password": "Godfrey@123", "role": "admin"},
+    {"username": "gangash_doctor", "email": "gangash.doctor@enticlinx.dev", "password": "Gangash@123", "role": "doctor"},
+    {"username": "serena_nurse", "email": "serena.nurse@enticlinx.dev", "password": "Serena@123", "role": "nurse"},
+    {"username": "luffy_patient", "email": "luffy.patient@enticlinx.dev", "password": "Luffy@123", "role": "patient"},
+    {"username": "staff_user", "email": "staff@enticlinx.dev", "password": "Staff@123", "role": "staff"},
+    {"username": "charan_auditor", "email": "charan.auditor@enticlinx.dev", "password": "Charan@123", "role": "auditor"}
 ]
 
 async def seed_database():

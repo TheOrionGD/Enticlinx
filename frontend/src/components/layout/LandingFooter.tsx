@@ -70,7 +70,7 @@ const Footer: React.FC = () => {
 
         <div className="border-t border-cool-steel mt-16 pt-12 flex flex-col md:flex-row justify-between items-center gap-6">
           <p className="text-[10px] font-black tracking-[0.4em] uppercase text-text-secondary text-center md:text-left">
-            © 2026 EntityEase. All rights reserved. Node 842-AX
+            © 2026 Enticlinx. All rights reserved. Node 842-AX
           </p>
           <div className="flex items-center gap-6">
             <div className="flex gap-1">

@@ -1,5 +1,5 @@
 """
-ICD Semantic Engine for EntityEase
+ICD Semantic Engine for Enticlinx
 Production-ready semantic search for ICD code mapping.
 
 Features:

@@ -1,5 +1,5 @@
 """
-Extraction Routes for EntityEase
+Extraction Routes for Enticlinx
 Clinical entity extraction endpoints with standardized response format.
 """
 

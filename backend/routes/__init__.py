@@ -1,1 +1,1 @@
-# Routes package for EntityEase
+# Routes package for Enticlinx

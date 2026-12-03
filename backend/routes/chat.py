@@ -1,5 +1,5 @@
 """
-Chat Routes for EntityEase
+Chat Routes for Enticlinx
 REST endpoint for conversational AI chat.
 """
 

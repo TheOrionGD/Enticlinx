@@ -12,7 +12,7 @@ def seed_clinical_metadata():
     load_dotenv()
     
     mongodb_uri = os.getenv("VITE_MONGODB_URI")
-    db_name = os.getenv("DATABASE_NAME", "entityease")
+    db_name = os.getenv("DATABASE_NAME", "enticlinx")
     
     if not mongodb_uri:
         logger.error("VITE_MONGODB_URI not found in environment")

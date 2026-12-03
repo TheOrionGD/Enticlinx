@@ -1,5 +1,5 @@
 """
-Validation Middleware for EntityEase
+Validation Middleware for Enticlinx
 Enforces strict input validation on all API requests.
 
 Features:

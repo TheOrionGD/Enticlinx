@@ -1,5 +1,5 @@
 """
-Authentication Service for EntityEase
+Authentication Service for Enticlinx
 MongoDB-based user authentication with server-side sessions.
 """
 

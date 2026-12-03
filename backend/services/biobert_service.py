@@ -1,5 +1,5 @@
 """
-BioBERT Service for EntityEase
+BioBERT Service for Enticlinx
 Clinical entity extraction and feature extraction using local models.
 """
 

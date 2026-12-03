@@ -1,5 +1,5 @@
 # =============================================================================
-# EntityEase Master .gitignore (Optimized for RBAC & ML Workflow)
+# Enticlinx Master .gitignore (Optimized for RBAC & ML Workflow)
 # =============================================================================
 
 # ── 🔐 SENSITIVE & SECRETS ──────────────────────────────────────────────────
@@ -52,7 +52,7 @@ venv/
 ENV/
 env/
 python_env/
-EntityEase/  # If this is the local venv name found in root
+Enticlinx/  # If this is the local venv name found in root
 
 # Testing & Coverage
 .pytest_cache/
@@ -129,7 +129,7 @@ desktop.ini
 *.log
 backend.log
 backend_*.log
-EntityEase_System_Report.txt
+Enticlinx_System_Report.txt
 npm-debug.log*
 yarn-debug.log*
 pnpm-debug.log*

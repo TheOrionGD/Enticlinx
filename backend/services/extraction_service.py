@@ -1,5 +1,5 @@
 """
-Extraction Service for EntityEase – HAN BASED CLINICAL ENTITY EXTRACTION FRAMEWORK.
+Extraction Service for Enticlinx – HAN BASED CLINICAL ENTITY EXTRACTION FRAMEWORK.
 Clinical entity extraction with job tracking and result linking.
 """
 

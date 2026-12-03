@@ -1,4 +1,4 @@
-# EntityEase Backend Startup Script
+# Enticlinx Backend Startup Script
 # Automatically clears port 6789 before launching, preventing WinError 10013
 
 $PORT = 6789

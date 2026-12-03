@@ -1,5 +1,5 @@
 """
-Audit Routes for EntityEase.
+Audit Routes for Enticlinx.
 
 All admin-only endpoints use require_permission("audit.view_all").
 All auditor endpoints use require_permission("audit.review").

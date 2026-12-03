@@ -1,5 +1,5 @@
 """
-Central HTTP User Resolution and Role Authorization for EntityEase.
+Central HTTP User Resolution and Role Authorization for Enticlinx.
 
 All user identity is resolved explicitly from request input instead of sessions,
 JWTs, headers, or cookies.

@@ -97,7 +97,7 @@ export default function AppRouter() {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center space-y-4 bg-gray-50">
         <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
-        <p className="text-gray-500 font-medium animate-pulse">Initializing EntityEase System...</p>
+        <p className="text-gray-500 font-medium animate-pulse">Initializing Enticlinx System...</p>
       </div>
     );
   }

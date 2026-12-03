@@ -37,7 +37,7 @@ async def async_client():
 async def test_mongodb():
     """Dockerized MongoDB fixture for integration tests"""
     client = motor.motor_asyncio.AsyncIOMotorClient("mongodb://localhost:27017")
-    db = client.test_entityease
+    db = client.test_enticlinx
     
     # Clear collections
     await db.users.drop()

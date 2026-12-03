@@ -1,5 +1,5 @@
 """
-System Integrity Enforcement Utility for EntityEase
+System Integrity Enforcement Utility for Enticlinx
 Performs runtime checks for forbidden code patterns and logic violations.
 """
 

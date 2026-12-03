@@ -14,28 +14,28 @@ logger = structlog.get_logger()
 
 DEMO_USERS = [
     {
-        "email": "gangash@entityease.org",
+        "email": "gangash@enticlinx.org",
         "username": "dr_gangash",
         "password": "password123",
         "role": Role.DOCTOR.value,
         "name": "Dr. Gangash"
     },
     {
-        "email": "godfrey@entityease.org",
+        "email": "godfrey@enticlinx.org",
         "username": "admin",
         "password": "password123",
         "role": Role.ADMIN.value,
         "name": "System Admin"
     },
     {
-        "email": "devicharan@entityease.org",
+        "email": "devicharan@enticlinx.org",
         "username": "auditor_dev",
         "password": "password123",
         "role": Role.STAFF.value,
         "name": "Audit Officer"
     },
     {
-        "email": "cser@entityease.org",
+        "email": "cser@enticlinx.org",
         "username": "cser_user",
         "password": "password123",
         "role": Role.STAFF.value,

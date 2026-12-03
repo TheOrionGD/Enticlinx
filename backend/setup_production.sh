@@ -1,11 +1,11 @@
 #!/bin/bash
-# Production Setup Script for EntityEase Backend
+# Production Setup Script for Enticlinx Backend
 # Configures environment variables, databases, and dependencies
 
 set -e
 
 echo "======================================"
-echo "EntityEase Backend - Production Setup"
+echo "Enticlinx Backend - Production Setup"
 echo "======================================"
 
 # Colors for output
@@ -43,14 +43,14 @@ success_msg "Python $PYTHON_VERSION found"
 if [ ! -f ".env" ]; then
     info_msg "No .env file found, creating from template..."
     cat > .env << 'EOF'
-# EntityEase Backend Configuration - PRODUCTION
+# Enticlinx Backend Configuration - PRODUCTION
 
 # ──── CRITICAL - MUST BE SET ────
-VITE_MONGODB_URI=mongodb+srv://user:password@cluster.mongodb.net/entityease?retryWrites=true&w=majority
+VITE_MONGODB_URI=mongodb+srv://user:password@cluster.mongodb.net/enticlinx?retryWrites=true&w=majority
 VITE_GEMINI_API_KEY=your_gemini_api_key_here
 
 # Authentication
-VITE_API_URL=https://api.entityease.ai/api/v1
+VITE_API_URL=https://api.enticlinx.ai/api/v1
 
 # ──── Backend Configuration ────
 NODE_ENV=production

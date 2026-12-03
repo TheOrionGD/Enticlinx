@@ -7,7 +7,7 @@ import {
   HowItWorks,
   FeaturesSection,
   LivePreview,
-  WhyEntityEase,
+  WhyEnticlinx,
   SecuritySection,
   ArchitectureHighlight,
   TestimonialSection,
@@ -40,7 +40,7 @@ const LandingPage: React.FC = () => {
         <HowItWorks />
         <FeaturesSection />
         <LivePreview />
-        <WhyEntityEase />
+        <WhyEnticlinx />
         <SecuritySection />
         <ArchitectureHighlight />
         <TestimonialSection />

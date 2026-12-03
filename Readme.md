@@ -9,7 +9,7 @@
                           |___/                        
 ```                        
 
-EntityEase: A Hierarchical Attention-Based Clinical Entity Extraction and ICD-11 Classification Platform.
+Enticlinx: A Hierarchical Attention-Based Clinical Entity Extraction and ICD-11 Classification Platform.
 
 [![Build Status](https://img.shields.io/badge/build-passing-brightgreen.svg)](#)
 [![Python Version](https://img.shields.io/badge/python-3.11%2B-blue.svg)](#)
@@ -23,10 +23,10 @@ EntityEase: A Hierarchical Attention-Based Clinical Entity Extraction and ICD-11
 ## The Developers Story
 
 ### Project Inspiration
-In the modern healthcare environment, the administrative overhead placed on healthcare practitioners has reached critical levels. Clinicians spend an average of two hours performing medical documentation and billing reconciliation tasks for every single hour of direct patient care. This administrative friction directly contributes to clinical burnout, diminished job satisfaction, and reduced time for direct patient encounters. The primary bottleneck lies in the manual extraction of medical concepts (symptoms, diagnoses, treatments, and procedures) from unstructured clinical narratives and their mapping to international standards such as the International Classification of Diseases (ICD-11). We envisioned EntityEase as a smart, automated workspace that could bridge the gap between human language and structured medical ontologies. By extracting these entities and classifying them in real-time, the platform shifts the burden from manual transcription to structured validation, returning clinical hours to patient care.
+In the modern healthcare environment, the administrative overhead placed on healthcare practitioners has reached critical levels. Clinicians spend an average of two hours performing medical documentation and billing reconciliation tasks for every single hour of direct patient care. This administrative friction directly contributes to clinical burnout, diminished job satisfaction, and reduced time for direct patient encounters. The primary bottleneck lies in the manual extraction of medical concepts (symptoms, diagnoses, treatments, and procedures) from unstructured clinical narratives and their mapping to international standards such as the International Classification of Diseases (ICD-11). We envisioned Enticlinx as a smart, automated workspace that could bridge the gap between human language and structured medical ontologies. By extracting these entities and classifying them in real-time, the platform shifts the burden from manual transcription to structured validation, returning clinical hours to patient care.
 
 ### Meet the Team
-EntityEase was designed and built as a collaborative semester project by the following team:
+Enticlinx was designed and built as a collaborative semester project by the following team:
 *   **Devicharan** — Machine Learning Lead and Full-Stack Architect. Led the design and deployment of the hybrid Hierarchical Attention Network (HAN) and the integration of PyTorch/Transformers inside uvicorn's event loop.
 *   **Gangash** — Frontend Lead and User Experience Designer. Engineered the React/Vite client dashboard, implemented the real-time WebSocket state management layer, and created the interactive audit layouts.
 *   **Godfrey** — Core Infrastructure, Database, and Security Engineer. Architected the server-side stateful session manager, implemented the RBAC middleware, configured the FAISS vector search engine, and set up the telemetry instrumentation.
@@ -38,7 +38,7 @@ Building a high-throughput clinical processing system presents unique design and
 3.  **Security and Access Control**: Clinical systems handle Protected Health Information (PHI) and must comply with strict national health data privacy regulations. Every action must be authenticated, authorized, and logged in an audit trail.
 
 ### Design Philosophy
-EntityEase is structured around three core design principles:
+Enticlinx is structured around three core design principles:
 *   **Decoupled Async Processing**: Separating client request-response cycles from compute-heavy ML inferences.
 *   **High-Assurance Security**: Employing stateful, server-managed sessions with secure HTTP-only cookies and strict Role-Based Access Control (RBAC).
 *   **Human-in-the-Loop Validation**: Positioning the AI as an assistant rather than an autonomous decision-maker, ensuring all extractions and code mappings are validated by human auditors before finalization.
@@ -47,10 +47,10 @@ EntityEase is structured around three core design principles:
 Our journey began with raw Python notebooks experimenting with Bi-GRU layers and attention weights. We realized that while raw models could achieve high extraction accuracy, they lacked the system-level wrapper to operate in a real-time environment. We migrated our models into a FastAPI backend architecture, shifting from synchronous file-based processing to an asynchronous, non-blocking workflow. On the client side, we built a React interface that could receive real-time streaming notifications via WebSockets, allowing the UI to remain responsive while the backend models processed complex, multi-page clinical notes.
 
 ### Security-First Thinking
-Rather than adopting stateless JWT structures, which are susceptible to local storage extraction and cannot be revoked in real-time, EntityEase uses server-side, cryptographically signed sessions stored in MongoDB. Session cookies are configured with `HttpOnly`, `Secure`, and `SameSite=Strict` attributes, preventing cross-site scripting (XSS) and cross-site request forgery (CSRF) access. Furthermore, our RBAC middleware inspects each incoming request, ensuring that a user assigned the Clinician role cannot access administrative logs, and a Patient cannot review audit statistics.
+Rather than adopting stateless JWT structures, which are susceptible to local storage extraction and cannot be revoked in real-time, Enticlinx uses server-side, cryptographically signed sessions stored in MongoDB. Session cookies are configured with `HttpOnly`, `Secure`, and `SameSite=Strict` attributes, preventing cross-site scripting (XSS) and cross-site request forgery (CSRF) access. Furthermore, our RBAC middleware inspects each incoming request, ensuring that a user assigned the Clinician role cannot access administrative logs, and a Patient cannot review audit statistics.
 
 ### Building the Consent Workflow
-In healthcare, accountability is paramount. When an auditor or clinician reviews a processed note, they must explicitly sign off on the extracted entities and mapped ICD-11 codes. We implemented an audit approval workflow that records the precise timestamp, the user ID of the reviewer, the pre-existing state, and the modified state of the document. These details are written to an immutable audit collection in MongoDB. This ensures that every clinical dataset exported from EntityEase possesses an audit trail confirming human verification.
+In healthcare, accountability is paramount. When an auditor or clinician reviews a processed note, they must explicitly sign off on the extracted entities and mapped ICD-11 codes. We implemented an audit approval workflow that records the precise timestamp, the user ID of the reviewer, the pre-existing state, and the modified state of the document. These details are written to an immutable audit collection in MongoDB. This ensures that every clinical dataset exported from Enticlinx possesses an audit trail confirming human verification.
 
 ### User Experience Decisions
 Medical staff work in high-stress, fast-paced environments. The interface must present high information density without inducing cognitive overload. We designed a dual-pane workspace: the left pane displays the original clinical note with highlighted text markers representing extracted entities, while the right pane shows the mapped ICD-11 codes sorted by similarity scores. Visual cues are color-coded (e.g., blue for symptoms, green for diagnoses, orange for medications) to help users quickly verify AI findings.
@@ -65,7 +65,7 @@ During development, we encountered three major engineering bottlenecks:
 Our team worked in a highly integrated fashion using Git. We established a strict branching model where feature branches were merged into a integration branch only after passing all unit test suites. Weekly sync calls allowed us to align the frontend state machine with the API schemas exposed by the FastAPI backend, minimizing integration bottlenecks during the final packaging.
 
 ### Lessons Learned
-This semester project taught us that AI is only as good as the infrastructure surrounding it. Model accuracy means very little if the API latency is unacceptable, the database queries are unindexed, or the session management is vulnerable to exploits. Developing EntityEase helped us appreciate the engineering rigor required to build robust, secure, and performant web systems.
+This semester project taught us that AI is only as good as the infrastructure surrounding it. Model accuracy means very little if the API latency is unacceptable, the database queries are unindexed, or the session management is vulnerable to exploits. Developing Enticlinx helped us appreciate the engineering rigor required to build robust, secure, and performant web systems.
 
 ### Future Vision
 In future iterations of the platform, we plan to implement:
@@ -74,10 +74,10 @@ In future iterations of the platform, we plan to implement:
 *   **FHIR Standards**: Adopting Fast Healthcare Interoperability Resources (FHIR) to export outputs directly to legacy EHR vendors.
 
 ### Behind the Name
-"Entity" represents the structured medical concepts (symptoms, diagnoses, treatments, and procedures) embedded within raw text notes. "Ease" represents our mission to remove administrative friction from clinical workflows. EntityEase represents the seamless translation of raw clinical notes into structured medical intelligence.
+"Entity" represents the structured medical concepts (symptoms, diagnoses, treatments, and procedures) embedded within raw text notes. "Ease" represents our mission to remove administrative friction from clinical workflows. Enticlinx represents the seamless translation of raw clinical notes into structured medical intelligence.
 
 ### Message from the Developers
-EntityEase was built with a dedication to engineering quality and a deep respect for the healthcare profession. We hope this platform demonstrates how modern system architecture and specialized NLP can come together to reduce administrative burdens and improve clinical data accuracy.
+Enticlinx was built with a dedication to engineering quality and a deep respect for the healthcare profession. We hope this platform demonstrates how modern system architecture and specialized NLP can come together to reduce administrative burdens and improve clinical data accuracy.
 
 ---
 
@@ -102,7 +102,7 @@ EntityEase was built with a dedication to engineering quality and a deep respect
 
 ## Project Overview
 
-EntityEase is a specialized clinical data platform that converts unstructured clinical notes into standardized, audit-ready data. It combines Hierarchical Attention Networks (HAN), BioBERT embeddings, and FAISS vector similarity search to extract clinical entities and map them to the International Classification of Diseases (ICD-11) ontology.
+Enticlinx is a specialized clinical data platform that converts unstructured clinical notes into standardized, audit-ready data. It combines Hierarchical Attention Networks (HAN), BioBERT embeddings, and FAISS vector similarity search to extract clinical entities and map them to the International Classification of Diseases (ICD-11) ontology.
 
 The platform is designed to:
 *   Extract clinical entities from text notes using a hybrid PyTorch model pipeline.
@@ -115,9 +115,9 @@ The platform is designed to:
 
 ## Core Value Proposition
 
-Manual clinical coding is highly repetitive, prone to errors, and introduces administrative latency into healthcare workflows. EntityEase provides an automated, human-verified approach to clinical documentation:
+Manual clinical coding is highly repetitive, prone to errors, and introduces administrative latency into healthcare workflows. Enticlinx provides an automated, human-verified approach to clinical documentation:
 
-| Operational Metric | Manual Coding Workflow | EntityEase AI-Assisted Workflow |
+| Operational Metric | Manual Coding Workflow | Enticlinx AI-Assisted Workflow |
 | :--- | :--- | :--- |
 | **Processing Time** | 15–30 minutes per clinical note | <1.5 seconds automated processing |
 | **Error Rate** | 10%–15% average human coding error | Sub-5% error rate after auditor verification |
@@ -129,7 +129,7 @@ Manual clinical coding is highly repetitive, prone to errors, and introduces adm
 
 ## System Architecture
 
-EntityEase uses a decoupled architecture designed to keep the main web application responsive while executing heavy ML inference in background tasks.
+Enticlinx uses a decoupled architecture designed to keep the main web application responsive while executing heavy ML inference in background tasks.
 
 ### Architecture Workflow
 1.  **Ingestion**: The client uploads a clinical document or submits raw text to the FastAPI backend.
@@ -265,7 +265,7 @@ Once clinical terms are extracted, they are mapped to the ICD-11 ontology:
     Results are displayed with confidence scores derived from these similarity calculations.
 
 ### Native Session-Based Authentication & Authorization
-Rather than relying on stateless JWTs, EntityEase uses server-side sessions stored in MongoDB to manage authentication:
+Rather than relying on stateless JWTs, Enticlinx uses server-side sessions stored in MongoDB to manage authentication:
 *   **Session Generation**: Upon successful login, the system creates a session document containing the user's ID, role, login IP, client user agent, and a unique session token.
 *   **Cookie Delivery**: The session token is transmitted to the client via an HTTP-only cookie with `Secure` and `SameSite=Strict` flags:
     ```http
@@ -304,7 +304,7 @@ The platform executes compute-heavy machine learning tasks asynchronously to pre
 *   **Result Push**: Once processing completes, the background job saves the results to MongoDB and broadcasts a WebSocket notification to update the UI.
 
 ### Audit Trail & Logging
-EntityEase maintains a complete log of database operations for security tracking:
+Enticlinx maintains a complete log of database operations for security tracking:
 *   **Log Structure**: Every log record contains a timestamp, the user ID of the actor, the client IP address, the action type, and a JSON payload detailing the changes.
 *   **Immutability**: Logs are stored in a dedicated MongoDB collection with indexes optimized for security reviews.
 
@@ -315,7 +315,7 @@ EntityEase maintains a complete log of database operations for security tracking
 This section outlines the codebase structure for the backend and frontend components.
 
 ```
-EntityEase-DataPlatform/
+Enticlinx/
 ├── .env.example                 # Example configuration file for environment variables
 ├── .gitignore                   # Git exclusion configurations
 ├── logo.png                     # Project branding logo
@@ -741,7 +741,7 @@ Copy `.env.example` to `.env` in the root directory and configure the variables.
 | Environment Variable | Type | Default Value | Description |
 | :--- | :--- | :--- | :--- |
 | `VITE_MONGODB_URI` | String | `mongodb://localhost:27017` | MongoDB connection URI. |
-| `DATABASE_NAME` | String | `entityease` | Target database name. |
+| `DATABASE_NAME` | String | `enticlinx` | Target database name. |
 | `VITE_GEMINI_API_KEY` | String | None | API Key for Google Gemini services. |
 | `VITE_JWT_SECRET` | String | None | Random secret string for signing session states. |
 | `NODE_ENV` | Enum | `development` | Deployment environment mode (`development`, `production`, `test`). |
@@ -757,7 +757,7 @@ Copy `.env.example` to `.env` in the root directory and configure the variables.
 
 ## Local Development Setup
 
-Follow these steps to set up a local development instance of EntityEase.
+Follow these steps to set up a local development instance of Enticlinx.
 
 ### Prerequisites
 *   **Python**: Version 3.11 or newer.
@@ -830,7 +830,7 @@ Follow these steps to set up a local development instance of EntityEase.
 
 ## Telemetry & Observability
 
-EntityEase includes Prometheus instrumentation to track system performance and errors.
+Enticlinx includes Prometheus instrumentation to track system performance and errors.
 
 ### Metrics Endpoint
 The backend exposes a scraping endpoint at `GET /metrics` containing telemetry metrics:
@@ -848,7 +848,7 @@ global:
   evaluation_interval: 15s
 
 scrape_configs:
-  - job_name: 'entityease-api'
+  - job_name: 'enticlinx-api'
     static_configs:
       - targets: ['localhost:8888']
     metrics_path: '/metrics'
@@ -920,7 +920,7 @@ npx playwright test
 
 ## Security, Compliance & Privacy
 
-EntityEase is built to align with health data protection standards:
+Enticlinx is built to align with health data protection standards:
 
 ### Data De-identification (HIPAA Safe Harbor)
 Before any text is processed by machine learning models or transmitted to third-party helper APIs (e.g., Gemini), the de-identification engine redacts patient identification markers:
@@ -939,7 +939,7 @@ To prevent session hijack exploits, session management includes the following de
 
 ## Scalability & Performance Strategy
 
-To manage high request volumes without operational bottlenecks, EntityEase uses several performance strategies:
+To manage high request volumes without operational bottlenecks, Enticlinx uses several performance strategies:
 
 ### Index Optimization
 *   The MongoDB database uses compound indexes on search keys, such as `{"note_id": 1, "status": 1}`.
@@ -989,7 +989,7 @@ Running BioBERT local inference requires a dedicated GPU with at least 6GB of VR
 
 ## Contributors & Licensing
 
-EntityEase is developed and maintained as a clinical NLP research project.
+Enticlinx is developed and maintained as a clinical NLP research project.
 
 ### Project Team
 *   **devicharan** — ML pipeline development and model training.
@@ -1001,4 +1001,4 @@ This project is licensed under the MIT License. See `LICENSE` for details.
 
 ---
 
-> EntityEase processes unstructured clinical notes into structured, standards-compliant medical data to help streamline healthcare coding workflows.
+> Enticlinx processes unstructured clinical notes into structured, standards-compliant medical data to help streamline healthcare coding workflows.

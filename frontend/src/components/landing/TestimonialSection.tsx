@@ -6,19 +6,19 @@ const testimonials = [
     quote: "We built the Doctor workspace so clinicians can validate HAN extractions and keep the workflow tightly aligned with care pathways.",
     author: "Gangash",
     title: "Lead Doctor Module Engineer",
-    company: "EntityEase Core"
+    company: "Enticlinx Core"
   },
   {
     quote: "The Auditor module was designed to surface audit-ready ICD-11 recommendations with full provenance and review history.",
     author: "Devicharan",
     title: "Audit Workflow Lead",
-    company: "EntityEase Core"
+    company: "Enticlinx Core"
   },
   {
     quote: "Admin and RBAC services were shipped with secure session isolation first, so every role stays in the right clinical lane.",
     author: "Godfrey",
     title: "Core Platform Architect",
-    company: "EntityEase Core"
+    company: "Enticlinx Core"
   },
 ];
 

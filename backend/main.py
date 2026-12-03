@@ -33,7 +33,7 @@ from middleware.request_id import RequestIDMiddleware  # type: ignore
 from middleware.error_handler import global_exception_handler  # type: ignore
 from middleware.rate_limiter import RateLimiterMiddleware  # type: ignore
 from middleware.validation_middleware import validation_middleware  # type: ignore
-from core.exceptions import EntityEaseException  # type: ignore
+from core.exceptions import EnticlinxException  # type: ignore
 
 from routes import audit, health, auth, notes, extraction, dashboard, admin, chat, jobs, ws, analytics, icd, upload, settings as settings_router  # type: ignore
 from utils.metrics import get_metrics_response  # type: ignore
@@ -44,7 +44,7 @@ from contextlib import asynccontextmanager
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("Starting up EntityEase API - ZERO-ILLUSION VALIDATION")
+    logger.info("Starting up Enticlinx API - ZERO-ILLUSION VALIDATION")
 
     # 1. Environment validation
     try:
@@ -57,7 +57,7 @@ async def lifespan(app: FastAPI):
     if settings.NODE_ENV == "test":
         logger.info("Test mode startup detected - skipping database, cache, ML, and worker initialization")
         yield
-        logger.info("Shutting down EntityEase API")
+        logger.info("Shutting down Enticlinx API")
         return
 
     # 2. MongoDB connection is deferred until the first CRUD action.
@@ -125,15 +125,15 @@ async def lifespan(app: FastAPI):
         if settings.IS_PRODUCTION:
             return
 
-    logger.info("ALL SYSTEMS VALIDATED - EntityEase API READY")
+    logger.info("ALL SYSTEMS VALIDATED - Enticlinx API READY")
 
     yield
 
-    logger.info("Shutting down EntityEase API")
+    logger.info("Shutting down Enticlinx API")
     await mongodb.close_mongo_connection()
 
 app = FastAPI(
-    title="EntityEase API",
+    title="Enticlinx API",
     description="Clinical AI Platform Backend", 
     version="1.0.0",
     docs_url="/docs",
@@ -144,7 +144,7 @@ app = FastAPI(
 app.add_middleware(RequestIDMiddleware)
 app.add_middleware(RateLimiterMiddleware)
 app.add_middleware(validation_middleware)
-app.add_exception_handler(EntityEaseException, global_exception_handler)
+app.add_exception_handler(EnticlinxException, global_exception_handler)
 app.add_exception_handler(HTTPException, global_exception_handler)
 app.add_exception_handler(Exception, global_exception_handler)
 
@@ -201,7 +201,7 @@ async def favicon():
 @app.get("/")
 async def root():
     return {
-        "message": "EntityEase API v1.0.0 - Clinical AI Platform",
+        "message": "Enticlinx API v1.0.0 - Clinical AI Platform",
         "health": "/health",
         "metrics": "/metrics", 
         "api_prefix": "/api/v1",

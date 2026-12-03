@@ -150,7 +150,7 @@ export const DoctorDashboard: React.FC = () => {
                 AI Assistant
               </h3>
               <p className="text-slate-400 mb-8 leading-relaxed text-sm">
-                Need help with clinical reasoning or ICD-11 coding guidelines? Ask the EntityEase Assistant.
+                Need help with clinical reasoning or ICD-11 coding guidelines? Ask the Enticlinx Assistant.
               </p>
               <button 
                 onClick={() => navigate('/chat')}

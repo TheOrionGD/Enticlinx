@@ -1,5 +1,5 @@
 """
-User Model for EntityEase
+User Model for Enticlinx
 MongoDB-based user management with bcrypt password hashing.
 """
 

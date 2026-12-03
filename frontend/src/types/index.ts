@@ -1,5 +1,5 @@
 /**
- * Core types for EntityEase
+ * Core types for Enticlinx
  * Re-exported from specific type files
  */
 

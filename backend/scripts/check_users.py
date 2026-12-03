@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 def check_users():
     load_dotenv()
     mongodb_uri = os.getenv("VITE_MONGODB_URI")
-    db_name = os.getenv("DATABASE_NAME", "entityease")
+    db_name = os.getenv("DATABASE_NAME", "enticlinx")
     
     if not mongodb_uri:
         print("VITE_MONGODB_URI not found")
@@ -16,9 +16,9 @@ def check_users():
     users_col = db.users
     
     emails_to_check = [
-        "godfrey@entityease.org",
-        "gangash@entityease.org",
-        "devicharan@entityease.org"
+        "godfrey@enticlinx.org",
+        "gangash@enticlinx.org",
+        "devicharan@enticlinx.org"
     ]
     
     print(f"Checking users in {db_name}.users collection...")

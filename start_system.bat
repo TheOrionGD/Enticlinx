@@ -1,9 +1,9 @@
 @echo off
-TITLE EntityEase Control Center
+TITLE Enticlinx Control Center
 color 0A
 
 echo ======================================================================
-echo               ENTITYEASE - CLINICAL AI PLATFORM STARTUP
+echo               ENTICLINX - CLINICAL AI PLATFORM STARTUP
 echo ======================================================================
 echo.
 echo [%time%] Initializing startup sequence...
@@ -61,7 +61,7 @@ for /f "tokens=5" %%a in ('netstat -aon ^| findstr ":8888" ^| findstr "LISTENING
 timeout /t 1 >nul
 echo [%time%] Command: uvicorn main:app --reload --host 0.0.0.0 --port 8888
 echo ----------------------------------------------------------------------
-start "EntityEase Backend" cmd /k "cd /d "%ROOT_DIR%Backend" && call "%ROOT_DIR%EntityEase\Scripts\activate" && echo [Backend] Starting FastAPI server on port 8888... && uvicorn main:app --reload --host 0.0.0.0 --port 8888"
+start "Enticlinx Backend" cmd /k "cd /d "%ROOT_DIR%Backend" && call "%ROOT_DIR%Enticlinx\Scripts\activate" && echo [Backend] Starting FastAPI server on port 8888... && uvicorn main:app --reload --host 0.0.0.0 --port 8888"
 
 timeout /t 2 >nul
 echo [%time%] Backend startup command issued.
@@ -78,7 +78,7 @@ for /f "tokens=5" %%a in ('netstat -aon ^| findstr ":4567" ^| findstr "LISTENING
 timeout /t 1 >nul
 echo [%time%] Command: npm run dev
 echo ----------------------------------------------------------------------
-start "EntityEase Frontend" cmd /k "cd /d %ROOT_DIR%Frontend && echo [Frontend] Starting Vite development server... && npm run dev"
+start "Enticlinx Frontend" cmd /k "cd /d %ROOT_DIR%Frontend && echo [Frontend] Starting Vite development server... && npm run dev"
 
 timeout /t 2 >nul
 echo [%time%] Frontend startup command issued.

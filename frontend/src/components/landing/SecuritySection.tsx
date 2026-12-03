@@ -76,7 +76,7 @@ export const SecuritySection: React.FC = () => {
             <span className="text-blue-slate">Compliance</span>
           </h2>
           <p className="text-xl font-medium text-cool-steel/70 max-w-2xl mx-auto leading-relaxed">
-            Security is not a feature — it is the foundation. Every layer of EntityEase is hardened for clinical-grade data.
+            Security is not a feature — it is the foundation. Every layer of Enticlinx is hardened for clinical-grade data.
           </p>
         </motion.div>
 

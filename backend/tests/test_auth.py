@@ -53,7 +53,7 @@ async def test_auth_login_and_me(async_client):
 async def test_auth_admin_login(async_client):
     # 1. Login as admin
     login_data = {
-        "username_or_email": "admin@entityease.com",
+        "username_or_email": "admin@enticlinx.com",
         "password": "AdminPassword123!"
     }
     login_res = await async_client.post("/api/v1/auth/login", json=login_data)

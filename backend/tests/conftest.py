@@ -26,14 +26,14 @@ if BASE_DIR not in sys.path:
 # Force test environment variables
 os.environ["NODE_ENV"] = "test"
 os.environ["VITE_NODE_ENV"] = "test"
-os.environ["VITE_DATABASE_NAME"] = "entityease_test"
+os.environ["VITE_DATABASE_NAME"] = "enticlinx_test"
 
 # Import database layer and settings
 from core.config import settings
 
 # --- CRITICAL: Override settings at the object level to prevent production leakage ---
 settings.NODE_ENV = "test"
-settings.DATABASE_NAME = "entityease_test"
+settings.DATABASE_NAME = "enticlinx_test"
 
 from database.mongodb import db_layer, connect_to_mongo
 from utils.password import hash_password
@@ -73,7 +73,7 @@ async def db_cleanup(mock_mongo_client, monkeypatch):
     db = db_layer.db
     
     # --- SAFETY CHECK ---
-    if settings.DATABASE_NAME != "entityease_test":
+    if settings.DATABASE_NAME != "enticlinx_test":
         logger.critical("PRODUCTION_GUARD_TRIGGERED: Attempted to clean database with name: " + settings.DATABASE_NAME)
         raise RuntimeError(f"Safety violation: Cannot clean database {settings.DATABASE_NAME} during tests")
 
@@ -95,7 +95,7 @@ async def db_cleanup(mock_mongo_client, monkeypatch):
         {"_id": admin_id},
         {"$set": {
             "username": "admin",
-            "email": "admin@entityease.com",
+            "email": "admin@enticlinx.com",
             "password_hash": hash_password("AdminPassword123!"),
             "role": "admin",
             "status": "active"
@@ -293,7 +293,7 @@ def system_auth(test_mongodb):
     user = {
         "_id": ObjectId("507f1f77bcf86cd799439012"),
         "role": Role.DOCTOR, # System actor is effectively a high-privilege actor
-        "email": "system@entityease.com",
+        "email": "system@enticlinx.com",
         "username": SYSTEM_ACTOR_AI,
         "name": "System AI",
         "status": "active"

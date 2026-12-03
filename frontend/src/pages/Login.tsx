@@ -126,7 +126,7 @@ export const Login: React.FC = () => {
           </div>
           <div>
             <h3 className="text-white font-display font-bold text-lg tracking-tight">
-              EntityEase
+              Enticlinx
             </h3>
             <p className="text-cool-steel text-[10px] uppercase tracking-[0.2em] font-medium">
               Clinical Intelligence Platform
@@ -206,7 +206,7 @@ export const Login: React.FC = () => {
               <Activity size={18} className="text-white" />
             </div>
             <span className="text-white font-display font-bold text-lg">
-              EntityEase
+              Enticlinx
             </span>
           </div>
 

@@ -1,5 +1,5 @@
 """
-Input Validation Module for EntityEase
+Input Validation Module for Enticlinx
 Strict schema validation with no illusions - invalid data is rejected.
 
 Features:

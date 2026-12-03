@@ -1,5 +1,5 @@
 """
-Dashboard Routes for EntityEase
+Dashboard Routes for Enticlinx
 Role-based dashboard endpoints with standardized response format.
 """
 

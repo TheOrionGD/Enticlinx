@@ -1,5 +1,5 @@
 """
-Centralized environment variable validation for EntityEase backend.
+Centralized environment variable validation for Enticlinx backend.
 
 Call validate_env() at application startup (e.g. inside the FastAPI startup
 event) to catch missing or empty critical variables early and fail fast.

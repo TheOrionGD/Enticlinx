@@ -1,1 +1,1 @@
-"""EntityEase Backend package."""
+"""Enticlinx Backend package."""

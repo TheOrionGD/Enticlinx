@@ -1,5 +1,5 @@
 """
-AI Pipeline Service for EntityEase
+AI Pipeline Service for Enticlinx
 Real ML-powered clinical entity extraction pipeline.
 """
 

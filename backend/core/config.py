@@ -1,5 +1,5 @@
 """
-Centralized application settings for EntityEase (Production Ready)
+Centralized application settings for Enticlinx (Production Ready)
 
 - Works seamlessly with Docker + Local
 - Validates critical environment variables
@@ -17,7 +17,7 @@ logger = structlog.get_logger()
 class Settings(BaseSettings):
     # ── MongoDB ────────────────────────────────────────────────────────────────
     MONGODB_URI: str = "mongodb://localhost:27017"
-    DATABASE_NAME: str = "entityease"
+    DATABASE_NAME: str = "enticlinx"
     HF_TOKEN: str = ""
 
     # ── Gemini AI ──────────────────────────────────────────────────────────────

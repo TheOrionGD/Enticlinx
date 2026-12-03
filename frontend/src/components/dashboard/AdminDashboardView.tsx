@@ -81,7 +81,7 @@ const AddUserModal = ({
           <Input
             label="Node Identifier (Email)"
             type="email"
-            placeholder="operator@entityease.internal"
+            placeholder="operator@enticlinx.internal"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             error={error}

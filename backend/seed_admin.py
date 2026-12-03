@@ -16,8 +16,8 @@ async def seed_admin():
     client = AsyncIOMotorClient(settings.MONGODB_URI)
     db = client[settings.DATABASE_NAME]
     
-    admin_email = "admin@entityease.ai"
-    admin_password = "admin@entityease"
+    admin_email = "admin@enticlinx.ai"
+    admin_password = "admin@enticlinx"
     admin_username = "admin"
     
     # Check if user exists

@@ -1,5 +1,5 @@
 """
-Standard API Response Format for EntityEase
+Standard API Response Format for Enticlinx
 All API endpoints MUST return responses in this format.
 
 Response Format:

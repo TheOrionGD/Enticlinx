@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('EntityEase E2E Flow', () => {
+test.describe('Enticlinx E2E Flow', () => {
   test('complete extraction workflow', async ({ page }) => {
     // Navigate to the app
     await page.goto('/');

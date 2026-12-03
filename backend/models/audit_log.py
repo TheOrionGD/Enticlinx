@@ -1,5 +1,5 @@
 """
-Audit Log Model for EntityEase
+Audit Log Model for Enticlinx
 Comprehensive audit logging for all system events.
 """
 

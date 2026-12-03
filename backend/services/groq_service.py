@@ -1,5 +1,5 @@
 """
-Groq Service for EntityEase
+Groq Service for Enticlinx
 Production-ready Groq AI integration with extraction, analysis, and clinical intelligence.
 """
 
@@ -103,7 +103,7 @@ Clinical Note:
 Format the response in Markdown. Keep it professional and concise.
 """
 
-MEDICAL_CHAT_SYSTEM_PROMPT = """You are a clinical AI assistant for EntityEase, a medical intelligence platform.
+MEDICAL_CHAT_SYSTEM_PROMPT = """You are a clinical AI assistant for Enticlinx, a medical intelligence platform.
 Your goal is to assist medical professionals with clinical documentation, ICD-11 mapping, and decision support.
 
 Guidelines:

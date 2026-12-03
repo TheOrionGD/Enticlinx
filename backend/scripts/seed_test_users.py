@@ -12,7 +12,7 @@ def hash_password(password: str) -> str:
 def seed_users():
     load_dotenv()
     mongodb_uri = os.getenv("VITE_MONGODB_URI")
-    db_name = os.getenv("DATABASE_NAME", "entityease")
+    db_name = os.getenv("DATABASE_NAME", "enticlinx")
     
     if not mongodb_uri:
         print("VITE_MONGODB_URI not found")
@@ -24,19 +24,19 @@ def seed_users():
     
     users_to_add = [
         {
-            "email": "godfrey@entityease.org",
+            "email": "godfrey@enticlinx.org",
             "full_name": "Godfrey Admin",
             "role": "admin",
             "password": "password123"
         },
         {
-            "email": "gangash@entityease.org",
+            "email": "gangash@enticlinx.org",
             "full_name": "Dr. Gangash",
             "role": "doctor",
             "password": "password123"
         },
         {
-            "email": "devicharan@entityease.org",
+            "email": "devicharan@enticlinx.org",
             "full_name": "Devicharan Auditor",
             "role": "auditor",
             "password": "password123"

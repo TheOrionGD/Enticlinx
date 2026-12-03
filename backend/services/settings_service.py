@@ -10,8 +10,8 @@ async def get_system_settings() -> Dict[str, Any]:
         # Default settings if none found
         return {
             "key": "global_config",
-            "platform_name": "EntityEase",
-            "support_email": "support@entityease.com",
+            "platform_name": "Enticlinx",
+            "support_email": "support@enticlinx.com",
             "enable_icd_suggestions": True,
             "auto_approval_threshold": 98,
             "escalate_icd_conflicts": True,

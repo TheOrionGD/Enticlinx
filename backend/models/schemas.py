@@ -1,5 +1,5 @@
 """
-Pydantic Schemas for EntityEase
+Pydantic Schemas for Enticlinx
 Central type definitions using unified role system.
 
 IMPORTANT: Role types are imported from core.roles to ensure consistency.

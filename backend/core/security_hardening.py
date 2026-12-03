@@ -1,5 +1,5 @@
 """
-Security Hardening Module for EntityEase
+Security Hardening Module for Enticlinx
 Provides circuit breaker, retry logic, and security best practices.
 
 Production-Ready Features:

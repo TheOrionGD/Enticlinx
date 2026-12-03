@@ -141,7 +141,7 @@ export const LivePreview: React.FC = () => {
             Live System Preview
           </h2>
           <p className="text-xl font-medium text-text-secondary max-w-2xl mx-auto leading-relaxed">
-            Watch EntityEase extract structured entities from real clinical text in real time.
+            Watch Enticlinx extract structured entities from real clinical text in real time.
           </p>
         </motion.div>
 

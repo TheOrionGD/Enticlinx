@@ -1,5 +1,5 @@
 """
-WebSocket endpoints for EntityEase backend.
+WebSocket endpoints for Enticlinx backend.
 
 This package provides role-specific WebSocket endpoints with MongoDB ID-based authentication.
 Each endpoint accepts connections only from users with specific MongoDB _ids.

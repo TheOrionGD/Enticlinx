@@ -1,5 +1,5 @@
 """
-Database Index Management for EntityEase
+Database Index Management for Enticlinx
 Production-ready MongoDB index creation with intelligent conflict resolution.
 
 Features:

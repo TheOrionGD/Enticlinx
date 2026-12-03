@@ -1,5 +1,5 @@
 """
-Conversation Model for EntityEase
+Conversation Model for Enticlinx
 MongoDB-based conversation storage for AI chat.
 """
 

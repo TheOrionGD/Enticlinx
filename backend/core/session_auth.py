@@ -1,5 +1,5 @@
 """
-Core Session Authentication Logic for EntityEase.
+Core Session Authentication Logic for Enticlinx.
 Handles session creation, validation, and cookie management.
 """
 

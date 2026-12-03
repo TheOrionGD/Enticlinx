@@ -1,4 +1,4 @@
-"""Services package for EntityEase.
+"""Services package for Enticlinx.
 
 This init file is intentionally minimal. It exposes submodules as attributes
 so that monkeypatching by string path (e.g., services.gemini_service) works

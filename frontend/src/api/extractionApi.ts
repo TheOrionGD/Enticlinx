@@ -1,5 +1,5 @@
 /**
- * Extraction API Client for EntityEase Frontend
+ * Extraction API Client for Enticlinx Frontend
  * Handles clinical entity extraction endpoints with standardized response parsing.
  */
 

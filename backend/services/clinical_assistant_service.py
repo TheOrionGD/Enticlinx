@@ -1,5 +1,5 @@
 """
-Clinical Assistant Service for EntityEase
+Clinical Assistant Service for Enticlinx
 High-level AI orchestrator with clinical reasoning and MongoDB context.
 """
 
@@ -22,7 +22,7 @@ logger = structlog.get_logger()
 # Prompts
 # ─────────────────────────────────────────────────────────────────────────────
 
-CLINICAL_SYSTEM_PROMPT = """You are an advanced clinical AI assistant integrated into the EntityEase healthcare system.
+CLINICAL_SYSTEM_PROMPT = """You are an advanced clinical AI assistant integrated into the Enticlinx healthcare system.
 You support two operational modes: (1) General Conversational Chatbot and (2) Clinical Intelligence Mode.
 
 --- CLINICAL INTELLIGENCE MODE RULES ---

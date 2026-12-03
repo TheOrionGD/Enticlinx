@@ -1,5 +1,5 @@
 """
-Central WebSocket Authentication & Authorization Module for EntityEase.
+Central WebSocket Authentication & Authorization Module for Enticlinx.
 
 Production-ready WebSocket auth using server-side sessions.
 """
@@ -25,7 +25,7 @@ logger = structlog.get_logger(__name__)
 
 class WebSocketCloseCode(IntEnum):
     """
-    WebSocket close codes used by EntityEase.
+    WebSocket close codes used by Enticlinx.
     """
     NORMAL_CLOSURE          = 1000
     POLICY_VIOLATION        = 1008

@@ -1,6 +1,6 @@
 import asyncio
 import sys
-sys.path.append('e:\\PROJECTS\\EntityEase\\Backend')
+sys.path.append('e:\\PROJECTS\\Enticlinx\\Backend')
 
 from services.ai_pipeline import get_pipeline_async
 

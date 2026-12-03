@@ -1,4 +1,4 @@
-# \EntityEase\Backend\middleware\error_handler.py
+# \Enticlinx\Backend\middleware\error_handler.py
 
 from fastapi import Request, status, HTTPException
 from fastapi.responses import JSONResponse
@@ -7,7 +7,7 @@ import structlog
 import traceback
 import uuid
 
-from core.exceptions import EntityEaseException
+from core.exceptions import EnticlinxException
 from core.response import ErrorResponse
 
 logger = structlog.get_logger()
@@ -15,7 +15,7 @@ logger = structlog.get_logger()
 
 async def global_exception_handler(request: Request, exc: Exception):
     # === Known custom exceptions ===
-    if isinstance(exc, EntityEaseException):
+    if isinstance(exc, EnticlinxException):
         logger.warning(
             "Known exception handled",
             status_code=exc.status_code,

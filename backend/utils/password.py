@@ -1,5 +1,5 @@
 """
-Password Utilities for EntityEase
+Password Utilities for Enticlinx
 Bcrypt-based password hashing and verification.
 """
 

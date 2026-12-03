@@ -1,5 +1,5 @@
 """
-Job Service for EntityEase
+Job Service for Enticlinx
 Atomic job state management with strict state machine enforcement,
 execution locks, and enhanced error classification.
 """

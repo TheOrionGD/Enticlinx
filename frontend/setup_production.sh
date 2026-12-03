@@ -1,11 +1,11 @@
 #!/bin/bash
-# Production Setup Script for EntityEase Frontend
+# Production Setup Script for Enticlinx Frontend
 # Configures environment variables and builds optimized bundle
 
 set -e
 
 echo "======================================"
-echo "EntityEase Frontend - Production Setup"
+echo "Enticlinx Frontend - Production Setup"
 echo "======================================"
 
 # Colors for output
@@ -51,7 +51,7 @@ success_msg "npm $NPM_VERSION found"
 if [ ! -f ".env.production" ]; then
     info_msg "Creating .env.production..."
     cat > .env.production << 'EOF'
-# EntityEase Frontend - Production Environment
+# Enticlinx Frontend - Production Environment
 
 # ──── API Configuration ────
 VITE_API_URL=https://api.yourdomain.com/api

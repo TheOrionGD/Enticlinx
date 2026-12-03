@@ -1,5 +1,5 @@
 """
-AI Chat Service for EntityEase
+AI Chat Service for Enticlinx
 Production-ready conversational AI chat with MongoDB persistence.
 
 Features:
@@ -366,7 +366,7 @@ Please provide a clinically accurate response considering the above context.
         if any(greeting in message_lower for greeting in ["hello", "hi", "hey", "help"]):
             reply = "Hello! I'm your clinical AI assistant. I can help with medical information, ICD code lookups, and clinical decision support. How can I assist you today?"
         elif any(q in message_lower for q in ["how are you", "who are you", "what can you do"]):
-            reply = "I'm EntityEase's AI assistant, designed to help clinicians with medical information, entity extraction, and ICD code mapping. I'm currently operating in fallback mode due to AI service constraints."
+            reply = "I'm Enticlinx's AI assistant, designed to help clinicians with medical information, entity extraction, and ICD code mapping. I'm currently operating in fallback mode due to AI service constraints."
         elif any(q in message_lower for q in ["icd", "code", "diagnosis"]):
             reply = "I understand you're asking about ICD codes. For accurate ICD-10 code mapping, please use the /api/v1/icd/search endpoint or the extraction pipeline. My AI capabilities are temporarily limited."
         elif any(q in message_lower for q in ["thank", "thanks"]):
